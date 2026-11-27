@@ -14,9 +14,10 @@ function vnoise(x, y) {
 }
 const fbm = (x, y) => vnoise(x, y) * 0.62 + vnoise(x * 2.3 + 17, y * 2.3 + 9) * 0.38;
 const rgb = h => hexRGB(h);
+const mixHex = (a, b, t) => { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const mul = (c, k) => [clamp(c[0] * k, 0, 255), clamp(c[1] * k, 0, 255), clamp(c[2] * k, 0, 255)];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-function ramp(h) { const c = rgb(h); return { c: [mix(mul(c, 0.62), [40, 20, 70], 0.12), c, mix(c, [255, 250, 230], 0.28)] }; }
+function ramp(h, dither) { const c = rgb(h); return { c: [mix(mul(c, 0.62), [40, 20, 70], 0.12), c, mix(c, [255, 250, 230], 0.28), mix(mul(c, 0.45), [30, 10, 60], 0.2)], dither }; }
 const flatM = h => ({ flat: true, c: [null, rgb(h), null] });
 
 /* ----- pixel grid ----- */
@@ -57,11 +58,22 @@ function renderPG(pg, pal, outline) {
       else {
         const up = pg.raw(x, y - 1), dn = pg.raw(x, y + 1), rt = pg.raw(x + 1, y), lf = pg.raw(x - 1, y);
         if (up !== m && !(pal[up] && pal[up].flat && up)) col = P.c[2];
+        else if (dn !== m && rt !== m) col = P.c[3] || P.c[0];
         else if (dn !== m || rt !== m) col = P.c[0];
         else if (lf !== m) col = P.c[2];
+        else if (P.dither && pg.raw(x, y - 2) !== m && ((x + y) & 1)) col = P.c[2];
+        else if (P.dither && pg.raw(x, y + 2) !== m && ((x + y) & 1)) col = P.c[0];
         else col = P.c[1];
       }
-    } else if (ol && (pg.raw(x - 1, y) || pg.raw(x + 1, y) || pg.raw(x, y - 1) || pg.raw(x, y + 1))) col = ol;
+    } else if (ol) {
+      const nU = pg.raw(x, y - 1), nD = pg.raw(x, y + 1), nL = pg.raw(x - 1, y), nR = pg.raw(x + 1, y);
+      const nm = nU || nL || nR || nD;
+      if (nm) {
+        const P2 = pal[nm], bc = P2 ? (P2.flat ? P2.c[1] : P2.c[0]) : ol;
+        col = mix(mul(bc, 0.34), ol, 0.5);
+        if (nU && !nD) col = mul(col, 0.75);
+      }
+    }
     if (col) { o[i * 4] = col[0]; o[i * 4 + 1] = col[1]; o[i * 4 + 2] = col[2]; o[i * 4 + 3] = 255; }
   }
   g.putImageData(id, 0, 0);
@@ -76,7 +88,7 @@ function mirror(c) { const m = mkCanvas(c.width, c.height), g = m.getContext('2d
 
 /* ----- character materials ----- */
 const MT = { skin: 1, cloth: 2, cloth2: 3, belt: 4, hair: 5, hood: 6, armor: 7, feet: 8, eye: 9, blade: 10, bladeD: 11, wood: 12, hat: 13, band: 14, mask: 15, beard: 16,
-  scab: 17, hilt: 18, white: 19, legs: 20, legsB: 21, gold: 22, fur: 23, fur2: 24, tusk: 25, nose: 26, eyeY: 27, lapel: 28, steel: 29, hat2: 30, eyeW: 31, collar: 32, tsuba: 33, chain: 34, hamon: 35 };
+  scab: 17, hilt: 18, white: 19, legs: 20, legsB: 21, gold: 22, fur: 23, fur2: 24, tusk: 25, nose: 26, eyeY: 27, lapel: 28, steel: 29, hat2: 30, eyeW: 31, collar: 32, tsuba: 33, chain: 34, hamon: 35, hairHi: 36, hoodHi: 37 };
 function palFor(o) {
   if (o._pal) return o._pal;
   const p = [];
@@ -85,7 +97,7 @@ function palFor(o) {
   const set = (k, v) => (p[MT[k]] = v);
   set('skin', ramp(o.skin || '#e8b088')); set('cloth', ramp(cl)); set('cloth2', ramp(c2)); set('belt', ramp(o.belt || '#2a2224'));
   set('hair', ramp(o.hair || '#1e1a22')); set('hood', ramp(o.hoodc || cl)); set('armor', ramp(o.armor || '#5a5a64')); set('feet', ramp(o.feet || '#26222c'));
-  const W = o.wpn || {}; set('eye', flatM(o.eye || '#140c14')); set('blade', flatM(W.bl || '#f0f4f8')); set('bladeD', flatM(W.bd || '#8a96a8')); set('tsuba', flatM(W.tsuba || '#c8a040')); set('chain', flatM('#8a8a92')); set('hamon', flatM('#ffffff')); set('wood', ramp('#7a5232')); set('hat', ramp(hatc)); set('hat2', ramp(shade(hatc, 0.18)));
+  const W = o.wpn || {}; set('eye', flatM(o.eye || '#140c14')); set('blade', flatM(W.bl || '#f0f4f8')); set('bladeD', flatM(W.bd || '#8a96a8')); set('tsuba', flatM(W.tsuba || '#c8a040')); set('chain', flatM('#8a8a92')); set('hamon', flatM('#ffffff')); set('hairHi', flatM(mixHex(o.hair || '#1e1a22', '#c8d0f0', 0.42))); set('hoodHi', flatM(mixHex(o.hoodc || cl, '#d8e0ff', 0.3))); set('wood', ramp('#7a5232')); set('hat', ramp(hatc)); set('hat2', ramp(shade(hatc, 0.18)));
   set('band', ramp(o.band || '#c83030')); set('mask', ramp(o.maskc || '#8a1a1a')); set('beard', ramp(o.beard || '#2a2420')); set('scab', ramp('#2c1e1a')); set('hilt', ramp(W.tsuba && W.wt === 'dark' ? '#2a1418' : '#3c3650'));
   set('white', flatM('#f4f0e8')); set('legs', ramp(legs)); set('legsB', ramp(shade(legs, -0.22))); set('gold', ramp('#d0a844'));
   set('fur', ramp(o.fur || '#6c6862')); set('fur2', ramp(o.fur2 || '#9a948c')); set('tusk', flatM('#f0eadc')); set('nose', flatM('#120e10')); set('eyeY', flatM(o.eyeC || '#f0c838'));
@@ -228,6 +240,10 @@ function humanFrame(o, anim, dir, f) {
       else { g.rect(15, 18 + B, 2, 4, M.cloth2); g.rect(15, 22 + B, 2, 1, M.skin); }
     }
   }
+  // shine highlight on hair / hood (drawn last so the face and fringe don't cover it)
+  { const hm = o.hood ? M.hood : M.hair, hi = o.hood ? M.hoodHi : M.hairHi;
+    if (side) { g.rectIn(14, 6 + B, 3, 1, hi, hm); g.rectIn(12, 7 + B, 2, 1, hi, hm); g.rectIn(11, 8 + B, 1, 1, hi, hm); }
+    else { g.rectIn(14, 6 + B, 2, 1, hi, hm); g.rectIn(12, 7 + B, 2, 1, hi, hm); g.rectIn(11, 8 + B, 1, 2, hi, hm); if (!o.hood || d === 'up') g.rectIn(18, 7 + B, 2, 1, hi, hm); } }
   // hats
   if (o.hat === 'jingasa') { g.ell(16, 8.5 + B, 8.5, 2.3, M.hat); g.ell(16, 6.8 + B, 3.4, 2, M.hat2); }
   if (o.hat === 'kasa') { g.ell(16, 9 + B, 9, 2.7, M.hat); g.ell(16, 7.4 + B, 5.2, 2.2, M.hat2); g.set(16, 4 + B, M.hat2); }
@@ -364,10 +380,10 @@ function buildSprites() { for (const k in CHAR_DEFS) for (const d of ['down', 'u
 const OBJ_MAT = { leaf: 1, leaf2: 2, bark: 3, pine: 4, pine2: 5, pink: 6, pink2: 7, stone: 8, stone2: 9, red: 10, wood: 11, wood2: 12, gold: 13, iron: 14, fire1: 15, fire2: 16, fire3: 17, glow: 18, dark: 19, bamboo: 20, bleaf: 21, straw: 22, black: 23, moss: 24, white: 25, water: 26, clay: 27, clay2: 28 };
 const OBJ_PAL = (() => {
   const p = [], s = (k, v) => (p[OBJ_MAT[k]] = v);
-  s('leaf', ramp('#2f6a34')); s('leaf2', ramp('#3f8440')); s('bark', ramp('#5a3c26')); s('pine', ramp('#24503a')); s('pine2', ramp('#2f6446'));
-  s('pink', ramp('#d886a2')); s('pink2', ramp('#f0b0c4')); s('stone', ramp('#8e8c88')); s('stone2', ramp('#6e6c6a')); s('red', ramp('#c03a2c'));
+  s('leaf', ramp('#2f6a34', 1)); s('leaf2', ramp('#3f8440', 1)); s('bark', ramp('#5a3c26')); s('pine', ramp('#24503a', 1)); s('pine2', ramp('#2f6446', 1));
+  s('pink', ramp('#d886a2', 1)); s('pink2', ramp('#f0b0c4', 1)); s('stone', ramp('#8e8c88', 1)); s('stone2', ramp('#6e6c6a', 1)); s('red', ramp('#c03a2c'));
   s('wood', ramp('#7a5232')); s('wood2', ramp('#94683e')); s('gold', ramp('#d0a844')); s('iron', ramp('#3a3a42')); s('fire1', flatM('#ff8a20')); s('fire2', flatM('#ffc840'));
-  s('fire3', flatM('#fff0a0')); s('glow', flatM('#ffd878')); s('dark', flatM('#120c0a')); s('bamboo', ramp('#7aa64e')); s('bleaf', ramp('#4c8a36')); s('straw', ramp('#b8a060'));
+  s('fire3', flatM('#fff0a0')); s('glow', flatM('#ffd878')); s('dark', flatM('#120c0a')); s('bamboo', ramp('#7aa64e')); s('bleaf', ramp('#4c8a36', 1)); s('straw', ramp('#b8a060'));
   s('black', ramp('#22201e')); s('moss', ramp('#5a7a3a')); s('white', ramp('#e8e4dc')); s('water', flatM('#1a3048')); s('clay', ramp('#a86a3e')); s('clay2', ramp('#7a4a2a'));
   return p;
 })();
@@ -507,6 +523,8 @@ function buildMapCanvas(m) {
       if (t === cG) {
         const n = fbm(gx * 0.06, gy * 0.06);
         col = PAL.grass[clamp(Math.floor(n * 3.6 + (hash2(gx, gy) - 0.5) * 0.7), 0, 3)];
+        const pn = vnoise(gx * 0.03 + 40, gy * 0.03); if (pn < 0.22) col = mul(col, 0.86); else if (pn > 0.8) col = mix(col, [120, 150, 60], 0.18);
+        const hs = hash2(gx * 3 + 11, gy * 7 + 5); if (hs < 0.0035) col = hs < 0.0012 ? [236, 232, 214] : hs < 0.0024 ? [232, 200, 80] : [200, 120, 190];
         const cx = Math.floor(gx / 7), cy = Math.floor(gy / 7), hh = hash2(cx * 3 + 1, cy * 7 + 2);
         if (hh < 0.55) { const ox = cx * 7 + Math.floor(hash2(cx, cy + 99) * 4), oy = cy * 7 + Math.floor(hash2(cx + 55, cy) * 4); const dx = gx - ox, dy = gy - oy;
           if ((dy === 0 && dx === 1) || (dy === 1 && (dx === 0 || dx === 2))) col = PAL.tuftL; else if (dy === 2 && dx >= 0 && dx <= 2) col = PAL.tuftD; }
@@ -679,6 +697,13 @@ function drawMapAnim(m, cx, cy, x0, y0, x1, y1, t) {
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const ch = m.grid[ty][tx], sx = tx * 16 - cx, sy = ty * 16 - cy;
     if (ch === '~') {
+      const ph = t * 1.8 + tx * 0.9 + ty * 0.6, a = 0.35 + 0.3 * Math.sin(ph);
+      ctx.fillStyle = 'rgba(220,240,250,' + a + ')';
+      const wv = Math.round(Math.sin(ph) * 1.2) + 1;
+      if (ty > 0 && m.grid[ty - 1][tx] !== '~' && m.grid[ty - 1][tx] !== 'W') { for (let k = 0; k < 16; k += 3) ctx.fillRect(sx + k, sy + wv + ((k + tx) % 2), 2, 1); }
+      if (ty < m.h - 1 && m.grid[ty + 1][tx] !== '~') { for (let k = 1; k < 16; k += 3) ctx.fillRect(sx + k, sy + 14 - wv + ((k + tx) % 2), 2, 1); }
+      if (tx > 0 && m.grid[ty][tx - 1] !== '~' && m.grid[ty][tx - 1] !== '=') { for (let k = 0; k < 16; k += 3) ctx.fillRect(sx + wv, sy + k, 1, 2); }
+      if (tx < m.w - 1 && m.grid[ty][tx + 1] !== '~' && m.grid[ty][tx + 1] !== '=') { for (let k = 1; k < 16; k += 3) ctx.fillRect(sx + 15 - wv, sy + k, 1, 2); }
       const h = hash2(tx, ty);
       if (h < 0.5) { const p = (t * 0.6 + h * 5) % 3; if (p < 1.6) { ctx.fillStyle = 'rgba(210,236,250,' + (0.55 * Math.sin(p / 1.6 * Math.PI)) + ')'; ctx.fillRect(sx + 3 + Math.floor(h * 8) + Math.floor(p * 2), sy + 4 + Math.floor(h * 9), 3, 1); } }
     } else if (ch === 'W') {

@@ -196,7 +196,8 @@ function drawMap() {
       const bx = tx * 16 + 8 - cx, by = ty * 16 + 16 - cy;
       list.push({ y: ty * 16 + 15, draw: () => {
         if (ch === 'T' || ch === 'h' || ch === 'P') { const s = shadowImg(20); ctx.drawImage(s, Math.round(bx - 10), Math.round(by - 6)); }
-        ctx.drawImage(o.img, Math.round(bx - o.ax), Math.round(by - o.h + (ch === 'T' || ch === 'h' || ch === 'P' ? 1 : 0)));
+        const ix = Math.round(bx - o.ax), iy = Math.round(by - o.h + (ch === 'T' || ch === 'h' || ch === 'P' ? 1 : 0));
+        if (SWAY.indexOf(ch) >= 0) drawSway(o.img, ix, iy, tx * 0.7 + ty * 0.45, ch === '"' ? 0.6 : 1); else ctx.drawImage(o.img, ix, iy);
       } });
     }
     if (m.dark) {
@@ -214,8 +215,13 @@ function drawMap() {
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
   drawCombatOverlay(cx, cy);
+  const amb = AMBIENCE[G.mapId] || {};
+  if (amb.clouds) drawClouds(cx, cy, m);
   Parts.draw(ctx);
+  if (amb.rays) drawRays(amb.rays);
   if (m.dark) { lights.push({ x: G.pl.x - cx, y: G.pl.y - cy - 8, r: 78, a: 0.92 }); if (G.yuki) lights.push({ x: G.yuki.x - cx, y: G.yuki.y - cy - 8, r: 40, a: 0.5 }); drawLighting(m.dark, m.darkCol, lights); }
+  if (amb.grade) { ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = amb.grade; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; }
+  if (amb.tint) { ctx.fillStyle = amb.tint; ctx.fillRect(0, 0, VW, VH); }
   if (G.pl.blindT > 0) {
     const a = Math.min(1, G.pl.blindT) * 0.9, gx = G.pl.x - cx, gy = G.pl.y - cy - 8;
     const gr = ctx.createRadialGradient(gx, gy, 10, gx, gy, 70); gr.addColorStop(0, 'rgba(10,8,4,0)'); gr.addColorStop(1, 'rgba(10,8,4,' + a + ')');
@@ -411,3 +417,45 @@ function boot() {
 }
 window.G = G;
 boot();
+
+/* ----- ambience: wind sway, cloud shadows, light shafts, colour grading ----- */
+const SWAY = 'ThPb"';
+const AMBIENCE = {
+  forest: { clouds: 1, rays: 'rgba(255,214,150,', grade: 'rgba(255,170,90,0.16)' },
+  town: { clouds: 1, grade: 'rgba(255,220,160,0.22)' },
+  pass: { clouds: 1, grade: 'rgba(120,170,230,0.30)', tint: 'rgba(200,220,240,0.04)' },
+  grove: { rays: 'rgba(170,190,255,', grade: 'rgba(90,110,255,0.30)' },
+  spring: { clouds: 1, rays: 'rgba(255,230,240,', grade: 'rgba(255,180,210,0.18)' },
+  village: { grade: 'rgba(255,80,30,0.22)' },
+  fortress: { grade: 'rgba(160,60,50,0.22)' },
+  castle: { grade: 'rgba(150,40,60,0.26)' },
+  cave: { grade: 'rgba(60,110,140,0.25)' },
+};
+function drawSway(img, x, y, phase, amp) {
+  const gust = 0.6 + 0.4 * Math.sin(G.time * 0.37 + phase * 0.1);
+  const off = Math.round(Math.sin(G.time * 1.7 + phase) * amp * gust * 1.2);
+  const w = img.width, h = img.height, top = Math.floor(h * 0.45), mid = Math.floor(h * 0.7);
+  ctx.drawImage(img, 0, 0, w, top, x + off, y, w, top);
+  ctx.drawImage(img, 0, top, w, mid - top, x + Math.round(off / 2), y + top, w, mid - top);
+  ctx.drawImage(img, 0, mid, w, h - mid, x, y + mid, w, h - mid);
+}
+function drawClouds(cx, cy, m) {
+  const W = m.w * 16, H = m.h * 16;
+  for (let i = 0; i < 6; i++) {
+    const r = 70 + (i * 37) % 60, x = ((i * 211 + G.time * (6 + i % 3 * 2)) % (W + 2 * r)) - r - cx, y = ((i * 149) % H) + Math.sin(G.time * 0.05 + i) * 20 - cy;
+    if (x < -r * 1.6 || x > VW + r * 1.6 || y < -r || y > VH + r) continue;
+    const gr = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
+    gr.addColorStop(0, 'rgba(10,20,40,0.2)'); gr.addColorStop(1, 'rgba(10,20,40,0)');
+    ctx.save(); ctx.translate(x, y); ctx.scale(1.6, 0.8); ctx.translate(-x, -y);
+    ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
+  }
+}
+function drawRays(col) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const x = ((i * 137 + G.time * 3) % (VW + 200)) - 100, w = 26 + (i % 2) * 18, a = 0.05 + 0.035 * Math.sin(G.time * 0.6 + i * 1.7);
+    const gr = ctx.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, col + a + ')'); gr.addColorStop(1, col + '0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x, -10); ctx.lineTo(x + w, -10); ctx.lineTo(x + w - 130, VH); ctx.lineTo(x - 130, VH); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}

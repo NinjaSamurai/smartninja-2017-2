@@ -142,7 +142,16 @@ function updatePlayer(dt) {
     if (by && Math.abs(ax) < 0.3) nudge(p, 0, Math.sign(dy), sp * dt);
     const moved = Math.hypot(p.x - ox, p.y - oy);
     p.af += moved / 6.5; p.anim = moved > 0.05 ? 'walk' : 'idle';
-    if (moved > 0.05) { G.stepAcc = (G.stepAcc || 0) + moved; if (G.stepAcc > 22) { G.stepAcc = 0; Snd.sfx('step'); } }
+    if (moved > 0.05) {
+      G.stepAcc = (G.stepAcc || 0) + moved; if (G.stepAcc > 22) { G.stepAcc = 0; Snd.sfx('step'); }
+      G.dustAcc = (G.dustAcc || 0) + moved;
+      if (G.dustAcc > 10) {
+        G.dustAcc = 0; const gt = tileAt(Math.floor(p.x / 16), Math.floor(p.y / 16));
+        if (',az'.indexOf(gt) >= 0) G.fx.push({ type: 'puff', x: p.x + R.f(-3, 3), y: p.y, vx: -DV[p.dir][0] * 12 + R.f(-5, 5), vy: -8, r: 1.5, col: gt === 'a' ? '#5a4e48' : gt === 'z' ? '#d0c8b8' : '#a88a64', t: 0, life: 0.45 });
+        else if ('.f'.indexOf(gt) >= 0) for (let i = 0; i < 2; i++) G.fx.push({ type: 'puff', x: p.x + R.f(-4, 4), y: p.y - 1, vx: R.f(-14, 14), vy: R.f(-22, -12), r: 0.6, col: R.pick(['#5e9444', '#47793a', '#78b058']), t: 0, life: 0.35 });
+        else if ('SFe'.indexOf(gt) >= 0 && Math.random() < 0.3) G.fx.push({ type: 'puff', x: p.x, y: p.y, vx: R.f(-6, 6), vy: -5, r: 1, col: '#6a6460', t: 0, life: 0.3 });
+      }
+    }
     // pushing into doors / blocked exits
     if ((bx || by) && can) pushInto(p, dt); else p.pushT = 0;
     if (p.pushing) { p.anim = 'push'; p.pushing = false; }
