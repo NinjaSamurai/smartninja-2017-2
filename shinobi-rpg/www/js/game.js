@@ -277,7 +277,7 @@ async function openChest(x, y, c) {
   if (G.flags[k]) { await say('The chest is empty.'); return; }
   setF(k); Snd.sfx('door');
   if (c.gold) { await say('Inside: a pouch of coins.'); addGold(c.gold); }
-  else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it from the menu — Equipment.' : c.item === 'iron_sand' ? '(' + count('iron_sand') + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
+  else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it from the menu — Equipment.' : c.item === 'iron_sand' ? '(' + Math.min(3, count('iron_sand') + (c.n || 1)) + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
   else { give(c.item, c.n || 1); await say('Inside: ' + ITEMS[c.item].name + '.'); }
 }
 async function shrine() {
