@@ -21,9 +21,15 @@ Five chapters and an epilogue, played as a real-time action RPG: the burned vill
 - **Bosses with attack patterns:** leap slams, spins, shuriken fans, radial dart storms, vanishing strikes, and an enraged phase at half health.
 - **Yuki, the AI companion:** she joins late in the story, fights on her own, throws shuriken and heals you.
 - **Character growth:** XP and levels. Each level raises every stat, gives **2 training points** to spend on STR/AGI/END/FOC, and unlocks techniques (smoke bomb, blinding powder, quick-draw dash, poison needle, mist cut, shadow stitch, and one more through the story).
-- Weapons, armor and charms, shops, an inn, treasure chests, a side quest, Jizō save shrines, and Easy/Normal difficulty.
+- **Seven distinct swords:** each has its own look, slash-trail color, reach and speed. The kusarigama sweeps on a long chain, and the katana cuts in wide arcs. There's also a legendary blade you forge through a side quest.
+- **Five side quests,** tracked in the Journal: Kota's Charm, Wolves of the Forest Road, The Forgotten Shrine, The Missing Husband, and Moon-Steel.
+- **Puzzles:** push-stone pressure plates, a lantern-order riddle, and cracked walls you blast open with bombs. They're spread across two new dungeons (the Moon Shrine Grove and the Cave Behind the Falls), a fortress vault, and a secret in the Crow Castle.
+- **Breakables:** cut bushes and smash pots and crates for coins, healing and Ki.
+- **Technique wheel (W button):** pauses the action. Pick a technique or a tool (bombs, caltrops, smoke balls) to put on your T button.
+- **Extra animation:** an item-get pose, pushing, hurt reactions, NPCs who breathe while idle, explosions and debris.
+- Armor, charms, shops, an inn, treasure chests, Jizō save shrines, and Easy/Normal difficulty.
 - **Controls:** keyboard, touch (analog stick + A/B/S/T buttons) and gamepad.
-  Keyboard: arrows/WASD to move · Z/Space attack/talk · X/Shift roll · C shuriken · V technique · Esc/Tab menu.
+  Keyboard: arrows/WASD to move · Z/Space attack/talk · X/Shift roll · C shuriken · V technique · Q technique wheel · Esc/Tab menu.
 
 ## Building the APK
 On Debian/Ubuntu (no Gradle or Android Studio needed):

@@ -114,7 +114,8 @@ class ListMenu extends Widget {
       const sel = k === this.i && UI.top() === this;
       if (k === this.i) { ctx.fillStyle = sel ? 'rgba(184,167,122,.22)' : 'rgba(184,167,122,.1)'; ctx.fillRect(x + 5, yy - 1, w - 10, this.lh - 1); }
       if (sel) { ctx.fillStyle = '#e8d49a'; ctx.beginPath(); ctx.moveTo(x + 8, yy + 3); ctx.lineTo(x + 13, yy + 7); ctx.lineTo(x + 8, yy + 11); ctx.fill(); }
-      text(it.label, x + 17, yy + 1, { color: it.disabled ? '#77706a' : (it.color || '#ece4d0') });
+      let lx = x + 17; if (it.icon) { ctx.drawImage(it.icon, lx - 1, yy - 1); lx += 17; }
+      text(it.label, lx, yy + 1, { color: it.disabled ? '#77706a' : (it.color || '#ece4d0') });
       if (it.right != null) text(String(it.right), x + w - 10, yy + 1, { align: 'right', color: it.disabled ? '#77706a' : '#c8bc98' });
       yy += this.lh;
     }
@@ -242,7 +243,7 @@ class StatusScreen extends Widget {
     text('Defense', 180, 142, { color: '#c8bc98' }); text(String(pDef()), 260, 142, { bold: true });
     text('Critical', 180, 160, { color: '#c8bc98' }); text(pCrit() + '%', 260, 160, { bold: true });
     text('Mon', 180, 178, { color: '#c8bc98' }); text(String(G.gold), 260, 178, { bold: true });
-    text('Weapon', 300, 124, { size: 9, color: '#c8bc98' }); text(ITEMS[P.eq.weapon].name, 300, 136, { size: 10 });
+    text('Weapon', 300, 124, { size: 9, color: '#c8bc98' }); ctx.drawImage(itemIcon(P.eq.weapon), 440, 128); text(ITEMS[P.eq.weapon].name, 300, 136, { size: 10 });
     text('Armor', 300, 154, { size: 9, color: '#c8bc98' }); text(ITEMS[P.eq.armor].name, 300, 166, { size: 10 });
     text('Charm', 300, 184, { size: 9, color: '#c8bc98' }); text(P.eq.charm ? ITEMS[P.eq.charm].name : '—', 300, 196, { size: 10 });
     ctx.fillStyle = '#5a4a30'; ctx.fillRect(32, 216, VW - 64, 1);
@@ -302,28 +303,28 @@ function useItemField(id) {
     if (it.ki) P.ki = Math.min(maxKi(), P.ki + it.ki);
     takeItem(id); Snd.sfx('heal'); toast('Used ' + it.name, '#a0e0a0');
   } else if (it.cure) toast('You feel fine. Save it for battle.');
-  else toast('That can only be used in battle.');
+  else toast('Set it on the technique wheel (W), then use it with T.');
 }
 async function itemMenu() {
   let idx = 0;
   while (true) {
     const ids = invList();
     if (!ids.length) { await say('Your pack is empty.'); return; }
-    const list = ids.map(id => ({ id, label: ITEMS[id].name, right: ITEMS[id].type === 'key' ? '' : '×' + count(id), desc: ITEMS[id].desc, color: ITEMS[id].type === 'key' ? '#d8c48a' : null }));
+    const list = ids.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name, right: ITEMS[id].type === 'key' && id !== 'iron_sand' ? '' : '×' + count(id), desc: ITEMS[id].desc, color: ITEMS[id].type === 'key' ? '#d8c48a' : null }));
     const i = await menu(list, { x: 130, y: 20, w: 220, rows: 9, title: 'Items', desc: true, index: Math.min(idx, list.length - 1) });
     if (i < 0) return; idx = i;
     const id = list[i].id, it = ITEMS[id];
     if (it.type === 'use') useItemField(id);
     else if (it.read) await readDoc(it.read);
     else if (['weapon', 'armor', 'charm'].includes(it.type)) toast('Equip it from the Equipment menu.');
-    else if (it.type === 'battle') toast('That can only be used in battle.');
+    else if (it.type === 'tool') toast('Set it on the technique wheel (W), then use it with T.');
   }
 }
 async function equipMenu() {
   let si = 0;
   const slots = ['weapon', 'armor', 'charm'];
   while (true) {
-    const list = slots.map(s => ({ label: s[0].toUpperCase() + s.slice(1), right: P.eq[s] ? ITEMS[P.eq[s]].name : '—' }));
+    const list = slots.map(s => ({ icon: P.eq[s] ? itemIcon(P.eq[s]) : null, label: s[0].toUpperCase() + s.slice(1), right: P.eq[s] ? ITEMS[P.eq[s]].name : '—' }));
     const i = await menu(list, { x: 110, y: 30, w: 260, title: 'Equipment   ATK ' + pAtk() + '  DEF ' + pDef() + '  AGI ' + stat('agi'), index: si });
     if (i < 0) return; si = i;
     const slot = slots[i];
@@ -332,7 +333,7 @@ async function equipMenu() {
       const old = P.eq[slot]; P.eq[slot] = id; const a = pAtk(), d = pDef(), g = stat('agi'); P.eq[slot] = old;
       const da = a - pAtk(), dd = d - pDef(), dg = g - stat('agi');
       const f = (n, l) => n ? ' ' + l + (n > 0 ? '+' : '') + n : '';
-      return { id, label: ITEMS[id].name, right: (f(da, 'ATK') + f(dd, 'DEF') + f(dg, 'AGI')).trim(), desc: ITEMS[id].desc };
+      return { id, icon: itemIcon(id), label: ITEMS[id].name, right: (f(da, 'ATK') + f(dd, 'DEF') + f(dg, 'AGI')).trim(), desc: ITEMS[id].desc };
     });
     if (slot === 'charm' && P.eq.charm) opts.push({ id: null, label: '(Remove)', desc: 'Go without a charm.' });
     if (!opts.length) { await say('You have nothing else to equip there.'); continue; }
@@ -355,7 +356,17 @@ class JournalScreen extends Widget {
     let y = 70;
     wrap(objective(), VW - 100, 12).forEach(l => { text(l, 50, y, { size: 12 }); y += 18; });
     y += 8; ctx.fillStyle = '#5a4a30'; ctx.fillRect(50, y, VW - 100, 1); y += 8;
-    const notes = journalNotes();
+    for (const qid in QUESTS) {
+      const st = G.flags['q_' + qid] || 0; if (!st) continue;
+      const q = QUESTS[qid];
+      if (y > VH - 40) break;
+      text((st === 3 ? '✓ ' : '◆ ') + q.name, 50, y, { size: 11, bold: true, color: st === 3 ? '#8a9a7a' : '#f0d070' });
+      text(q.giver, VW - 50, y + 1, { size: 9, align: 'right', color: '#8a8070' }); y += 14;
+      if (st < 3) { const step = q.steps[st - 1].replace('{wolves}', Math.min(6, G.flags.wolves || 0)).replace('{sand}', count('iron_sand')); for (const l of wrap(step, VW - 110, 10)) { text(l, 60, y, { size: 10, color: '#d8d0c0' }); y += 13; } }
+      y += 3;
+    }
+    y += 4; ctx.fillStyle = '#5a4a30'; ctx.fillRect(50, y, VW - 100, 1); y += 6;
+    const notes = journalNotes().filter(n => !n.startsWith('Tip'));
     for (const n of notes) { for (const l of wrap('· ' + n, VW - 100, 10)) { if (y > VH - 40) break; text(l, 50, y, { size: 10, color: '#c8bc98' }); y += 14; } }
   }
 }
@@ -371,7 +382,7 @@ async function shop(stock, keeper) {
       if (c === 0) {
         let idx = 0;
         while (true) {
-          const list = stock.map(id => ({ id, label: ITEMS[id].name, right: ITEMS[id].price, disabled: G.gold < ITEMS[id].price, desc: ITEMS[id].desc + '  (Owned: ' + (count(id) + Object.values(P.eq).filter(e => e === id).length) + ')' }));
+          const list = stock.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name, right: ITEMS[id].price, disabled: G.gold < ITEMS[id].price, desc: ITEMS[id].desc + '  (Owned: ' + (count(id) + Object.values(P.eq).filter(e => e === id).length) + ')' }));
           const i = await menu(list, { x: 150, y: 20, w: 230, rows: 8, title: 'Buy', desc: true, index: idx });
           if (i < 0) break; idx = i;
           const id = list[i].id; G.gold -= ITEMS[id].price; give(id, 1, true); Snd.sfx('coin'); toast('Bought ' + ITEMS[id].name);
@@ -381,7 +392,7 @@ async function shop(stock, keeper) {
         while (true) {
           const ids = invList(it => it.type !== 'key' && it.price > 0);
           if (!ids.length) { await say(keeper, "You've nothing I can buy."); break; }
-          const list = ids.map(id => ({ id, label: ITEMS[id].name + ' ×' + count(id), right: Math.floor(ITEMS[id].price / 2), desc: ITEMS[id].desc }));
+          const list = ids.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name + ' ×' + count(id), right: Math.floor(ITEMS[id].price / 2), desc: ITEMS[id].desc }));
           const i = await menu(list, { x: 150, y: 20, w: 230, rows: 8, title: 'Sell', desc: true, index: Math.min(idx, list.length - 1) });
           if (i < 0) break; idx = i;
           const id = list[i].id; takeItem(id); G.gold += Math.floor(ITEMS[id].price / 2); Snd.sfx('coin');
@@ -405,3 +416,62 @@ async function savePrompt() {
   const c = await ask(null, 'Record your journey?', ['Save', 'Not now']);
   if (c === 0) { saveGame(); toast('Your journey has been recorded.'); Snd.sfx('ok'); }
 }
+
+/* ----- quests ----- */
+function questStart(id) { if (G.flags['q_' + id]) return; G.flags['q_' + id] = 1; Snd.sfx('item'); banner('New side quest: ' + QUESTS[id].name, '#f0d070'); }
+function questStage(id, st) { G.flags['q_' + id] = st; if (st === 3) { Snd.sfx('chime'); banner('Quest complete: ' + QUESTS[id].name, '#a0e0a0'); } }
+const qst = id => G.flags['q_' + id] || 0;
+
+/* ----- item get presentation ----- */
+async function itemGet(id, n = 1, extra) {
+  const p = G.pl; give(id, n, true);
+  p.state = 'lift'; p.anim = 'lift'; p.liftItem = id; p.dir = 'down';
+  Snd.sfx('fanfare'); await wait(1.0);
+  await say('You got ' + ITEMS[id].name + (n > 1 ? ' ×' + n : '') + '!' + (extra ? '  ' + extra : ''));
+  p.liftItem = null; p.state = 'normal'; p.anim = 'idle';
+}
+
+/* ----- technique wheel ----- */
+function wheelOptions() {
+  const o = [];
+  for (const id of P.skills) if (id !== 'shuriken') o.push({ id, name: SKILLS[id].name, glyph: GLYPH[id] || '?', info: SKILLS[id].ki + ' Ki', desc: SKILLS[id].desc, disabled: false });
+  for (const id in TOOLS) if (count(id) > 0) o.push({ id, name: TOOLS[id].name, glyph: TOOLS[id].glyph, info: '×' + count(id), desc: TOOLS[id].desc, tool: true });
+  return o;
+}
+class TechWheel extends Widget {
+  constructor() { super(); this.opts = wheelOptions(); this.i = Math.max(0, this.opts.findIndex(o => o.id === P.active)); this.t = 0; }
+  pos(i) { const n = this.opts.length, a = -Math.PI / 2 + i / n * Math.PI * 2, r = n > 6 ? 78 : 66; return [VW / 2 + Math.cos(a) * r * 1.25, VH / 2 + 4 + Math.sin(a) * r]; }
+  update(dt) {
+    this.t += dt; const n = this.opts.length;
+    if (!n) { if (Input.take('ok') || Input.take('cancel') || Input.take('wheel') || Input.take('menu')) this.finish(); return; }
+    const [ax, ay] = Input.axis();
+    if (Math.hypot(ax, ay) > 0.5) { let idx = Math.round((Math.atan2(ay, ax) + Math.PI / 2) / (Math.PI * 2) * n); idx = ((idx % n) + n) % n; if (idx !== this.i) { this.i = idx; Snd.sfx('cursor'); } }
+    if (Input.take('ok') || Input.take('wheel') || Input.take('tech')) this.choose();
+    else if (Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); }
+  }
+  choose(i) { if (i != null) this.i = i; const o = this.opts[this.i]; P.active = o.id; Snd.sfx('ok'); toast(o.name + ' set to T'); this.finish(); }
+  tap(lx, ly) { let best = -1, bd = 26; this.opts.forEach((o, i) => { const [x, y] = this.pos(i); const d = Math.hypot(x - lx, y - ly); if (d < bd) { bd = d; best = i; } }); if (best >= 0) this.choose(best); else if (Math.hypot(lx - VW / 2, ly - VH / 2) > 140) this.finish(); }
+  draw() {
+    const k = Math.min(1, this.t * 6);
+    ctx.fillStyle = 'rgba(4,4,12,' + 0.6 * k + ')'; ctx.fillRect(0, 0, VW, VH);
+    if (!this.opts.length) { text('You know no techniques yet.', VW / 2, VH / 2 - 6, { size: 12, align: 'center' }); return; }
+    ctx.strokeStyle = 'rgba(216,196,138,' + 0.5 * k + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(VW / 2, VH / 2 + 4, (this.opts.length > 6 ? 78 : 66) * 1.25, this.opts.length > 6 ? 78 : 66, 0, 0, Math.PI * 2); ctx.stroke();
+    this.opts.forEach((o, i) => {
+      const [x, y] = this.pos(i), sel = i === this.i, r = sel ? 17 : 13;
+      ctx.fillStyle = sel ? 'rgba(120,30,30,.95)' : 'rgba(16,18,36,.92)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = sel ? '#f0d070' : (o.id === P.active ? '#c8a050' : '#6a5a40'); ctx.lineWidth = sel ? 2 : 1; ctx.stroke();
+      if (o.tool) ctx.drawImage(itemIcon(o.id), Math.round(x - 8), Math.round(y - 9));
+      else text(o.glyph, x, y - (sel ? 9 : 7), { size: sel ? 16 : 12, bold: true, align: 'center', color: sel ? '#fff0d0' : '#d8c8a0' });
+      text(o.info, x, y + r + 1, { size: 8, align: 'center', color: o.tool ? '#f0d070' : '#8ac0f0' });
+    });
+    const o = this.opts[this.i];
+    text(o.name, VW / 2, VH / 2 - 6, { size: 13, bold: true, align: 'center', color: '#f0e2b0' });
+    wrap(o.desc, 150, 9).slice(0, 3).forEach((l, j) => text(l, VW / 2, VH / 2 + 10 + j * 11, { size: 9, align: 'center', color: '#c8bc98' }));
+    text('Pick with the stick / arrows · A or W to set · B to close', VW / 2, VH - 16, { size: 9, align: 'center', color: '#8a8070' });
+  }
+}
+cv.addEventListener('pointerdown', e => {
+  const top = UI.top(); if (!(top instanceof TechWheel)) return;
+  const d = window.devicePixelRatio || 1, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
+  top.tap(lx, ly);
+});

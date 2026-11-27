@@ -62,7 +62,7 @@ function updatePlayer(dt) {
   p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt); p.comboT += dt;
   p.smokeT = Math.max(0, p.smokeT - dt); p.blindT = Math.max(0, p.blindT - dt);
   if (p.poisonT > 0) { p.poisonT -= dt; p.poisonTick += dt; if (p.poisonTick >= 1) { p.poisonTick = 0; const d = Math.max(1, Math.round(maxHP() * 0.025)); if (P.hp > 1) { P.hp = Math.max(1, P.hp - d); num(p.x, p.y - 26, d, '#a0e060'); } } }
-  p.kiT += dt; if (p.kiT >= 1.8) { p.kiT = 0; P.ki = Math.min(maxKi(), P.ki + 1); }
+  p.kiT += dt * ((ITEMS[P.eq.charm] || {}).kiRegen ? 2 : 1); if (p.kiT >= 1.8) { p.kiT = 0; P.ki = Math.min(maxKi(), P.ki + 1); }
   if (Math.abs(p.kbx) + Math.abs(p.kby) > 1) { substepMove(p, p.kbx * dt, p.kby * dt, true); const k = Math.pow(0.0006, dt); p.kbx *= k; p.kby *= k; } else p.kbx = p.kby = 0;
   const can = worldInput();
   p.t += dt;
@@ -72,6 +72,7 @@ function updatePlayer(dt) {
       if (p.t > 1.8 && !p.goneOver) { p.goneOver = true; run(gameOver); }
       return;
     case 'hurt': p.anim = 'hurt'; if (p.t > 0.22) p.state = 'normal'; return;
+    case 'lift': p.anim = 'lift'; p.af = 0; return;
     case 'roll': {
       p.anim = 'roll'; p.af = Math.floor(p.t * 14) % 3;
       const [dx, dy] = p.rollV, sp = 200 * (1 - p.t / 0.36 * 0.5);
@@ -85,6 +86,7 @@ function updatePlayer(dt) {
       const [dx, dy] = DV[p.dir];
       const [bx, by] = substepMove(p, dx * 430 * dt, dy * 430 * dt, true);
       G.fx.push({ type: 'ghost', x: p.x, y: p.y, dir: p.dir, t: 0, life: 0.25 });
+      hitTilesRadius(p.x, p.y - 6, 14);
       for (const e of G.ents) if (!e.dead && !p.hits.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < 18 + e.rad) { p.hits.add(e); damageEnemy(e, 1.9, { critBonus: 0.3, heavy: true }); }
       if (p.t > 0.17 || bx || by) { p.state = 'attack'; p.t = 0.17; p.combo = 3; }
       return;
@@ -97,18 +99,21 @@ function updatePlayer(dt) {
       p.anim = 'atk'; p.af = 1; p.dir = ['down', 'left', 'up', 'right'][Math.floor(p.t * 16) % 4];
       for (const e of G.ents) if (!e.dead && !p.hits.has(e) && Math.hypot(e.x - p.x, (e.y - 6) - (p.y - 6)) < 34 + e.rad) { p.hits.add(e); damageEnemy(e, p.spinMult || 1.6, { heavy: true }); }
       deflect(p, 36, null);
+      if (!p.tileHit) { p.tileHit = true; hitTilesRadius(p.x, p.y - 6, 30); }
       if (p.t > 0.36) { p.state = 'normal'; p.dir = p.spinDir; }
       return;
     }
     case 'attack': {
       p.anim = 'atk';
-      const T1 = 0.06, T2 = 0.16, T3 = 0.28;
+      const W = ITEMS[P.eq.weapon] || {}, sp = W.spd || 1;
+      const T1 = 0.06 * sp, T2 = 0.16 * sp, T3 = 0.28 * sp;
       p.af = p.t < T1 ? 0 : p.t < T2 ? 1 : 2;
-      if (p.t >= T1 && !p.swung) { p.swung = true; Snd.sfx('swing'); fxAdd('slash', { x: p.x, y: p.y - 9, dir: p.dir, life: 0.18, big: p.combo === 3 }); const [dx, dy] = DV[p.dir]; substepMove(p, dx * (p.combo === 3 ? 7 : 3), dy * (p.combo === 3 ? 7 : 3), true); }
+      if (p.t >= T1 && !p.swung) { p.swung = true; Snd.sfx(W.wt === 'kama' ? 'throw' : 'swing'); fxAdd('slash', { x: p.x, y: p.y - 9, dir: p.dir, life: 0.18 * sp, big: p.combo === 3 || W.wt === 'kama', trail: W.trail, wide: W.wide }); const [dx, dy] = DV[p.dir]; substepMove(p, dx * (p.combo === 3 ? 7 : 3), dy * (p.combo === 3 ? 7 : 3), true); }
       if (p.t >= T1 && p.t < T2 + 0.02) {
-        const reach = p.combo === 3 ? 28 : 23;
-        for (const e of G.ents) if (!e.dead && !p.hits.has(e) && inArc(p.x, p.y - 9, p.dir, e.x, e.y - 8 * (e.scale || 1), reach + e.rad, 1.25)) { p.hits.add(e); damageEnemy(e, p.combo === 3 ? 1.4 : 1, { melee: true }); }
+        const reach = (W.reach || 23) + (p.combo === 3 ? 5 : 0), arc = W.wide ? 1.5 : W.wt === 'kama' ? 1.0 : 1.25;
+        for (const e of G.ents) if (!e.dead && !p.hits.has(e) && inArc(p.x, p.y - 9, p.dir, e.x, e.y - 8 * (e.scale || 1), reach + e.rad, arc)) { p.hits.add(e); damageEnemy(e, p.combo === 3 ? 1.4 : 1, { melee: true }); }
         deflect(p, reach + 4, p.dir);
+        if (!p.tileHit) { p.tileHit = true; hitTiles(p.x, p.y - 6, p.dir, reach - 4, arc); }
       }
       if (can && p.t > 0.08 && Input.take('ok')) p.queued = true;
       if (p.t >= T3) {
@@ -139,13 +144,15 @@ function updatePlayer(dt) {
     p.af += moved / 6.5; p.anim = moved > 0.05 ? 'walk' : 'idle';
     if (moved > 0.05) { G.stepAcc = (G.stepAcc || 0) + moved; if (G.stepAcc > 22) { G.stepAcc = 0; Snd.sfx('step'); } }
     // pushing into doors / blocked exits
-    if ((bx || by) && can && !G.inFight) pushInto(p, dt); else p.pushT = 0;
+    if ((bx || by) && can) pushInto(p, dt); else p.pushT = 0;
+    if (p.pushing) { p.anim = 'push'; p.pushing = false; }
   } else { p.anim = 'idle'; p.idleT += dt; p.af = Math.floor(p.idleT / 0.7) % 2; p.pushT = 0; }
   if (!can) return;
   if (Input.take('ok')) { if (G.inFight || !tryInteract()) startAttack(p, p.comboT < 0.35 && p.combo < 3 ? p.combo + 1 : 1); return; }
   if (Input.take('cancel')) { startRoll(p, ax, ay, mag); return; }
   if (Input.take('shuriken')) { throwShuriken(p); return; }
   if (Input.take('tech')) { useTech(p); return; }
+  if (Input.take('wheel')) { Snd.sfx('wheel'); UI.push(new TechWheel()); return; }
   if (Input.take('menu')) { run(openMenu); return; }
 }
 function nudge(p, sx, sy, amt) {
@@ -160,9 +167,9 @@ function inArc(ox, oy, dir, tx, ty, r, halfAng) {
   const [fx, fy] = DV[dir]; return (dx * fx + dy * fy) / d > Math.cos(halfAng);
 }
 function startAttack(p, combo) {
-  p.state = 'attack'; p.t = 0; p.combo = combo; p.queued = false; p.swung = false; p.hits = new Set(); p.charge = 0; p.charged = false;
+  p.state = 'attack'; p.t = 0; p.combo = combo; p.queued = false; p.swung = false; p.tileHit = false; p.hits = new Set(); p.charge = 0; p.charged = false;
 }
-function startSpin(p, mult) { p.state = 'spin'; p.t = 0; p.hits = new Set(); p.spinMult = mult; p.spinDir = p.dir; Snd.sfx('spin'); fxAdd('spin', { x: p.x, y: p.y - 8, life: 0.36 }); }
+function startSpin(p, mult) { p.state = 'spin'; p.t = 0; p.tileHit = false; p.hits = new Set(); p.spinMult = mult; p.spinDir = p.dir; Snd.sfx('spin'); fxAdd('spin', { x: p.x, y: p.y - 8, life: 0.36 }); }
 function startRoll(p, ax, ay, mag) {
   let v = mag > 0.2 ? [ax / mag, ay / mag] : DV[p.dir];
   p.state = 'roll'; p.t = 0; p.rollV = v; p.inv = Math.max(p.inv, 0.3); Snd.sfx('roll');
@@ -192,6 +199,7 @@ function tryInteract() {
   const chest = G.map.chests[tx + ',' + ty];
   if (ch === 'C' && chest) { run(() => openChest(tx, ty, chest)); return true; }
   if (ch === 'j') { run(shrine); return true; }
+  if (ch === 'L') { lanternTouch(tx, ty); return true; }
   if (G.map.touchTiles && G.map.touchTiles[ch]) { run(G.map.touchTiles[ch]); return true; }
   const generic = { g: 'A weathered gravestone. The name has worn away.', l: 'A stone lantern. A candle flickers inside.', t: 'A brazier of burning pine. The heat stings your face.', W: 'The waterfall roars. Cold spray beads on your skin.', I: 'A vermilion torii gate, marking sacred ground.' };
   if (generic[ch]) { run(() => say(generic[ch])); return true; }
@@ -200,6 +208,12 @@ function tryInteract() {
 function pushInto(p, dt) {
   const [dx, dy] = DV[p.dir];
   const tx = Math.floor((p.x + dx * 8) / 16), ty = Math.floor((p.y - 3 + dy * 8) / 16);
+  if (tileAt(tx, ty) === 'O' && Math.abs(dx) + Math.abs(dy) === 1) {
+    p.pushing = true; p.pushT += dt;
+    if (p.pushT > 0.3) { p.pushT = 0; tryPush(tx, ty, dx, dy); }
+    return;
+  }
+  if (G.inFight) return;
   const door = eventsAt(tx, ty, 'door')[0];
   const ex = exitAt(tx, ty);
   if (door || (ex && ex.cond && !ex.cond())) {
@@ -211,7 +225,8 @@ function pushInto(p, dt) {
 /* ---------- techniques ---------- */
 function useTech(p) {
   const id = P.active;
-  if (!id) { toast('No technique set — choose one under Techniques.'); return; }
+  if (!id) { toast('No technique set — press W to open the technique wheel.'); return; }
+  if (TOOLS[id]) { useTool(p, id); return; }
   const sk = SKILLS[id];
   if (P.ki < sk.ki) { Snd.sfx('buzz'); num(p.x, p.y - 30, 'Not enough Ki', '#8ab0e0'); return; }
   P.ki -= sk.ki;
@@ -319,6 +334,7 @@ function killEnemy(e) {
   e.dead = true; e.t = 0; e.hp = 0; e.move = null; e.aim = null;
   Snd.sfx('die'); puff(e.x, e.y - 8, 10);
   if (e.xp) gainXP(e.xp, async (t) => banner(t, '#f0d070'));
+  if (e.id === 'wolf' && G.flags.q_wolves === 1) { G.flags.wolves = (G.flags.wolves || 0) + 1; banner('Wolves: ' + Math.min(6, G.flags.wolves) + '/6', '#d0c0a0'); if (G.flags.wolves >= 6) { G.flags.q_wolves = 2; banner('The forest road is safe. Tell the woodcutter.', '#a0e0a0'); } }
   let mon = e.mon;
   while (mon > 0) { const v = Math.min(mon, mon > 40 ? 20 : mon > 10 ? 5 : mon); mon -= v; G.picks.push({ kind: 'coin', val: v, x: e.x + R.f(-8, 8), y: e.y + R.f(-6, 6), z: 6, vz: R.f(40, 80), t: 0 }); if (G.picks.length > 60) break; }
   if (!e.boss && Math.random() < 0.18) G.picks.push({ kind: 'heal', val: 0, x: e.x, y: e.y, z: 6, vz: 70, t: 0 });
@@ -675,6 +691,7 @@ function updateCombat(dt) {
   G.ents = G.ents.filter(e => !(e.dead && e.alpha <= 0));
   updateProj(dt);
   updateYuki(dt);
+  updateGadgets(dt);
   if (G.fightRes) {
     const { o, list, r } = G.fightRes;
     if (o.endWhen && o.endWhen({ enemies: list })) { G.fightRes = null; r('special'); }
@@ -693,7 +710,8 @@ function combatDrawables(list, cx, cy) {
   let pt = null; if (p.flash > 0 && Math.floor(p.flash * 20) % 2 === 0) pt = '#ffffff';
   const pal = p.smokeT > 0 ? 0.45 : 1;
   list.push({ y: p.y, draw: () => {
-    drawActor('ren', p.anim, p.dir, p.anim === 'walk' ? Math.floor(p.af) % 4 : p.af | 0, p.x - cx, p.y - cy, { tint: pt, alpha: pal });
+    drawActor(renKey(), p.anim, p.dir, p.anim === 'walk' ? Math.floor(p.af) % 4 : p.af | 0, p.x - cx, p.y - cy, { tint: pt, alpha: pal });
+    if (p.liftItem) { const ic = itemIcon(p.liftItem); ctx.drawImage(ic, Math.round(p.x - cx - 8), Math.round(p.y - cy - 46)); if (Math.floor(G.time * 10) % 3 === 0) ctx.drawImage(sparkSprite(1), Math.round(p.x - cx + 4), Math.round(p.y - cy - 50)); }
     if (p.charged && Math.floor(G.time * 12) % 2 === 0) { const [dx, dy] = DV[p.dir]; ctx.drawImage(sparkSprite(1), Math.round(p.x - cx + dx * 10 - 7), Math.round(p.y - cy - 12 + dy * 8 - 7)); }
   } });
   if (G.yuki) { const y = G.yuki; const yt = y.flash > 0 && Math.floor(y.flash * 20) % 2 === 0 ? '#ffffff' : null;
@@ -728,6 +746,14 @@ function drawGroundFx(cx, cy) {
   for (const f of G.fx) if (f.type === 'ring') { const k = f.t / f.life; ctx.strokeStyle = 'rgba(220,200,160,' + (1 - k) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f.x - cx, f.y - cy, f.r * k, f.r * k * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); }
 }
 function drawCombatOverlay(cx, cy) {
+  for (const b of G.bombs) {
+    const x = Math.round(b.x - cx), y = Math.round(b.y - cy);
+    ctx.drawImage(shadowImg(10), x - 5, y - 2);
+    const ic = (b.t > 1 && Math.floor(b.t * 12) % 2) ? whiteOf(itemIcon('horoku'), '#ff6040') : itemIcon('horoku');
+    ctx.drawImage(ic, x - 8, y - 14);
+    if (Math.random() < 0.7) G.fx.push({ type: 'puff', x: b.x + 2, y: b.y - 14, vx: R.f(-6, 6), vy: -14, r: 1, col: '#ffd060', t: 0, life: 0.25 });
+  }
+  for (const h of G.hazards) { const x = Math.round(h.x - cx), y = Math.round(h.y - cy); ctx.fillStyle = '#4a4a54'; for (const [ox, oy] of [[-6, -2], [0, 2], [5, -3], [-2, -6], [7, 3], [-7, 4]]) { ctx.fillRect(x + ox - 1, y + oy, 3, 1); ctx.fillRect(x + ox, y + oy - 1, 1, 3); } }
   for (const e of G.ents) if (e.aim && !e.dead && e.state === 'wind') {
     const lock = e.t > e.windT - 0.28; const ex = e.x - cx, ey = e.y - cy - 8;
     ctx.strokeStyle = lock ? 'rgba(255,40,30,' + (0.6 + 0.4 * Math.sin(G.time * 40)) + ')' : 'rgba(255,60,40,.35)'; ctx.lineWidth = 1;
@@ -745,15 +771,16 @@ function drawCombatOverlay(cx, cy) {
   for (const f of G.fx) {
     const k = f.t / f.life, x = f.x - cx, y = f.y - cy;
     switch (f.type) {
-      case 'slash': { const ph = Math.min(2, Math.floor(k * 3)); const s = slashSprite(f.dir, ph, f.big); if (f.enemy) ctx.globalAlpha = 0.85; ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height / 2)); ctx.globalAlpha = 1; break; }
+      case 'slash': { const ph = Math.min(2, Math.floor(k * 3)); const s = slashSprite(f.dir, ph, f.big, f.enemy ? ['#a03030', '#f08060', '#fff0e0'] : f.trail, f.wide); if (f.enemy) ctx.globalAlpha = 0.85; ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height / 2)); ctx.globalAlpha = 1; break; }
       case 'spin': { for (const d of ['down', 'left', 'up', 'right']) { const s = slashSprite(d, 1, f.big); ctx.globalAlpha = 1 - k; ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height / 2)); } ctx.globalAlpha = 1; break; }
       case 'mist': { ctx.fillStyle = 'rgba(200,220,255,' + 0.4 * (1 - k) + ')'; ctx.beginPath(); ctx.arc(x, y, 20 + 30 * k, 0, Math.PI * 2); ctx.fill(); break; }
       case 'thrust': { const [dx, dy] = DV[f.dir]; ctx.fillStyle = 'rgba(255,255,255,' + (1 - k) + ')'; for (let i = 8; i < 40; i += 2) ctx.fillRect(Math.round(x + dx * i), Math.round(y + dy * i), 2, 2); break; }
       case 'spark': ctx.drawImage(sparkSprite(Math.min(3, Math.floor(k * 4))), Math.round(x - 7), Math.round(y - 7)); break;
       case 'puff': ctx.fillStyle = f.col; ctx.globalAlpha = 0.8 * (1 - k); const r = Math.round(f.r * (1 + k)); ctx.fillRect(Math.round(x - r), Math.round(y - r), r * 2, r * 2); ctx.globalAlpha = 1; break;
       case 'heal': for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(160,255,160,' + (1 - k) + ')'; ctx.fillRect(Math.round(x + Math.cos(i * 1.05 + k * 4) * 10), Math.round(y - 6 - k * 22 - i * 2), 2, 2); } break;
-      case 'ghost': ctx.globalAlpha = 0.4 * (1 - k); ctx.drawImage(sprTint('ren', 'atk', f.dir, 1, '#80b0ff'), Math.round(x - ANCHOR_X), Math.round(y - ANCHOR_Y)); ctx.globalAlpha = 1; break;
+      case 'ghost': ctx.globalAlpha = 0.4 * (1 - k); ctx.drawImage(sprTint(renKey(), 'atk', f.dir, 1, '#80b0ff'), Math.round(x - ANCHOR_X), Math.round(y - ANCHOR_Y)); ctx.globalAlpha = 1; break;
       case 'petal': ctx.fillStyle = k < 0.8 ? '#e8708a' : '#f4b0c0'; ctx.fillRect(Math.round(x + Math.sin(f.t * 5) * 3), Math.round(y), 2, 2); break;
+      case 'boom': { const r = 6 + k * 30; ctx.fillStyle = 'rgba(255,' + Math.floor(220 - k * 160) + ',80,' + (1 - k) + ')'; for (let a = 0; a < 12; a++) { const rr = r * (0.7 + 0.3 * Math.sin(a * 2.3 + f.t * 20)); ctx.fillRect(Math.round(x + Math.cos(a / 12 * 6.28) * rr - 3), Math.round(y + Math.sin(a / 12 * 6.28) * rr * 0.7 - 3), 6, 6); } ctx.fillStyle = 'rgba(255,255,220,' + (1 - k * 2) + ')'; ctx.fillRect(Math.round(x - r / 3), Math.round(y - r / 4), Math.round(r / 1.5), Math.round(r / 2)); break; }
       case 'num': { const yy = y - k * 18 - (k < 0.15 ? 0 : 3); ctx.globalAlpha = clamp(1.6 - k * 1.6, 0, 1); text(f.s, Math.round(x), Math.round(yy), { size: f.big ? 13 : 10, bold: true, align: 'center', color: f.col }); ctx.globalAlpha = 1; break; }
     }
   }
@@ -833,4 +860,73 @@ async function gainXP(xp, sayFn) {
       Snd.sfx('item'); await sayFn('Learned ' + SKILLS[id].name + '!');
     }
   }
+}
+
+/* ---------- breakables, pushing, bombs, caltrops ---------- */
+function breakTile(x, y) {
+  const ch = tileAt(x, y); if (BREAKABLE.indexOf(ch) < 0) return;
+  clearTile(x, y);
+  const cx = x * 16 + 8, cy = y * 16 + 10;
+  const col = ch === '"' ? ['#3f8440', '#2f6a34', '#5aa04a'] : ch === 'U' ? ['#a86a3e', '#7a4a2a', '#c88a5a'] : ['#94683e', '#7a5232', '#5a3c26'];
+  for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, sp = R.f(20, 70); G.fx.push({ type: 'puff', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, r: R.f(1, 2.5), col: R.pick(col), t: 0, life: R.f(0.3, 0.6) }); }
+  Snd.sfx(ch === '"' ? 'cut' : 'break');
+  const r = Math.random(), chance = ch === '"' ? 0.25 : ch === 'U' ? 0.65 : 0.75;
+  if (r < chance) {
+    const k = Math.random();
+    const kind = k < 0.55 ? 'coin' : k < 0.8 ? 'heal' : 'ki';
+    G.picks.push({ kind, val: kind === 'coin' ? R.i(2, ch === 'X' ? 15 : 8) : 0, x: cx, y: cy + 2, z: 4, vz: 60, t: 0 });
+  }
+  if (ch === 'X' && Math.random() < 0.12) { const it = R.pick(['onigiri', 'hyorogan', 'horoku', 'makibishi']); give(it, 1, true); toast('Found ' + ITEMS[it].name); }
+}
+function hitTiles(ox, oy, dir, reach, arc) {
+  const t0x = Math.floor((ox - reach) / 16), t1x = Math.floor((ox + reach) / 16), t0y = Math.floor((oy - reach) / 16), t1y = Math.floor((oy + reach) / 16);
+  for (let ty = t0y; ty <= t1y; ty++) for (let tx = t0x; tx <= t1x; tx++) {
+    const ch = tileAt(tx, ty);
+    if (ch && (BREAKABLE.indexOf(ch) >= 0 || ch === 'K') && inArc(ox, oy, dir, tx * 16 + 8, ty * 16 + 8, reach + 6, arc + 0.15)) {
+      if (ch === 'K') { Snd.sfx('block'); fxAdd('spark', { x: tx * 16 + 8, y: ty * 16 + 10, life: 0.25 }); if (!G.kHint) { G.kHint = 1; banner('The wall is cracked... a bomb could break it.', '#e0d090'); } }
+      else breakTile(tx, ty);
+    }
+  }
+}
+function hitTilesRadius(ox, oy, r) {
+  for (let ty = Math.floor((oy - r) / 16); ty <= Math.floor((oy + r) / 16); ty++) for (let tx = Math.floor((ox - r) / 16); tx <= Math.floor((ox + r) / 16); tx++)
+    if (BREAKABLE.indexOf(tileAt(tx, ty)) >= 0 && Math.hypot(tx * 16 + 8 - ox, ty * 16 + 8 - oy) < r + 8) breakTile(tx, ty);
+}
+function tryPush(tx, ty, dx, dy) {
+  const nx = tx + dx, ny = ty + dy, nch = tileAt(nx, ny);
+  const blocked = nch === null || isSolidTile(nch) || exitAt(nx, ny) || G.ents.some(e => !e.dead && Math.floor(e.x / 16) === nx && Math.floor((e.y - 2) / 16) === ny) || G.map.npcs.some(n => visibleNpc(n) && Math.floor(n.px / 16) === nx && Math.floor((n.py - 2) / 16) === ny);
+  if (blocked) { Snd.sfx('buzz'); return; }
+  clearTile(tx, ty); setTile(nx, ny, 'O');
+  G.slides.push({ fx: tx, fy: ty, tx: nx, ty: ny, t: 0 });
+  Snd.sfx('push'); puff(tx * 16 + 8 + dx * 8, ty * 16 + 14, 5, '#a89878');
+}
+function useTool(p, id) {
+  if (count(id) < 1) { Snd.sfx('buzz'); num(p.x, p.y - 30, 'None left', '#e0b080'); return; }
+  const [dx, dy] = DV[p.dir];
+  if (id === 'horoku') { takeItem(id); G.bombs.push({ x: p.x + dx * 12, y: p.y + dy * 10 + 2, t: 0 }); Snd.sfx('throw'); }
+  else if (id === 'makibishi') { takeItem(id); G.hazards.push({ x: p.x + dx * 20, y: p.y + dy * 18, t: 0, life: 10, hits: 0, hit: new Set() }); Snd.sfx('throw'); }
+  else if (id === 'smokeball') { takeItem(id); P.ki += SKILLS.smoke.ki; P.active = 'smoke'; useTech(p); P.active = 'smokeball'; }
+}
+function explode(x, y) {
+  Snd.sfx('boom'); Shake.go(0.45, 4); Flash.go('#ffd080', 0.5); G.hitstop = 0.06;
+  G.fx.push({ type: 'boom', x, y: y - 6, t: 0, life: 0.45 });
+  for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, sp = R.f(30, 90); G.fx.push({ type: 'puff', x, y: y - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: R.f(2, 5), col: R.pick(['#ffb040', '#e06020', '#5a5050']), t: 0, life: R.f(0.4, 0.8) }); }
+  for (const e of G.ents) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 34 + e.rad) damageEnemy(e, 2.2, { heavy: true, noBlock: true, fromX: x, fromY: y });
+  const p = G.pl; if (Math.hypot(p.x - x, p.y - y) < 24) hurtTarget({ atk: 8 + P.lv * 2 }, p, 1, { fromX: x, fromY: y });
+  for (let ty = Math.floor((y - 36) / 16); ty <= Math.floor((y + 36) / 16); ty++) for (let tx = Math.floor((x - 36) / 16); tx <= Math.floor((x + 36) / 16); tx++) {
+    const ch = tileAt(tx, ty); if (!ch || Math.hypot(tx * 16 + 8 - x, ty * 16 + 8 - y) > 30) continue;
+    if (BREAKABLE.indexOf(ch) >= 0) breakTile(tx, ty);
+    if (ch === 'K') { clearTile(tx, ty); G.flags['k_' + G.mapId + '_' + tx + '_' + ty] = 1; Snd.sfx('chime'); banner('The cracked wall crumbles!', '#a0e0ff'); for (let i = 0; i < 14; i++) G.fx.push({ type: 'puff', x: tx * 16 + 8, y: ty * 16 + 8, vx: R.f(-60, 60), vy: R.f(-70, 10), r: R.f(1.5, 3), col: R.pick(['#8e8c88', '#6e6c6a']), t: 0, life: 0.7 }); }
+  }
+}
+function updateGadgets(dt) {
+  for (const b of G.bombs) { b.t += dt; if (b.t >= 1.6 && !b.done) { b.done = true; explode(b.x, b.y); } }
+  G.bombs = G.bombs.filter(b => !b.done);
+  for (const h of G.hazards) {
+    h.t += dt;
+    for (const e of G.ents) if (!e.dead && !h.hit.has(e) && Math.hypot(e.x - h.x, e.y - h.y) < 12) { h.hit.add(e); h.hits++; damageEnemy(e, 0.6, { noBlock: true, fromX: h.x, fromY: h.y }); if (!e.dead) { e.st.stun = Math.max(e.st.stun || 0, 0.9); num(e.x, e.y - 30, 'Hobbled', '#e0d090'); } }
+  }
+  G.hazards = G.hazards.filter(h => h.t < h.life && h.hits < 4);
+  for (const sl of G.slides) sl.t += dt;
+  G.slides = G.slides.filter(sl => sl.t < 0.22);
 }

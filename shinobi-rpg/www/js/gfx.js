@@ -76,7 +76,7 @@ function mirror(c) { const m = mkCanvas(c.width, c.height), g = m.getContext('2d
 
 /* ----- character materials ----- */
 const MT = { skin: 1, cloth: 2, cloth2: 3, belt: 4, hair: 5, hood: 6, armor: 7, feet: 8, eye: 9, blade: 10, bladeD: 11, wood: 12, hat: 13, band: 14, mask: 15, beard: 16,
-  scab: 17, hilt: 18, white: 19, legs: 20, legsB: 21, gold: 22, fur: 23, fur2: 24, tusk: 25, nose: 26, eyeY: 27, lapel: 28, steel: 29, hat2: 30, eyeW: 31, collar: 32 };
+  scab: 17, hilt: 18, white: 19, legs: 20, legsB: 21, gold: 22, fur: 23, fur2: 24, tusk: 25, nose: 26, eyeY: 27, lapel: 28, steel: 29, hat2: 30, eyeW: 31, collar: 32, tsuba: 33, chain: 34, hamon: 35 };
 function palFor(o) {
   if (o._pal) return o._pal;
   const p = [];
@@ -85,8 +85,8 @@ function palFor(o) {
   const set = (k, v) => (p[MT[k]] = v);
   set('skin', ramp(o.skin || '#e8b088')); set('cloth', ramp(cl)); set('cloth2', ramp(c2)); set('belt', ramp(o.belt || '#2a2224'));
   set('hair', ramp(o.hair || '#1e1a22')); set('hood', ramp(o.hoodc || cl)); set('armor', ramp(o.armor || '#5a5a64')); set('feet', ramp(o.feet || '#26222c'));
-  set('eye', flatM(o.eye || '#140c14')); set('blade', flatM('#f0f4f8')); set('bladeD', flatM('#8a96a8')); set('wood', ramp('#7a5232')); set('hat', ramp(hatc)); set('hat2', ramp(shade(hatc, 0.18)));
-  set('band', ramp(o.band || '#c83030')); set('mask', ramp(o.maskc || '#8a1a1a')); set('beard', ramp(o.beard || '#2a2420')); set('scab', ramp('#2c1e1a')); set('hilt', ramp('#3c3650'));
+  const W = o.wpn || {}; set('eye', flatM(o.eye || '#140c14')); set('blade', flatM(W.bl || '#f0f4f8')); set('bladeD', flatM(W.bd || '#8a96a8')); set('tsuba', flatM(W.tsuba || '#c8a040')); set('chain', flatM('#8a8a92')); set('hamon', flatM('#ffffff')); set('wood', ramp('#7a5232')); set('hat', ramp(hatc)); set('hat2', ramp(shade(hatc, 0.18)));
+  set('band', ramp(o.band || '#c83030')); set('mask', ramp(o.maskc || '#8a1a1a')); set('beard', ramp(o.beard || '#2a2420')); set('scab', ramp('#2c1e1a')); set('hilt', ramp(W.tsuba && W.wt === 'dark' ? '#2a1418' : '#3c3650'));
   set('white', flatM('#f4f0e8')); set('legs', ramp(legs)); set('legsB', ramp(shade(legs, -0.22))); set('gold', ramp('#d0a844'));
   set('fur', ramp(o.fur || '#6c6862')); set('fur2', ramp(o.fur2 || '#9a948c')); set('tusk', flatM('#f0eadc')); set('nose', flatM('#120e10')); set('eyeY', flatM(o.eyeC || '#f0c838'));
   set('lapel', ramp(o.lapel || (o.hood ? shade(cl, -0.3) : '#ddd4c2'))); set('steel', ramp('#a0a8b4')); set('eyeW', flatM('#f8f8f8')); set('collar', ramp('#b02828'));
@@ -112,7 +112,30 @@ function humanFrame(o, anim, dir, f) {
   const pose = atk ? ATK_POSE[d][Math.min(2, f)] : null;
   const weaponAtk = atk && (o.spear || o.gun) ? true : false;
   // --- weapon behind body
-  const drawBlade = (h, b) => { g.line(h[0], h[1], b[0], b[1], M.bladeD); g.line(h[0] + (d === 'right' ? 0 : -1), h[1] + (d === 'right' ? -1 : 0), b[0] + (d === 'right' ? 0 : -1), b[1] + (d === 'right' ? -1 : 0), M.blade); g.set(h[0], h[1], M.gold); };
+  const W = o.wpn || {};
+  const drawBlade = (h, b0) => {
+    const sc = (W.len || 11) / 11, b = [h[0] + (b0[0] - h[0]) * sc, h[1] + (b0[1] - h[1]) * sc];
+    const ox = d === 'right' ? 0 : -1, oy = d === 'right' ? -1 : 0;
+    if (W.wt === 'kama') {
+      const k = [h[0] + (b0[0] - h[0]) * 1.25, h[1] + (b0[1] - h[1]) * 1.25];
+      if (f === 1) { const n = 7; for (let i = 1; i < n; i++) if (i % 2) g.set(h[0] + (k[0] - h[0]) * i / n, h[1] + (k[1] - h[1]) * i / n, M.chain); }
+      const hk = f === 1 ? k : [h[0] + (b0[0] - h[0]) * 0.45, h[1] + (b0[1] - h[1]) * 0.45];
+      g.line(f === 1 ? hk[0] - (k[0] - h[0]) * 0.12 : h[0], f === 1 ? hk[1] - (k[1] - h[1]) * 0.12 : h[1], hk[0], hk[1], M.wood);
+      const px = -(b0[1] - h[1]), py = (b0[0] - h[0]), pl = Math.hypot(px, py) || 1;
+      g.line(hk[0], hk[1], hk[0] + px / pl * 4, hk[1] + py / pl * 4, M.blade); g.line(hk[0] + px / pl * 4, hk[1] + py / pl * 4, hk[0] + px / pl * 5 - (b0[0] - h[0]) / 6, hk[1] + py / pl * 5 - (b0[1] - h[1]) / 6, M.bladeD);
+      g.set(h[0], h[1], M.tsuba); return;
+    }
+    if (W.wt === 'kat') {
+      const mx = (h[0] + b[0]) / 2, my = (h[1] + b[1]) / 2, px = -(b[1] - h[1]), py = b[0] - h[0], pl = Math.hypot(px, py) || 1, cv = 1.4;
+      const m2 = [mx + px / pl * cv, my + py / pl * cv];
+      g.line(h[0], h[1], m2[0], m2[1], M.bladeD); g.line(m2[0], m2[1], b[0], b[1], M.bladeD);
+      g.line(h[0] + ox, h[1] + oy, m2[0] + ox, m2[1] + oy, M.blade); g.line(m2[0] + ox, m2[1] + oy, b[0] + ox, b[1] + oy, M.blade);
+    } else {
+      g.line(h[0], h[1], b[0], b[1], M.bladeD); g.line(h[0] + ox, h[1] + oy, b[0] + ox, b[1] + oy, M.blade);
+      if (W.hamon) g.set((h[0] + b[0] * 2) / 3 + ox, (h[1] + b[1] * 2) / 3 + oy, M.hamon);
+    }
+    g.set(h[0], h[1], M.tsuba); g.set(h[0] + (h[0] - b[0]) / 6, h[1] + (h[1] - b[1]) / 6, M.hilt);
+  };
   if (pose && pose.back && !weaponAtk && (o.sword || o.player)) drawBlade(pose.h, pose.b);
   if (d === 'up' && atk && o.spear) { g.line(16, 30, 16, -2, M.wood); g.rect(15, -4, 3, 3, M.steel); }
   if (!side && !atk && o.spear && d === 'up') { g.line(22, 2, 22, 28, M.wood); g.rect(21, 0, 3, 3, M.steel); }
@@ -123,7 +146,7 @@ function humanFrame(o, anim, dir, f) {
     // legs
     if (o.robe) { for (let y = 17; y <= 27; y++) { const w = (y - 17) >> 2; g.rect(11 - w, y + (y < 22 ? B : 0), 10 + 2 * w, 1, M.cloth); } g.rect(12, 28, 3, 1, M.feet); g.rect(17, 28, 3, 1, M.feet); }
     else {
-      const lL = walk && f === 1 ? 2 : 0, rL = walk && f === 3 ? 2 : 0;
+      const wk = walk || anim === 'push', lL = wk && f === 1 ? 2 : 0, rL = wk && f === 3 ? 2 : 0;
       g.rect(12, 23, 3, 4 - lL, M.legs); g.rect(12, 27 - lL, 3, 2, M.feet);
       g.rect(17, 23, 3, 4 - rL, M.legs); g.rect(17, 27 - rL, 3, 2, M.feet);
     }
@@ -136,6 +159,9 @@ function humanFrame(o, anim, dir, f) {
     // arms
     const aL = walk ? (f === 1 ? 1 : f === 3 ? -1 : 0) : 0;
     if (cast) { g.line(10, 18 + B, 15, 21 + B, M.cloth2, 2); g.line(21, 18 + B, 17, 21 + B, M.cloth2, 2); g.rect(15, 21 + B, 2, 2, M.skin); }
+    else if (anim === 'lift') { g.line(9, 18 + B, 6, 9 + B, M.cloth2, 2); g.line(22, 18 + B, 25, 9 + B, M.cloth2, 2); g.rect(6, 6 + B, 2, 3, M.skin); g.rect(25, 6 + B, 2, 3, M.skin); }
+    else if (anim === 'push') { const k = f % 2; g.line(10, 18 + B, 13, 23 + B + k, M.cloth2, 2); g.line(21, 18 + B, 18, 23 + B + (1 - k), M.cloth2, 2); g.rect(13, 24 + B, 2, 1, M.skin); g.rect(17, 24 + B, 2, 1, M.skin); }
+    else if (anim === 'hurt') { g.line(10, 18 + B, 7, 14 + B, M.cloth2, 2); g.line(21, 18 + B, 24, 14 + B, M.cloth2, 2); g.rect(6, 13 + B, 2, 2, M.skin); g.rect(24, 13 + B, 2, 2, M.skin); }
     else {
       g.rect(9, 17 + B + aL, 2, 4, M.cloth2); g.rect(9, 21 + B + aL, 2, 1, M.skin);
       if (!pose) { g.rect(21, 17 + B - aL, 2, 4, M.cloth2); g.rect(21, 21 + B - aL, 2, 1, M.skin); }
@@ -165,7 +191,7 @@ function humanFrame(o, anim, dir, f) {
     if (o.bandage) g.rect(11, 9 + B, 10, 1, M.white);
   } else {
     // side view (right)
-    const st = walk ? ['pass', 'A', 'pass', 'B'][f] : 'stand';
+    const st = (walk || anim === 'push') ? ['pass', 'A', 'pass', 'B'][f % 4] : 'stand';
     if (o.robe) { for (let y = 17; y <= 27; y++) { const w = (y - 17) >> 2; g.rect(13 - w, y + (y < 22 ? B : 0), 7 + w, 1, M.cloth); } g.rect(16, 28, 4, 1, M.feet); }
     else if (st === 'A' || st === 'B') {
       const far = st === 'A' ? [11, M.legsB] : [18, M.legsB], near = st === 'A' ? [18, M.legs] : [11, M.legs];
@@ -193,6 +219,9 @@ function humanFrame(o, anim, dir, f) {
     if (o.band) { g.rectIn(10, 8 + B, 13, 1, M.band, head); g.line(10, 9 + B, 7, 12 + B, M.band); }
     if (o.bandage) g.rect(11, 9 + B, 11, 1, M.white);
     if (cast) { g.line(16, 18 + B, 20, 21 + B, M.cloth2, 2); g.rect(20, 21 + B, 2, 2, M.skin); }
+    else if (anim === 'lift') { g.line(16, 17 + B, 17, 9 + B, M.cloth2, 2); g.rect(17, 7 + B, 2, 2, M.skin); }
+    else if (anim === 'push') { g.line(16, 18 + B, 22, 19 + B, M.cloth2, 2); g.rect(22, 18 + B, 2, 2, M.skin); }
+    else if (anim === 'hurt') { g.line(16, 18 + B, 13, 14 + B, M.cloth2, 2); g.rect(12, 13 + B, 2, 2, M.skin); }
     else if (!pose) {
       if (st === 'A') { g.line(16, 18 + B, 19, 21 + B, M.cloth2, 2); g.rect(19, 22 + B, 2, 1, M.skin); }
       else if (st === 'B') { g.line(16, 18 + B, 13, 21 + B, M.cloth2, 2); g.rect(12, 22 + B, 2, 1, M.skin); }
@@ -204,8 +233,8 @@ function humanFrame(o, anim, dir, f) {
   if (o.hat === 'kasa') { g.ell(16, 9 + B, 9, 2.7, M.hat); g.ell(16, 7.4 + B, 5.2, 2.2, M.hat2); g.set(16, 4 + B, M.hat2); }
   if (o.hat === 'eboshi') { g.ell(16, 5 + B, 3.2, 4, M.hat); }
   // idle weapons in front
-  if (!atk) {
-    if ((o.sword || o.player) && d === 'down') { g.line(21, 15 + B, 23, 11 + B, M.hilt, 2); g.set(21, 15 + B, M.gold); }
+  if (!atk && anim !== 'lift') {
+    if ((o.sword || o.player) && d === 'down') { if (W.wt === 'kama') { g.line(21, 22 + B, 23, 18 + B, M.wood); g.line(23, 18 + B, 25, 19 + B, M.blade); } else { g.line(21, 15 + B, 23, 11 + B, M.hilt, 2); g.set(21, 15 + B, M.tsuba); if (W.wt === 'kat') g.set(24, 10 + B, M.hilt); } }
     if (o.spear && d === 'down') { g.line(23, 1, 23, 28, M.wood); g.tri(22, 2, 25, 2, 23.5, -3, M.steel); if (o.naginata) g.ell(24.5, 0, 1.6, 3, M.steel); g.rect(22, 21 + B, 2, 2, M.skin); }
     if (o.spear && side) { g.line(21, 1, 21, 28, M.wood); g.tri(20, 2, 23, 2, 21.5, -3, M.steel); if (o.naginata) g.ell(22.5, 0, 1.6, 3, M.steel); }
     if (o.staff) { const x = side ? 21 : 23; g.line(x, 3, x, 28, M.wood); g.ell(x, 3, 1.5, 1.5, M.wood); }
@@ -313,10 +342,16 @@ const CHAR_DEFS = {
   boar: { animal: 'boar', fur: '#523e2e', fur2: '#6e5442' },
 };
 const SPRC = {};
+function charDef(key) {
+  let o = CHAR_DEFS[key];
+  if (!o && key.startsWith('ren_')) { const w = ITEMS[key.slice(4)]; o = CHAR_DEFS[key] = Object.assign({}, CHAR_DEFS.ren, { wpn: w, _pal: null }); }
+  return o || CHAR_DEFS.villager;
+}
+const renKey = () => 'ren_' + (P.eq && P.eq.weapon || 'worn_blade');
 function sprFrame(key, anim, dir, f) {
   const k = key + '|' + anim + '|' + dir + '|' + f;
   let c = SPRC[k];
-  if (!c) { const o = CHAR_DEFS[key]; c = o.animal ? animalFrame(o, anim, dir === 'up' || dir === 'down' ? 'right' : dir, f) : humanFrame(o, anim, dir, f); SPRC[k] = c; }
+  if (!c) { const o = charDef(key); c = o.animal ? animalFrame(o, anim, dir === 'up' || dir === 'down' ? 'right' : dir, f) : humanFrame(o, anim, dir, f); SPRC[k] = c; }
   return c;
 }
 function sprTint(key, anim, dir, f, col) {
@@ -326,14 +361,14 @@ function sprTint(key, anim, dir, f, col) {
 function buildSprites() { for (const k in CHAR_DEFS) for (const d of ['down', 'up', 'right', 'left']) sprFrame(k, 'idle', d, 0); }
 
 /* ----- object sprites (y-sorted map props) ----- */
-const OBJ_MAT = { leaf: 1, leaf2: 2, bark: 3, pine: 4, pine2: 5, pink: 6, pink2: 7, stone: 8, stone2: 9, red: 10, wood: 11, wood2: 12, gold: 13, iron: 14, fire1: 15, fire2: 16, fire3: 17, glow: 18, dark: 19, bamboo: 20, bleaf: 21, straw: 22, black: 23, moss: 24, white: 25, water: 26 };
+const OBJ_MAT = { leaf: 1, leaf2: 2, bark: 3, pine: 4, pine2: 5, pink: 6, pink2: 7, stone: 8, stone2: 9, red: 10, wood: 11, wood2: 12, gold: 13, iron: 14, fire1: 15, fire2: 16, fire3: 17, glow: 18, dark: 19, bamboo: 20, bleaf: 21, straw: 22, black: 23, moss: 24, white: 25, water: 26, clay: 27, clay2: 28 };
 const OBJ_PAL = (() => {
   const p = [], s = (k, v) => (p[OBJ_MAT[k]] = v);
   s('leaf', ramp('#2f6a34')); s('leaf2', ramp('#3f8440')); s('bark', ramp('#5a3c26')); s('pine', ramp('#24503a')); s('pine2', ramp('#2f6446'));
   s('pink', ramp('#d886a2')); s('pink2', ramp('#f0b0c4')); s('stone', ramp('#8e8c88')); s('stone2', ramp('#6e6c6a')); s('red', ramp('#c03a2c'));
   s('wood', ramp('#7a5232')); s('wood2', ramp('#94683e')); s('gold', ramp('#d0a844')); s('iron', ramp('#3a3a42')); s('fire1', flatM('#ff8a20')); s('fire2', flatM('#ffc840'));
   s('fire3', flatM('#fff0a0')); s('glow', flatM('#ffd878')); s('dark', flatM('#120c0a')); s('bamboo', ramp('#7aa64e')); s('bleaf', ramp('#4c8a36')); s('straw', ramp('#b8a060'));
-  s('black', ramp('#22201e')); s('moss', ramp('#5a7a3a')); s('white', ramp('#e8e4dc')); s('water', flatM('#1a3048'));
+  s('black', ramp('#22201e')); s('moss', ramp('#5a7a3a')); s('white', ramp('#e8e4dc')); s('water', flatM('#1a3048')); s('clay', ramp('#a86a3e')); s('clay2', ramp('#7a4a2a'));
   return p;
 })();
 const OBJC = {};
@@ -396,6 +431,19 @@ function objSprite(ch, v, fr, opened) {
     case 'k': { h = 30; g = new PG(16, 30); g.rect(7, 8, 2, 22, O.wood); g.ell(8, 6, 3.8, 3.8, O.black); g.rect(5, 3, 6, 2, O.dark); break; }
     case 'I': { h = 32; g = new PG(16, 32); g.rect(5, 3, 6, 26, O.red); g.rect(4, 28, 8, 4, O.black); g.rect(3, 6, 10, 2, O.red); break; }
     case 'u': { h = 22; g = new PG(16, 22); g.rect(2, 4, 2, 14, O.wood); g.rect(12, 4, 2, 14, O.wood); g.rect(1, 2, 14, 2, O.wood2); g.ell(8, 16, 6.5, 4.5, O.stone); g.ell(8, 15.5, 4, 2.5, O.water); break; }
+    case '"': { h = 16; g = new PG(16, 16); g.ell(8, 9.5, 7.2, 5.8, O.leaf); g.ell(5, 8, 3.2, 2.6, O.leaf2); g.ell(11, 7.5, 3.2, 2.6, O.leaf2); g.ell(8, 11.5, 3, 2, O.leaf2); g.set(6, 6, O.leaf2); break; }
+    case 'U': { h = 16; g = new PG(16, 16); g.ell(8, 10, 5.5, 5, O.clay); g.rect(5, 3, 6, 3, O.clay); g.rect(5, 3, 6, 1, O.clay2); g.ell(8, 9, 4, 1.2, O.clay2); g.set(10, 8, O.white); break; }
+    case 'X': { h = 16; g = new PG(16, 16); g.rect(1, 3, 14, 12, O.wood); g.rect(1, 3, 14, 2, O.wood2); g.line(2, 5, 14, 14, O.wood2); g.line(14, 5, 2, 14, O.wood2); g.rect(1, 3, 1, 12, O.wood2); g.rect(14, 3, 1, 12, O.wood2); break; }
+    case 'O': { h = 17; g = new PG(16, 17); g.ell(8, 9.5, 7.6, 6.8, O.stone2); g.ell(7, 8, 6, 5, O.stone); g.ell(5, 6, 2.2, 1.6, O.white); g.line(10, 10, 13, 13, O.stone2); g.set(4, 12, O.moss); g.set(5, 13, O.moss); break; }
+    case 'V': { h = 22; g = new PG(16, 22); g.rect(0, 2, 16, 2, O.wood); g.rect(0, 19, 16, 2, O.wood); for (const x of [1, 5, 9, 13]) g.rect(x, 0, 2, 22, O.iron); g.set(2, 0, O.gold); g.set(6, 0, O.gold); g.set(10, 0, O.gold); g.set(14, 0, O.gold); break; }
+    case 'K': { h = 20; g = new PG(16, 20); g.rect(0, 2, 16, 18, O.stone2); g.rect(0, 2, 16, 3, O.stone); for (let y = 6; y < 20; y += 4) g.rect(0, y, 16, 1, O.dark); g.line(4, 5, 7, 11, O.dark); g.line(7, 11, 5, 15, O.dark); g.line(7, 11, 11, 13, O.dark); g.line(11, 13, 12, 18, O.dark); g.set(6, 9, O.white); break; }
+    case 'L': {
+      h = 26; g = new PG(16, 26); g.rect(5, 21, 6, 4, O.stone2); g.rect(7, 15, 2, 6, O.stone); g.rect(4, 10, 8, 5, O.stone); g.ell(8, 8, 7, 2.2, O.stone); g.ell(8, 5.5, 2, 1.6, O.stone);
+      if (opened) { const fl = fr % 3; g.rect(5, 10, 6, 4, O.glow); g.ell(8, 12 - fl * 0.5, 2, 2.5, O.fire1); g.ell(8, 12, 1, 1.5, O.fire3); } else g.rect(6, 11, 4, 3, O.dark);
+      break;
+    }
+    case 'Q': { h = 16; g = new PG(16, 16); g.rect(0, 0, 16, 16, O.stone2); g.ell(8, 11, 6, 9, O.dark); g.rect(2, 11, 12, 5, O.dark); g.line(2, 3, 5, 1, O.stone); break; }
+    case '_': { h = 16; g = new PG(16, 16); if (opened) { g.rect(2, 4, 12, 10, O.stone2); g.rect(3, 5, 10, 8, O.iron); } else { g.rect(2, 3, 12, 10, O.stone); g.rect(3, 4, 10, 8, O.stone2); g.rect(2, 13, 12, 1, O.dark); g.set(7, 8, O.red); g.set(8, 8, O.red); } break; }
     default: { h = 16; g = new PG(16, 16); }
   }
   const img = renderPG(g, OBJ_PAL, ol);
@@ -403,13 +451,15 @@ function objSprite(ch, v, fr, opened) {
 }
 
 /* ----- tile categories ----- */
-const SOLID_TILES = 'TPhvb~#cHRDxgjrmWtloCkIpuw';
+const SOLID_TILES = 'TPhvb~#cHRDxgjrmWtloCkIpuw"UXOVKL';
 const isSolidTile = ch => SOLID_TILES.indexOf(ch) >= 0;
 const SOFT = '.,az~fp';
 const HARDG = 'SFeqn=Gi';
 const STATICS = 'mc#HRDWxw';
-const OBJS = 'TPhvbrgjltoCkIu';
-const OPAQUE = 'TPhbc#HRDmWw';
+const OBJS = 'TPhvbrgjltoCkIu"UXOVKLQ';
+const BREAKABLE = '"UX';
+const BASE_TILES = OBJS + '_';
+const OPAQUE = 'TPhbc#HRDmWwK';
 const TALL_STATIC = 'mc#HRwD';
 
 /* ----- prerendered map ground + static layer ----- */
@@ -428,7 +478,7 @@ function buildMapCanvas(m) {
     const ch = T(x, y); if (ch == null) return null;
     if (SOFT.indexOf(ch) >= 0) return ch === 'f' ? '.' : ch;
     if (HARDG.indexOf(ch) >= 0) return ch;
-    if (OBJS.indexOf(ch) >= 0) { const b = m.base[y][x] || '.'; return b === 'f' ? '.' : b; }
+    if (BASE_TILES.indexOf(ch) >= 0) { const b = m.base[y][x] || '.'; return b === 'f' ? '.' : b; }
     return null;
   };
   // per-pixel terrain type with jittered soft boundaries
@@ -643,13 +693,14 @@ function drawMapAnim(m, cx, cy, x0, y0, x1, y1, t) {
 
 /* ----- effect sprites ----- */
 const FXC = {};
-function slashSprite(dir, phase, big) {
-  const k = dir + phase + (big ? 'B' : '');
+function slashSprite(dir, phase, big, trail, wide) {
+  const k = dir + phase + (big ? 'B' : '') + (trail ? trail.join('') : '') + (wide ? 'W' : '');
   if (FXC[k]) return FXC[k];
   const S = big ? 64 : 48, c = mkCanvas(S, S), g = c.getContext('2d'), id = g.createImageData(S, S), o = id.data;
   const base = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[dir];
-  const sweep = 2.3, start = base - sweep / 2, end = start + sweep * Math.min(1, phase / 2 + 0.34);
-  const r0 = big ? 16 : 11, r1 = big ? 28 : 21;
+  const sweep = wide ? 2.9 : 2.3, start = base - sweep / 2, end = start + sweep * Math.min(1, phase / 2 + 0.34);
+  const r0 = big ? 16 : 11, r1 = big ? 28 : (wide ? 23 : 21);
+  const TC = (trail || ['#6eaaf0', '#bee6ff', '#ffffff']).map(rgb);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const dx = x + 0.5 - S / 2, dy = y + 0.5 - S / 2, r = Math.hypot(dx, dy);
     if (r < r0 || r > r1) continue;
@@ -659,7 +710,7 @@ function slashSprite(dir, phase, big) {
     const tail = phase === 2 ? rec - 0.45 : rec;
     if (tail < 0) continue;
     const edge = (r - r0) / (r1 - r0);
-    let col = edge > 0.72 ? [255, 255, 255] : edge > 0.4 ? [190, 230, 255] : [110, 170, 240];
+    let col = edge > 0.72 ? TC[2] : edge > 0.4 ? TC[1] : TC[0];
     const al = clamp(tail * 1.3, 0, 1) * (edge > 0.2 ? 1 : 0.6);
     if (al < 0.18) continue;
     const i = (y * S + x) * 4; o[i] = col[0]; o[i + 1] = col[1]; o[i + 2] = col[2]; o[i + 3] = Math.round(al * 235);
@@ -784,4 +835,57 @@ function bar(x, y, w, h, v, max, col, bg) {
   ctx.fillStyle = col; ctx.fillRect(x, y, fw, h);
   ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, y, fw, 1);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, y + h - 1, fw, 1);
+}
+
+/* ----- item icons (16x16) ----- */
+const ICONC = {};
+function itemIcon(id) {
+  if (ICONC[id]) return ICONC[id];
+  const it = ITEMS[id] || {}, g = new PG(16, 16), pal = [];
+  const C = (i, h, flat) => (pal[i] = flat ? flatM(h) : ramp(h));
+  const t = it.type;
+  if (t === 'weapon') {
+    C(1, it.bl || '#e0e4ea', true); C(2, it.bd || '#7a8494', true); C(3, it.tsuba || '#c8a040', true); C(4, '#3c3650');
+    if (it.wt === 'kama') { C(5, '#7a5232'); C(6, '#8a8a92', true); g.line(3, 13, 9, 7, 5); g.line(9, 7, 13, 5, 1); g.line(13, 5, 14, 8, 2); for (let i = 0; i < 4; i++) g.set(2 - (i % 2), 14 - i * 0 + (i > 1 ? 1 : 0), 6); g.set(1, 15, 6); g.set(3, 14, 6); }
+    else {
+      const L = Math.min(12, (it.len || 11)); g.line(2, 14, 4, 12, 4); g.line(3, 14, 5, 12, 4); g.set(5, 11, 3); g.set(4, 11, 3); g.set(6, 12, 3);
+      if (it.wt === 'kat') { g.line(6, 10, 10, 5, 2); g.line(10, 5, 14, 2, 2); g.line(6, 9, 10, 4, 1); g.line(10, 4, 13, 1, 1); }
+      else { g.line(6, 10, 4 + L, 12 - L, 2); g.line(6, 9, 4 + L - 1, 12 - L - 1, 1); }
+    }
+  } else if (t === 'armor') {
+    const col = { travel_garb: '#a08a62', shozoku: '#3a4060', kusari: '#8a8e98', domaru: '#8a2a2a', nightsilk: '#4a2a48' }[id] || '#666';
+    C(1, col); C(2, shade(col, -0.35)); g.rect(4, 3, 8, 10, 1); g.rect(1, 3, 3, 6, 1); g.rect(12, 3, 3, 6, 1); g.line(6, 3, 8, 6, 2); g.line(10, 3, 8, 6, 2); g.rect(4, 9, 8, 1, 2);
+    if (id === 'kusari' || id === 'domaru') for (let y = 4; y < 13; y += 2) for (let x = 5; x < 12; x += 2) g.set(x, y, 2);
+  } else if (t === 'charm') {
+    if (id === 'prayer_beads' || id === 'monk_beads') { C(1, id === 'monk_beads' ? '#c8d8f0' : '#8a5a3a'); C(2, '#c03030'); for (let a = 0; a < 12; a++) g.ell(8 + Math.cos(a / 12 * 6.28) * 5, 7 + Math.sin(a / 12 * 6.28) * 5, 1.3, 1.3, 1); g.rect(7, 12, 2, 3, 2); }
+    else if (id === 'kota_charm') { C(1, '#d8b040'); C(2, '#5a3a10', true); g.ell(8, 9, 5, 5, 1); g.rect(7, 2, 2, 3, 1); g.rect(5, 10, 6, 1, 2); }
+    else if (id === 'fang_charm' || id === 'tigertooth') { C(1, '#f0e8d8'); C(2, '#5a3a2a'); g.line(3, 3, 13, 3, 2); g.tri(5, 4, 8, 4, 6, 12, 1); g.tri(9, 4, 12, 4, 10, 10, 1); }
+    else if (id === 'ox_charm') { C(1, '#e8dcc0'); C(2, '#7a5a3a'); g.rect(4, 6, 8, 3, 1); g.ell(4, 5, 2, 2, 1); g.ell(4, 10, 2, 2, 1); g.ell(12, 5, 2, 2, 1); g.ell(12, 10, 2, 2, 1); g.line(2, 14, 14, 14, 2); }
+    else if (id === 'shuko') { C(1, '#7a7a84'); C(2, '#3a2a1a'); g.rect(3, 6, 10, 6, 2); for (const x of [4, 7, 10, 12]) g.line(x, 6, x, 2, 1); }
+    else { C(1, '#c03038'); C(2, '#e0c060'); g.rect(4, 4, 8, 10, 1); g.rect(4, 4, 8, 2, 2); g.rect(7, 1, 2, 3, 2); g.rect(6, 8, 4, 3, 2); }
+  } else if (t === 'use' || t === 'tool' || t === 'battle') {
+    switch (id) {
+      case 'onigiri': C(1, '#f4f0e6'); C(2, '#1e2a1e'); g.tri(8, 2, 2, 13, 14, 13, 1); g.rect(5, 9, 6, 4, 2); break;
+      case 'salve': C(1, '#9a6a40'); C(2, '#5a9a4a'); g.ell(8, 10, 5, 4.5, 1); g.rect(5, 3, 6, 3, 2); break;
+      case 'hyorogan': C(1, '#c8a060'); for (const [x, y] of [[5, 6], [10, 6], [7, 10], [11, 11], [4, 11]]) g.ell(x, y, 2, 2, 1); break;
+      case 'tonic': C(1, '#c8e0f0'); C(2, '#c04040'); C(3, '#8a5a30'); g.rect(5, 6, 6, 8, 1); g.rect(7, 3, 2, 3, 1); g.rect(7, 1, 2, 2, 3); g.rect(5, 9, 6, 3, 2); break;
+      case 'gedoku': C(1, '#2a2a2a'); C(2, '#f0e8d0'); g.rect(3, 4, 10, 9, 2); for (const [x, y] of [[6, 7], [10, 8], [8, 10]]) g.ell(x, y, 1.6, 1.6, 1); break;
+      case 'eyewash': C(1, '#9ac8e8'); C(2, '#8a6a40'); g.rect(4, 6, 8, 8, 2); g.rect(5, 6, 6, 3, 1); break;
+      case 'horoku': C(1, '#9a5a32'); C(2, '#f0c040', true); C(3, '#3a2a1a'); g.ell(8, 10, 5.5, 5, 1); g.line(8, 5, 10, 2, 3); g.set(11, 1, 2); break;
+      case 'makibishi': C(1, '#5a5a64'); for (const [x, y] of [[4, 5], [11, 6], [7, 11], [12, 12]]) { g.line(x - 2, y, x + 2, y, 1); g.line(x, y - 2, x, y + 2, 1); } break;
+      case 'smokeball': C(1, '#8a8a94'); C(2, '#d0d0d8'); g.ell(8, 9, 5, 5, 1); g.ell(6, 7, 1.5, 1.5, 2); g.rect(7, 2, 2, 3, 1); break;
+      default: C(1, '#a0a0a0'); g.ell(8, 8, 5, 5, 1);
+    }
+  } else {
+    switch (id) {
+      case 'camellia': C(1, '#d02838'); C(2, '#f0d040', true); C(3, '#2a6a2a'); g.ell(8, 7, 5, 5, 1); g.ell(8, 7, 1.6, 1.6, 2); g.rect(7, 12, 2, 3, 3); break;
+      case 'hairpin': C(1, '#c02838'); C(2, '#2a1a10'); g.line(3, 14, 11, 4, 2); g.ell(11, 4, 3, 3, 1); break;
+      case 'war_fan': C(1, '#4a4a54'); C(2, '#c03030'); g.tri(8, 14, 1, 4, 15, 4, 1); g.ell(8, 7, 2, 2, 2); break;
+      case 'iron_sand': C(1, '#ece4d0'); C(2, '#222', true); g.rect(3, 4, 10, 9, 1); g.rect(7, 2, 2, 3, 1); for (let i = 0; i < 8; i++) g.set(4 + (i * 3) % 8, 6 + (i * 5) % 6, 2); break;
+      case 'permit': C(1, '#ece4d0'); C(2, '#c02020', true); g.rect(3, 2, 10, 12, 1); g.rect(9, 10, 3, 3, 2); break;
+      case 'lost_charm': C(1, '#b08050'); C(2, '#3a2a1a'); g.rect(5, 3, 6, 10, 1); g.rect(7, 1, 2, 2, 2); break;
+      default: C(1, '#e8dcc0'); C(2, '#8a5a30'); g.rect(2, 5, 12, 6, 1); g.rect(1, 4, 2, 8, 2); g.rect(13, 4, 2, 8, 2);
+    }
+  }
+  return (ICONC[id] = renderPG(g, pal, '#120c14'));
 }

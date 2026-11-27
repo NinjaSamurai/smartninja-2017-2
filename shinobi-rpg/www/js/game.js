@@ -11,7 +11,7 @@ function parseMap(id) {
   m.id = id; m.w = W; m.h = m.rows.length;
   m.grid = m.rows.map(r => { r = r.slice(0, W); while (r.length < W) r += 'T'; return r.split(''); });
   m.base = m.grid.map((row, y) => row.map((ch, x) => {
-    if (OBJS.indexOf(ch) < 0) return null;
+    if (BASE_TILES.indexOf(ch) < 0) return null;
     for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
       const n = (m.grid[y + dy] || [])[x + dx];
       if (n && (SOFT.indexOf(n) >= 0 || 'SFe'.indexOf(n) >= 0) && n !== '~' && n !== 'p') return n;
@@ -28,7 +28,9 @@ function loadMap(id, tx, ty, dir, px, py) {
   G.mapId = id; G.map = m;
   G.pl = mkPlayer(px != null ? px : tx * 16 + 8, py != null ? py : ty * 16 + 13, dir || G.dir);
   for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; }
-  G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0;
+  G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0; G.bombs = []; G.hazards = []; G.slides = []; G.gateAnims = [];
+  m.dyn = {}; m.lit = {}; m.litSeq = 0; applyPersistent(m);
+  bannerMsgs.length = 0;
   populateMap(m);
   G.yuki = (F('yukiJoined') && !m.noFollower) ? mkYukiF(G.pl.x - DV[G.pl.dir][0] * 14, G.pl.y - DV[G.pl.dir][1] * 14) : null;
   Music.play(m.music); Parts.set(m.parts);
@@ -52,7 +54,48 @@ async function run(fn) {
 }
 
 const visibleNpc = n => !n.hidden && (!n.cond || n.cond());
-function tileAt(x, y) { const m = G.map; if (x < 0 || y < 0 || x >= m.w || y >= m.h) return null; return m.grid[y][x]; }
+function tileAt(x, y) { const m = G.map; if (x < 0 || y < 0 || x >= m.w || y >= m.h) return null; const d = m.dyn && m.dyn[x + ',' + y]; return d || m.grid[y][x]; }
+function groundAt(m, x, y) { const g = m.grid[y][x]; if (BASE_TILES.indexOf(g) >= 0 && g !== '_') return m.base[y][x] || '.'; return g; }
+function setTile(x, y, ch) { G.map.dyn[x + ',' + y] = ch; G.flowKey = null; }
+function clearTile(x, y) { setTile(x, y, groundAt(G.map, x, y)); }
+/* ----- puzzles ----- */
+function applyPersistent(m) {
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.grid[y][x] === 'K' && G.flags['k_' + m.id + '_' + x + '_' + y]) m.dyn[x + ',' + y] = groundAt(m, x, y);
+  for (const pz of m.puzzles || []) if (G.flags[pz.flag]) {
+    const boulders = [];
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.grid[y][x] === 'O') boulders.push([x, y]);
+    pz.plates.forEach((pl, i) => { const b = boulders[i]; if (b) m.dyn[b[0] + ',' + b[1]] = groundAt(m, b[0], b[1]); m.dyn[pl[0] + ',' + pl[1]] = 'O'; });
+    for (const [x, y] of pz.gates) m.dyn[x + ',' + y] = groundAt(m, x, y);
+  }
+  const lp = m.lanternPuzzle;
+  if (lp && G.flags[lp.flag]) { for (const [x, y] of lp.order) m.lit[x + ',' + y] = 1; for (const [x, y] of lp.gates) m.dyn[x + ',' + y] = groundAt(m, x, y); }
+}
+function openGates(list) {
+  for (const [x, y] of list) { G.gateAnims.push({ x, y, t: 0 }); clearTile(x, y); }
+  Snd.sfx('gate'); Shake.go(0.4, 2);
+}
+function checkPuzzles() {
+  const m = G.map;
+  for (const pz of m.puzzles || []) {
+    if (G.flags[pz.flag]) continue;
+    if (pz.plates.every(([x, y]) => tileAt(x, y) === 'O')) {
+      setF(pz.flag); Snd.sfx('chime'); openGates(pz.gates); banner(pz.msg || 'Somewhere, a gate grinds open.', '#a0e0ff');
+    }
+  }
+}
+function lanternTouch(x, y) {
+  const m = G.map, lp = m.lanternPuzzle, k = x + ',' + y;
+  if (!lp || G.flags[lp.flag]) { toast('The lantern burns steadily.'); return; }
+  if (m.lit[k]) { toast('This lantern is already lit.'); return; }
+  const want = lp.order[m.litSeq];
+  m.lit[k] = 1; Snd.sfx('lantern'); fxAdd('spark', { x: x * 16 + 8, y: y * 16 + 4, life: 0.3 });
+  if (want[0] === x && want[1] === y) {
+    m.litSeq++;
+    if (m.litSeq >= lp.order.length) { setF(lp.flag); Snd.sfx('chime'); openGates(lp.gates); banner(lp.msg || 'The shrine answers.', '#a0e0ff'); if (lp.onSolve) run(lp.onSolve); }
+  } else {
+    setTimeout(() => { m.lit = {}; m.litSeq = 0; Snd.sfx('cancel'); banner('The flames gutter out. The order was wrong.', '#c0b0a0'); }, 600);
+  }
+}
 function exitAt(x, y) { return G.map.exits.find(e => x >= e.x && x < e.x + (e.w || 1) && y >= e.y && y < e.y + (e.h || 1)); }
 function eventsAt(x, y, type) { return G.map.events.filter(e => e.type === type && x >= e.x && x < e.x + (e.w || 1) && y >= e.y && y < e.y + (e.h || 1) && (!e.cond || e.cond())); }
 function boxFree(x, y, hw, top, bot, pl, self) {
@@ -109,8 +152,10 @@ function mapUpdate(dt) {
   updateFx(dt);
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
   if (!G.busy || G.inFight || G.pl.state === 'dead') { updatePlayer(dt); updateCombat(dt); }
-  else if (G.pl.state !== 'dead') { G.pl.anim = 'idle'; G.pl.state = 'normal'; G.pl.af = 0; }
+  else if (G.pl.state !== 'dead' && G.pl.state !== 'lift') { G.pl.anim = G.pl.anim === 'walk' || G.pl.anim === 'push' ? 'idle' : G.pl.anim === 'atk' ? 'idle' : G.pl.anim; if (G.pl.anim !== 'cast') { G.pl.state = 'normal'; G.pl.af = Math.floor(G.time / 0.7) % 2; } }
   if (!G.busy && !G.inFight && G.pl.state !== 'dead') checkTileEvents();
+  checkPuzzles();
+  for (const ga of G.gateAnims) ga.t += dt;
   updateCamera(dt);
 }
 function camTarget() {
@@ -135,12 +180,19 @@ function drawMap() {
   drawMapAnim(m, cx, cy, x0, y0, x1, y1, G.time);
   drawGroundFx(cx, cy);
   const list = [], lights = [], fr = Math.floor(G.time * 7);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (m.grid[ty][tx] === '_') {
+    const pressed = tileAt(tx, ty) === 'O' || (Math.floor(G.pl.x / 16) === tx && Math.floor((G.pl.y - 2) / 16) === ty);
+    ctx.drawImage(objSprite('_', 0, 0, pressed).img, tx * 16 - cx, ty * 16 - cy);
+  }
+  for (const ga of G.gateAnims) { if (ga.t > 0.6) continue; const o = objSprite('V', 0, 0); ctx.globalAlpha = 1 - ga.t / 0.6; ctx.drawImage(o.img, ga.x * 16 + 8 - o.ax - cx, ga.y * 16 + 16 - o.h - cy - ga.t * 30); ctx.globalAlpha = 1; }
+  for (const sl of G.slides) { const k = Math.min(1, sl.t / 0.22), o = objSprite('O', 0, 0); const bx = lerp(sl.fx, sl.tx, k) * 16 + 8 - cx, by = lerp(sl.fy, sl.ty, k) * 16 + 16 - cy; list.push({ y: by + cy - 1, draw: () => ctx.drawImage(o.img, Math.round(bx - o.ax), Math.round(by - o.h)) }); }
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    const ch = m.grid[ty][tx];
+    const ch = tileAt(tx, ty);
     if (OBJS.indexOf(ch) >= 0) {
+      if (G.slides.some(sl => sl.tx === tx && sl.ty === ty)) continue;
       const v = hash2(tx * 7, ty * 13) * 3 | 0;
-      const opened = ch === 'C' && G.flags['chest_' + G.mapId + '_' + tx + '_' + ty];
-      const o = objSprite(ch, ch === 'T' || ch === 'h' || ch === 'b' ? v : 0, ch === 't' ? (fr + tx) % 3 : 0, opened);
+      const opened = (ch === 'C' && G.flags['chest_' + G.mapId + '_' + tx + '_' + ty]) || (ch === 'L' && m.lit[tx + ',' + ty]);
+      const o = objSprite(ch, ch === 'T' || ch === 'h' || ch === 'b' ? v : 0, (ch === 't' || ch === 'L') ? (fr + tx) % 3 : 0, opened);
       const bx = tx * 16 + 8 - cx, by = ty * 16 + 16 - cy;
       list.push({ y: ty * 16 + 15, draw: () => {
         if (ch === 'T' || ch === 'h' || ch === 'P') { const s = shadowImg(20); ctx.drawImage(s, Math.round(bx - 10), Math.round(by - 6)); }
@@ -150,13 +202,13 @@ function drawMap() {
     if (m.dark) {
       const fl = 0.92 + Math.sin(G.time * 9 + tx * 3 + ty) * 0.07, lx = tx * 16 + 8 - cx, ly = ty * 16 + 6 - cy;
       if (ch === 't') lights.push({ x: lx, y: ly, r: 82 * fl, a: 1, glow: 'rgba(255,140,50,.24)' });
-      else if (ch === 'l') lights.push({ x: lx, y: ly, r: 48, a: 0.75, glow: 'rgba(255,210,120,.18)' });
+      else if (ch === 'l' || (ch === 'L' && m.lit[tx + ',' + ty])) lights.push({ x: lx, y: ly, r: ch === 'L' ? 64 : 48, a: 0.8, glow: 'rgba(255,190,100,.22)' });
       else if (ch === 'x' && (tx + ty) % 3 === 0) lights.push({ x: lx, y: ly + 2, r: 42 * fl, a: 0.55, glow: 'rgba(255,80,20,.2)' });
     }
   }
   for (const n of m.npcs) {
     if (!visibleNpc(n)) continue;
-    list.push({ y: n.py, draw: () => drawActor(n.spr, n.mv ? 'walk' : 'idle', n.dir || 'down', n.mv ? Math.floor(n.af) % 4 : 0, n.px - cx, n.py - cy) });
+    list.push({ y: n.py, draw: () => drawActor(n.spr, n.mv ? 'walk' : 'idle', n.dir || 'down', n.mv ? Math.floor(n.af) % 4 : (Math.floor(G.time / 0.9 + n.x0 * 0.37) % 2), n.px - cx, n.py - cy) });
   }
   combatDrawables(list, cx, cy);
   list.sort((a, b) => a.y - b.y);
@@ -198,6 +250,7 @@ function drawHUD() {
   bar(13, 23, 92, 6, P.hp, maxHP(), p.poisonT > 0 ? '#7ab040' : hpc, '#2a1414');
   text(P.hp + '', 108, 20, { size: 9, bold: true });
   bar(13, 32, 92, 4, P.ki, maxKi(), '#4a90e0', '#141c2a');
+  const wi = ITEMS[P.eq.weapon]; if (wi) ctx.drawImage(itemIcon(P.eq.weapon), 132, 25);
   text(P.ki + '', 108, 29, { size: 8, color: '#a8c8f0' });
   bar(13, 39, 92, 1, P.xp, xpNext(P.lv), '#d8b050', '#2a2414');
   const tags = []; if (p.poisonT > 0) tags.push(['毒 poison', '#a0e060']); if (p.smokeT > 0) tags.push(['煙 hidden', '#c0c0d0']); if (p.blindT > 0) tags.push(['盲 blind', '#e0d090']);
@@ -206,10 +259,10 @@ function drawHUD() {
   drawWin(VW - 116, 6, 110, 40, 0.72);
   ctx.drawImage(pickupSprite('coin'), VW - 108, 11);
   text(G.gold + ' mon', VW - 94, 10, { size: 10, color: '#f0d070' });
-  const sk = P.active ? SKILLS[P.active] : null;
+  const tl = P.active && TOOLS[P.active], sk = P.active && !tl ? SKILLS[P.active] : null;
   text('T', VW - 108, 27, { size: 9, bold: true, color: '#8a7a5a' });
-  text(sk ? sk.name : '—', VW - 97, 27, { size: 9, color: sk && P.ki >= sk.ki ? '#ece4d0' : '#8a8070' });
-  if (sk) text(sk.ki + '', VW - 14, 27, { size: 9, align: 'right', color: '#8ac0f0' });
+  if (tl) { ctx.drawImage(itemIcon(P.active), VW - 98, 24); text(tl.name, VW - 80, 27, { size: 9, color: count(P.active) ? '#ece4d0' : '#8a8070' }); text('×' + count(P.active), VW - 14, 27, { size: 9, align: 'right', color: '#f0d070' }); }
+  else { text(sk ? (GLYPH[P.active] + ' ' + sk.name) : '— (W: wheel)', VW - 97, 27, { size: 9, color: sk && P.ki >= sk.ki ? '#ece4d0' : '#8a8070' }); if (sk) text(sk.ki + '', VW - 14, 27, { size: 9, align: 'right', color: '#8ac0f0' }); }
   if (G.bossBar && !G.bossBar.dead) {
     const b = G.bossBar;
     drawWin(VW / 2 - 130, VH - 30, 260, 22, 0.8);
@@ -224,7 +277,8 @@ async function openChest(x, y, c) {
   if (G.flags[k]) { await say('The chest is empty.'); return; }
   setF(k); Snd.sfx('door');
   if (c.gold) { await say('Inside: a pouch of coins.'); addGold(c.gold); }
-  else { give(c.item, c.n || 1); await say('Inside: ' + ITEMS[c.item].name + (c.n > 1 ? ' ×' + c.n : '') + '.'); if (['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type)) await say('Tip: Equip it from the menu — Equipment.'); }
+  else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it from the menu — Equipment.' : c.item === 'iron_sand' ? '(' + count('iron_sand') + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
+  else { give(c.item, c.n || 1); await say('Inside: ' + ITEMS[c.item].name + '.'); }
 }
 async function shrine() {
   await say('A stone Jizō, guardian of travelers and lost children. Someone has tied a fresh red bib around its neck.');
@@ -311,6 +365,8 @@ async function howToPlay() {
   await say('Move: arrow keys / WASD, the on-screen stick, or a gamepad. Movement is free in all 8 directions.');
   await say('A (Z / Space): strike with your blade, talk, examine. Press repeatedly for a 3-hit combo. Hold, then release for a spinning slash.');
   await say('B (X / Shift): dodge-roll — you cannot be hurt mid-roll. S (C): throw shuriken (1 Ki). T (V): use your chosen technique. ☰ (Esc / Tab): menu.');
+  await say('W (Q / E, or a gamepad shoulder button): open the technique wheel. The action pauses; pick a technique or tool — bombs, caltrops, smoke balls — and it goes on your T button.');
+  await say('Cut bushes and smash pots and crates for coins and healing. Push heavy stones by walking into them. Bombs break cracked walls. Hidden shrines and caves hide puzzles and treasure.');
   await say('Watch for tells: enemies flash red before they strike, and gunners show a smoking aim line. Roll away, then punish.');
   await say('Enemies that have not noticed you take double damage — triple from behind. Smoke bombs make them lose you.');
   await say('Defeating foes grants experience. Each level raises your stats and gives 2 training points to spend under Training. Pray at Jizō statues or stay at an inn to recover and save.');

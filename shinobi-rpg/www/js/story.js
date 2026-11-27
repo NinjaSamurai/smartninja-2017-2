@@ -144,13 +144,11 @@ Object.assign(MAPS.forest, {
   exits: [
     { x: 0, y: 13, to: 'village', tx: 30, ty: 10, dir: 'left' },
     { x: 39, y: 13, to: 'town', tx: 1, ty: 13, dir: 'right' },
+    { x: 8, y: 0, w: 2, to: 'grove', tx: 12, ty: 22, dir: 'up' },
   ],
   chests: { '17,3': { item: 'salve', n: 2 }, '25,3': { gold: 150 }, '33,7': { item: 'lost_charm', n: 1 }, '13,22': { item: 'hyorogan', n: 2 } },
   npcs: [
-    { id: 'woodcutter', x: 16, y: 14, spr: 'villager', dir: 'up', talk: async () => {
-      if (F('tozo')) await say('Woodcutter', "Tōzō's dead? Hah! I'll sleep in my own house tonight. Thank you, traveler.");
-      else { await say('Woodcutter', 'Careful on this road. Onibi Tōzō and his bandits hold the old charcoal camp up the trail to the north.'); await say('Woodcutter', "They say Mizuno, the magistrate in Ueno, has put a price on his head. Nobody's brave enough to collect it."); }
-    } },
+    { id: 'woodcutter', x: 16, y: 14, spr: 'villager', dir: 'up', talk: () => woodcutterTalk() },
     { id: 'pilgrim', x: 31, y: 19, spr: 'monk_npc', dir: 'left', talk: async () => {
       await say('Pilgrim', 'Two years ago Oda\'s son marched into Iga and the clans sent him home bleeding. His father has not forgotten the shame.');
       await say('Pilgrim', 'Now there are men in black on every road, buying and selling secrets. Even shinobi turn on shinobi. These are the last days of the old Iga, I fear.');
@@ -201,7 +199,8 @@ Object.assign(MAPS.town, {
     { id: 'g1', x: 19, y: 1, spr: 'gate_guard', dir: 'down', talk: async () => { if (has('permit')) await say('Gate Guard', 'Your papers are in order. Go on — and watch for gunmen in the pass. Not all of them answer to us.'); else await say('Gate Guard', 'North road\'s closed. Permit from the magistrate or turn around.'); } },
     { id: 'g2', x: 22, y: 1, spr: 'gate_guard', dir: 'down', talk: () => say('Gate Guard', 'Iga folk keep coming through, all of them with sad stories. Not my problem.') },
     { id: 'child', x: 10, y: 7, spr: 'child', dir: 'down', wander: true, talk: () => say('Child', R.pick(['Mother says not to talk to men dressed in black. Are you a ninja?', 'I saw a lady on the roof last night! She jumped all the way to the inn!', 'Kagome, kagome, the bird in the cage...'])) },
-    { id: 'refugee', x: 24, y: 12, spr: 'woman', dir: 'left', talk: async () => { await say('Refugee', 'We fled from Kashiwara with nothing. Oda\'s men burn any village that shelters shinobi.'); await say('Refugee', 'My husband went back for our ox. That was ten days ago.'); } },
+    { id: 'refugee', x: 24, y: 12, spr: 'woman', dir: 'left', talk: () => refugeeTalk() },
+    { id: 'husband', x: 25, y: 13, spr: 'villager2', dir: 'up', cond: () => F('husbandHome'), talk: () => say('Tadashi', 'I hid in that cave for nine days, eating moss and praying. When the wall burst open I thought the Oda had found me! Thank you, friend.') },
     { id: 'ronin', x: 34, y: 7, spr: 'ronin', dir: 'down', talk: async () => { await say('Drunk Rōnin', 'Seven years I served the Rokkaku. Now Oda pays farmers to shoot men like me from a hundred paces with those cursed teppō.'); await say('Drunk Rōnin', 'Here\'s a free lesson: a gunner needs a breath to aim. Throw smoke in his face and he\'ll hit nothing but sky.'); } },
     { id: 'merchant', x: 15, y: 13, spr: 'merchant', dir: 'down', talk: async () => { await say('Merchant', 'Crows? Aye — black-clad men came through a week back with a covered cart, before the gate even opened. Went north.'); await say('Merchant', 'The guards looked the other way. That tells you who they work for.'); } },
     { id: 'oldwoman', x: 7, y: 17, spr: 'oldwoman', dir: 'down', talk: () => kotaQuest() },
@@ -214,7 +213,7 @@ Object.assign(MAPS.town, {
     { type: 'door', x: 6, y: 4, run: () => inn(20, 'Innkeeper') },
     { type: 'door', x: 14, y: 4, run: async () => { await say('Shopkeeper', 'Welcome! Provisions for the road?'); await shop(['onigiri', 'salve', 'hyorogan', 'tonic', 'gedoku', 'eyewash', 'makibishi', 'horoku', 'smokeball'], 'Shopkeeper'); } },
     { type: 'door', x: 28, y: 4, run: () => sakichiTalk() },
-    { type: 'door', x: 5, y: 10, run: async () => { await say('Blacksmith', F('falls') ? 'Iron from Izumo came in. I have finer work now, if your purse is deep.' : 'Blades, chain, claws. Iga steel, mostly. Iga smiths are the best — and the cheapest, now.'); await shop(smithStock(), 'Blacksmith'); } },
+    { type: 'door', x: 5, y: 10, run: () => smithTalk() },
     { type: 'door', x: 30, y: 10, run: () => magistrateTalk() },
     { type: 'door', x: 5, y: 16, run: () => say('The door is barred. You hear a family arguing in low voices inside.') },
     { type: 'door', x: 14, y: 16, run: () => say('A sign on the door: "Closed — gone to my brother in Nara."') },
@@ -264,16 +263,77 @@ async function magistrateTalk() {
   await say('Mizuno', 'Bring me proof of his death and you will have your permit — and a reward. His camp is north of the forest road.');
 }
 async function kotaQuest() {
-  if (F('kota')) { await say('Old Woman', 'Kota hasn\'t let go of that charm since. Bless you, young man.'); return; }
+  if (qst('kota') === 3 || F('kota')) { await say('Old Woman', 'Kota hasn\'t let go of that charm since. Bless you, young man.'); return; }
   if (has('lost_charm')) {
     await say('Old Woman', "That's... Kota's charm! Where did you find it? In the bamboo? Oh, thank the Buddha.");
-    takeItem('lost_charm'); setF('kota');
+    takeItem('lost_charm'); setF('kota'); questStage('kota', 3);
     await say('Old Woman', 'I have nothing of value — only this bell. My husband carried it in the war against the Rokkaku. He said it rang whenever danger was near.');
-    give('kota_charm'); give('salve', 2);
+    await itemGet('kota_charm'); give('salve', 2);
     return;
   }
   await say('Old Woman', 'My grandson Kota dropped his protective charm when we fled through the forest. He cries for it every night.');
   await say('Old Woman', 'It must be somewhere in that bamboo grove east of the forest road... but I\'m too old, and the wolves...');
+  questStart('kota');
+}
+async function woodcutterTalk() {
+  const q = qst('wolves');
+  if (q === 3) { await say('Woodcutter', F('tozo') ? 'No bandits, no wolves. I almost miss the excitement. Almost.' : "Wolves are gone — now if only someone would deal with Tōzō's bandits up north."); return; }
+  if (q === 2) {
+    await say('Woodcutter', 'The howling has stopped! I heard it all from my woodpile. You fight like a demon, friend.');
+    await say('Woodcutter', 'My father took these fangs from the wolf that nearly killed him. They have kept me lucky. Now they are yours.');
+    questStage('wolves', 3); await itemGet('fang_charm'); addGold(150); return;
+  }
+  if (q === 1) { await say('Woodcutter', 'Still hear them at night. ' + Math.min(6, G.flags.wolves || 0) + ' down, by my count. The rest roam the woods around the road.'); return; }
+  await say('Woodcutter', F('tozo') ? 'Tōzō is dead? Then the only thing left to fear is the wolves.' : 'Careful on this road. Onibi Tōzō and his bandits hold the old charcoal camp up the trail to the north. Mizuno in Ueno wants his head.');
+  await say('Woodcutter', 'The war has driven the deer out of the hills, and the wolves are starving. They took my neighbour\'s boy last week. If you could thin the pack — six of them, say — I would be in your debt.');
+  questStart('wolves');
+}
+async function monkTalk() {
+  const q = qst('shrine');
+  if (q === 3) { await say('Wandering Monk', 'The Moon Shrine burns again. I feel it, even here. May its light find your brother.'); return; }
+  if (F('groveLanterns') && q < 3) {
+    if (!q) await say('Wandering Monk', 'You carry the smell of temple smoke... and moonlight. You have been to the forgotten shrine.');
+    await say('Wandering Monk', 'You relit the lanterns of the Moon Shrine? Then its kami sleeps peacefully once more. I have prayed for this for twelve years.');
+    await say('Wandering Monk', 'Take my beads. They are cut from mountain crystal; they quicken the breath of those who carry them.');
+    questStage('shrine', 3); await itemGet('monk_beads'); return;
+  }
+  if (q === 1) { await say('Wandering Monk', 'The shrine lies in the northwest of the Iga Forest — follow the old path north from the Jizō clearing. Read the stone; the moon will show you the order.'); return; }
+  await say('Wandering Monk', 'En no Gyōja himself trained in these falls, a thousand years ago. Now Oda\'s gunners hunt deer and men here with equal pleasure.');
+  if (!F('monkGift')) { setF('monkGift'); give('onigiri', 3); toast('Received Onigiri ×3'); }
+  await say('Wandering Monk', 'Before the war I tended a little shrine to the moon kami, hidden in the northwest of the Iga Forest. Its lanterns have been dark for twelve years. If your road takes you there... light them for an old man.');
+  questStart('shrine');
+}
+async function refugeeTalk() {
+  const q = qst('husband');
+  if (q === 3) { await say('Refugee', 'Tadashi is home, thin as a rake and stubborn as ever. We will go south to my sister\'s. Thank you — truly.'); return; }
+  if (q === 2) {
+    await say('Refugee', 'Tadashi! Tadashi is alive? He is at the gate — oh, I see him! I see him!');
+    setF('husbandHome'); questStage('husband', 3);
+    await say('Refugee', 'He brought back nothing but the ox\'s bone charm, the fool. But he says it\'s yours now. Please — take it.');
+    await itemGet('ox_charm'); return;
+  }
+  await say('Refugee', 'We fled from Kashiwara with nothing. Oda\'s men burn any village that shelters shinobi.');
+  await say('Refugee', 'My husband Tadashi went back for our ox. That was ten days ago. A charcoal-burner said he saw a man running from soldiers near Akame Falls...');
+  if (q === 0) { await say('Ren', 'If I go north, I will look for him.'); questStart('husband'); }
+}
+async function smithTalk() {
+  const q = qst('moon');
+  if (q !== 3 && count('iron_sand') >= 3) {
+    await say('Blacksmith', 'Is that... satetsu? Three portions of sacred iron sand, still wrapped in shrine paper. Where in the world—? No. Don\'t tell me.');
+    await say('Blacksmith', 'Come back tomorrow— no. I will work through the night. A sword like this does not wait.');
+    takeItem('iron_sand', 3); questStage('moon', 3);
+    await fadeOut(0.8); for (let i = 0; i < 5; i++) { Snd.sfx('block'); await wait(0.35); } Snd.sfx('bell'); await wait(0.6); await fadeIn(0.8);
+    await say('Blacksmith', 'There. Fold after fold, until the steel remembered the moon. I name her Tsukikage — Moon Shadow. She is the finest thing I will ever make.');
+    await itemGet('moon_blade', 1, 'Equip it from the menu — Equipment.');
+    return;
+  }
+  if (q === 0) {
+    await say('Blacksmith', 'Blades, chain, claws. Iga steel, mostly.');
+    await say('Blacksmith', 'You have a good eye — I can tell by how you look at my anvil. Did you know the old Iga smiths forged their best swords from satetsu, sacred iron sand?');
+    await say('Blacksmith', 'Priests hid portions of it in shrines and secret places, so the craft would survive the wars. Bring me three, and I will forge you a blade worthy of a legend.');
+    questStart('moon');
+  } else await say('Blacksmith', q === 1 ? 'Any luck with the iron sand? Old shrines, hidden caves, a lord\'s strongroom... that is where the priests hid it. (' + count('iron_sand') + '/3)' : 'Tsukikage treats you well? Good. Now — anything else?');
+  await shop(smithStock(), 'Blacksmith');
 }
 async function priestTalk() {
   if (!F('omamori')) {
@@ -292,14 +352,12 @@ Object.assign(MAPS.pass, {
   exits: [
     { x: 17, y: 33, w: 2, to: 'town', tx: 20, ty: 1, dir: 'down' },
     { x: 17, y: 0, w: 2, to: 'fortress', tx: 16, ty: 30, dir: 'up' },
+    { x: 26, y: 13, to: 'cave', tx: 14, ty: 20, dir: 'up' },
   ],
   chests: { '20,7': { item: 'tonic', n: 1 }, '14,20': { item: 'salve', n: 3 } },
   onEnter: async () => { if (!F('passSeen')) { setF('passSeen'); setF('ch', 3); await chapter('Chapter III', 'Akame Falls'); await say('The Akame gorge: forty-eight waterfalls, they say, and every one of them watched by someone.'); } },
   npcs: [
-    { id: 'monk', x: 23, y: 24, spr: 'monk_npc', dir: 'left', talk: async () => {
-      await say('Wandering Monk', 'En no Gyōja himself trained in these falls, a thousand years ago. Now Oda\'s gunners hunt deer and men here with equal pleasure.');
-      if (!F('monkGift')) { setF('monkGift'); await say('Wandering Monk', 'You have a long road. Take these — the mountain provides, and so must we.'); give('onigiri', 3); }
-    } },
+    { id: 'monk', x: 23, y: 24, spr: 'monk_npc', dir: 'left', talk: () => monkTalk() },
     { id: 'as1', x: 20, y: 14, spr: 'crow2', dir: 'down', cond: () => F('ambush') && !F('falls') },
     { id: 'as2', x: 21, y: 14, spr: 'crow', dir: 'down', cond: () => F('ambush') && !F('falls') },
     { id: 'as3', x: 21, y: 18, spr: 'crow2', dir: 'up', cond: () => F('ambush3') && !F('falls') },
@@ -349,7 +407,8 @@ Object.assign(MAPS.fortress, {
     { x: 16, y: 0, w: 2, to: 'castle', tx: 14, ty: 38, dir: 'up', cond: () => F('hanzaki'),
       blocked: async () => { await say('The rear gate is barred from the far side. Somewhere in this keep is someone who holds the key.'); } },
   ],
-  chests: { '12,17': { item: 'horoku', n: 2 }, '9,9': { item: 'kiyomitsu', n: 1 }, '24,9': { item: 'tonic', n: 1 } },
+  chests: { '12,17': { item: 'horoku', n: 2 }, '9,9': { item: 'kiyomitsu', n: 1 }, '24,9': { item: 'tonic', n: 1 }, '30,15': { item: 'iron_sand', n: 1 } },
+  puzzles: [{ plates: [[20, 16], [24, 20]], gates: [[32, 17]], flag: 'vaultOpen', msg: 'With a heavy clank, a vault gate grinds open in the courtyard.' }],
   onEnter: async () => { if (!F('fortSeen')) { setF('fortSeen'); setF('ch', 4); await chapter('Chapter IV', 'The Heads at Kuroiwa'); } },
   npcs: [
     { id: 'hanzaki', x: 16, y: 2, spr: 'hanzaki', dir: 'down', cond: () => !F('hanzaki'), talk: () => hanzakiScene() },
@@ -361,7 +420,8 @@ Object.assign(MAPS.fortress, {
     { type: 'step', x: 1, y: 6, w: 32, h: 1, cond: () => !F('hanzaki'), run: () => hanzakiScene() },
   ],
   touchTiles: { k: () => F('heads') ? say('You cannot leave them like this. When this is over, you will come back and bury them all.') : say('Pikes. Heads.'),
-    H: () => say('A storehouse, packed with rice bales and powder kegs stamped with the Oda crest.') },
+    H: () => say('A storehouse, packed with rice bales and powder kegs stamped with the Oda crest.'),
+    O: () => say('A heavy stone weight, used to anchor siege ropes. Two iron plates are set into the courtyard flagstones... (Walk into a stone to push it.)') },
 });
 async function headsScene() {
   if (F('heads')) return;
@@ -444,11 +504,12 @@ async function yukiScene() {
   await say('Ren', '—never petal by petal.');
   setF('yukiJoined'); y.hidden = true;
   G.yuki = mkYukiF(y.px, y.py);
-  P.skills.push('camellia'); P.hp = maxHP(); P.ki = maxKi();
+  P.skills.push('camellia'); P.hp = maxHP(); P.ki = maxKi(); give('horoku', 3, true);
   Snd.sfx('level');
   toast('Yuki joined you!', '#f09aaa');
   await say('Yuki now travels with you! She fights on her own, throws shuriken, and patches you up when you are badly hurt.');
   P.active = 'camellia';
+  await say('Yuki', 'And take these hōroku bombs — Kōga work. Crow Castle is old; its walls are cracked in places. A bomb will open more than one door.');
   await say('Ren and Yuki learned Tsubaki-otoshi — the Falling Camellia. It strikes every foe in sight. (Set to your T button.)');
   Music.play('dungeon');
 }
@@ -538,4 +599,42 @@ async function prologue() {
   await say('Ren', '...No.');
   await say('Ren', 'No, no, no...');
   await say('Tip: Move freely in any direction with the arrow keys / WASD, the on-screen stick, or a gamepad.');
+}
+
+/* ---------------- MOON SHRINE GROVE ---------------- */
+Object.assign(MAPS.grove, {
+  exits: [{ x: 12, y: 23, w: 2, to: 'forest', tx: 8, ty: 1, dir: 'down' }],
+  chests: { '13,5': { item: 'iron_sand', n: 1 } },
+  puzzles: [{ plates: [[11, 16], [15, 16]], gates: [[12, 14], [13, 14], [14, 14]], flag: 'grovePlates', msg: 'The bamboo gate swings open.' }],
+  lanternPuzzle: { order: [[17, 12], [17, 8], [9, 8], [9, 12]], gates: [[9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6], [15, 6], [16, 6], [17, 6]], flag: 'groveLanterns',
+    msg: "The shrine's iron bars slide away.", onSolve: async () => { if (qst('shrine') === 1) questStage('shrine', 2); await say('Moonlight seems to gather on the shrine roof. Somewhere far off, a bell rings once.'); } },
+  onEnter: async () => { if (!F('groveSeen')) { setF('groveSeen'); await say('A hidden glade, silent but for insects. Moss-covered lanterns peek through the bamboo far ahead. Someone built a shrine here, long ago.'); } },
+  events: [
+    { type: 'touch', x: 13, y: 10, run: async () => { await say('Words are carved into the stone stele:'); await say('"She is born in the east, climbs to the heavens, sinks into the west, and sleeps beneath the earth. Light the road she walks."'); await say('Four stone lanterns stand at the corners of the courtyard.'); } },
+  ],
+  touchTiles: {
+    r: () => say('"Only weight opens the way." Two iron plates are set into the earth nearby. (Walk into a stone to push it. If a stone gets stuck, leave the grove and return.)'),
+    O: () => say('A great mossy stone. It might move if you lean into it.'),
+  },
+});
+
+/* ---------------- CAVE BEHIND THE FALLS ---------------- */
+Object.assign(MAPS.cave, {
+  exits: [{ x: 14, y: 21, w: 2, to: 'pass', tx: 25, ty: 13, dir: 'left' }],
+  chests: { '12,1': { item: 'iron_sand', n: 1 }, '6,14': { item: 'horoku', n: 3 }, '25,18': { gold: 180 } },
+  puzzles: [{ plates: [[8, 4]], gates: [[10, 3], [11, 3], [12, 3], [13, 3], [14, 3]], flag: 'cavePlate', msg: 'The iron bars rumble upward.' }],
+  onEnter: async () => { if (!F('caveSeen')) { setF('caveSeen'); await say('The roar of the falls fades to a dull thunder. The cave is cold and smells of wet stone. Someone has been here — there are footprints in the mud.'); } },
+  npcs: [{ id: 'tadashi', x: 23, y: 16, spr: 'villager2', dir: 'down', cond: () => !F('husbandSaved'), talk: () => husbandScene() }],
+  touchTiles: {
+    K: () => say('The rock here is riddled with cracks. A hōroku bomb would bring it down. (Set a bomb with the technique wheel — W — then use it with T.)'),
+    O: () => say('A boulder. It looks like it could be pushed.'),
+  },
+});
+async function husbandScene() {
+  await say('Man', 'D-don\'t hurt me! I\'m just a farmer!');
+  await say('Ren', 'Are you Tadashi, from Kashiwara? Your wife is in Ueno. She thinks you\'re dead.');
+  await say('Tadashi', 'Haru is alive? Thank the Buddha... Oda spearmen chased me up the gorge. I hid in here, and the rocks came down behind me. I\'ve been trapped for nine days.');
+  await say('Tadashi', 'I\'ll find my way to Ueno. Tell her... no, I\'ll tell her myself. Thank you, stranger!');
+  setF('husbandSaved'); if (qst('husband') >= 1 && qst('husband') < 3) questStage('husband', 2); else if (!qst('husband')) { G.flags.q_husband = 2; banner('Side quest: The Missing Husband — tell his wife in Ueno.', '#f0d070'); }
+  await fadeOut(0.4); await fadeIn(0.4);
 }

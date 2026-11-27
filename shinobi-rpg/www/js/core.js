@@ -56,7 +56,7 @@ const Input = {
 };
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   KeyZ: 'ok', Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyX: 'cancel', Backspace: 'cancel', KeyK: 'cancel', ShiftLeft: 'cancel', ShiftRight: 'cancel',
-  KeyC: 'shuriken', KeyL: 'shuriken', KeyV: 'tech', KeyI: 'tech', KeyM: 'menu', Tab: 'menu', KeyP: 'menu' };
+  KeyC: 'shuriken', KeyL: 'shuriken', KeyV: 'tech', KeyI: 'tech', KeyQ: 'wheel', KeyE: 'wheel', KeyR: 'wheel', KeyM: 'menu', Tab: 'menu', KeyP: 'menu' };
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) Input.press(typeof UI !== 'undefined' && UI.stack.length ? 'cancel' : 'menu'); return; }
   const a = KEYS[e.code]; if (a) { e.preventDefault(); if (!e.repeat) Input.press(a); }
@@ -71,7 +71,7 @@ function pollGamepad() {
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null; for (const g of gps) if (g && g.connected) { gp = g; break; }
   if (!gp) return;
-  const map = { 0: 'ok', 1: 'cancel', 2: 'shuriken', 3: 'tech', 9: 'menu', 8: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const map = { 0: 'ok', 1: 'cancel', 2: 'shuriken', 3: 'tech', 4: 'wheel', 5: 'wheel', 6: 'wheel', 7: 'wheel', 9: 'menu', 8: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   for (const k in map) {
     const b = gp.buttons[k]; const on = !!(b && b.pressed);
     const key = 'gp' + k;
@@ -111,7 +111,7 @@ function pollGamepad() {
   dpad.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
   const up = e => { if (e.pointerId === pid) { pid = null; setDir(null); Input.analog = false; Input.ax = Input.ay = 0; knob.style.transform = ''; } };
   dpad.addEventListener('pointerup', up); dpad.addEventListener('pointercancel', up);
-  for (const [id, a] of [['btnA', 'ok'], ['btnB', 'cancel'], ['btnS', 'shuriken'], ['btnT', 'tech'], ['btnM', 'menu']]) {
+  for (const [id, a] of [['btnA', 'ok'], ['btnB', 'cancel'], ['btnS', 'shuriken'], ['btnT', 'tech'], ['btnW', 'wheel'], ['btnM', 'menu']]) {
     const b = document.getElementById(id); if (!b) continue;
     b.addEventListener('pointerdown', e => { e.preventDefault(); Input.press(a); b.classList.add('on'); });
     const r = () => { Input.release(a); b.classList.remove('on'); };
@@ -198,6 +198,15 @@ const Snd = {
       case 'block': this.tone(1800, 0.1, { type: 'square', v: 0.05 }); this.noise(0.08, { f: 5000, ft: 'highpass', v: 0.2 }); break;
       case 'charge': this.tone(600, 0.25, { type: 'triangle', v: 0.05, slide: 2 }); break;
       case 'spin': this.noise(0.3, { f: 3000, ft: 'bandpass', v: 0.3 }); this.tone(900, 0.3, { type: 'sawtooth', v: 0.03, slide: 0.5 }); break;
+      case 'chime': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.6, { type: 'triangle', v: 0.07, t: T + i * 0.11 })); break;
+      case 'boom': this.noise(0.9, { f: 600, v: 1 }); this.tone(60, 0.7, { v: 0.3, slide: 0.3 }); break;
+      case 'break': this.noise(0.18, { f: 3200, ft: 'highpass', v: 0.3 }); this.tone(900, 0.06, { type: 'triangle', v: 0.06, slide: 0.5 }); this.tone(1300, 0.05, { type: 'triangle', v: 0.05, t: T + 0.05 }); break;
+      case 'cut': this.noise(0.12, { f: 2400, ft: 'bandpass', v: 0.25 }); break;
+      case 'push': this.noise(0.25, { f: 300, v: 0.35 }); break;
+      case 'fanfare': [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.tone(f, i === 5 ? 0.7 : 0.18, { v: 0.06, lp: 3000, t: T + i * 0.12 })); break;
+      case 'lantern': this.noise(0.4, { f: 900, v: 0.2 }); this.tone(330, 0.4, { type: 'triangle', v: 0.05, slide: 1.5 }); break;
+      case 'wheel': this.tone(500, 0.08, { type: 'triangle', v: 0.06, slide: 1.6 }); break;
+      case 'gate': this.noise(0.6, { f: 400, v: 0.3 }); this.tone(110, 0.6, { type: 'sawtooth', v: 0.05, lp: 600 }); break;
       case 'poison': this.tone(300, 0.2, { type: 'sine', v: 0.08, slide: 0.5 }); break;
     }
   },
