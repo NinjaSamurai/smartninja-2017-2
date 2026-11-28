@@ -1,7 +1,8 @@
 'use strict';
 /* ===== Game state, map scene, rendering, HUD, save/load, title, main loop ===== */
 const G = { mode: 'boot', time: 0, playtime: 0, flags: {}, inv: {}, gold: 0, map: null, mapId: null, pl: null, busy: false, inFight: false,
-  ents: [], proj: [], fx: [], picks: [], yuki: null, trail: [], cam: { x: 0, y: 0 }, hitstop: 0, banner: null, bossBar: null, fightRes: null };
+  ents: [], proj: [], fx: [], picks: [], party: [], noises: [], decals: [], trail: [], cam: { x: 0, y: 0 }, hitstop: 0, slowmo: 1, slowmoT: 0, banner: null, bossBar: null, fightRes: null };
+Object.defineProperty(G, 'yuki', { get() { return (G.party || []).find(c => c.kind === 'yuki' && !c.down) || null; } });
 Object.defineProperty(G, 'dir', { get() { return G.pl ? G.pl.dir : 'down'; }, set(v) { if (G.pl) G.pl.dir = v; } });
 
 function parseMap(id) {
@@ -28,12 +29,13 @@ function loadMap(id, tx, ty, dir, px, py) {
   G.mapId = id; G.map = m;
   G.pl = mkPlayer(px != null ? px : tx * 16 + 8, py != null ? py : ty * 16 + 13, dir || G.dir);
   for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; }
-  G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0; G.bombs = []; G.hazards = []; G.slides = []; G.gateAnims = [];
+  G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0; G.bombs = []; G.hazards = []; G.slides = []; G.gateAnims = []; G.decals = []; G.noises = []; G.swing = null; G.slowmo = 1; G.slowmoT = 0;
+  buildLightSources(m);
   m.dyn = {}; m.lit = {}; m.litSeq = 0; applyPersistent(m);
   bannerMsgs.length = 0;
   populateMap(m);
-  G.yuki = (F('yukiJoined') && !m.noFollower) ? mkYukiF(G.pl.x - DV[G.pl.dir][0] * 14, G.pl.y - DV[G.pl.dir][1] * 14) : null;
-  Music.play(m.music); Parts.set(m.parts);
+  buildParty();
+  Music.play(m.music); Parts.set(m.weather === 'rain' && !G.flags.noRain ? 'rain' : m.parts); Amb.set(id);
   G.mode = 'map';
   G.banner = { s: m.name, t: 0 };
   G.lastTileKey = Math.floor(G.pl.x / 16) + ',' + Math.floor((G.pl.y - 2) / 16);
@@ -150,7 +152,9 @@ function mapUpdate(dt) {
   updateNpcs(dt);
   if (UI.stack.length) return;
   updateFx(dt);
+  if (G.slowmoT > 0) { G.slowmoT -= dt; if (G.slowmoT <= 0) G.slowmo = 1; }
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
+  dt *= G.slowmo;
   if (!G.busy || G.inFight || G.pl.state === 'dead') { updatePlayer(dt); updateCombat(dt); }
   else if (G.pl.state !== 'dead' && G.pl.state !== 'lift') { G.pl.anim = G.pl.anim === 'walk' || G.pl.anim === 'push' ? 'idle' : G.pl.anim === 'atk' ? 'idle' : G.pl.anim; if (G.pl.anim !== 'cast') { G.pl.state = 'normal'; G.pl.af = Math.floor(G.time / 0.7) % 2; } }
   if (!G.busy && !G.inFight && G.pl.state !== 'dead') checkTileEvents();
@@ -160,7 +164,7 @@ function mapUpdate(dt) {
 }
 function camTarget() {
   const m = G.map, p = G.pl;
-  let cx = p.x - VW / 2, cy = p.y - 10 - VH / 2;
+  let cx = p.x + (p.vx || 0) * 0.22 - VW / 2, cy = p.y - 10 + (p.vy || 0) * 0.18 - VH / 2;
   cx = m.w * 16 <= VW ? (m.w * 16 - VW) / 2 : clamp(cx, 0, m.w * 16 - VW);
   cy = m.h * 16 <= VH ? (m.h * 16 - VH) / 2 : clamp(cy, 0, m.h * 16 - VH);
   return [cx, cy];
@@ -178,6 +182,7 @@ function drawMap() {
   const x0 = Math.max(0, Math.floor(cx / 16) - 1), y0 = Math.max(0, Math.floor(cy / 16) - 1);
   const x1 = Math.min(m.w - 1, Math.ceil((cx + VW) / 16) + 1), y1 = Math.min(m.h - 1, Math.ceil((cy + VH) / 16) + 2);
   drawMapAnim(m, cx, cy, x0, y0, x1, y1, G.time);
+  drawDecals(cx, cy);
   drawGroundFx(cx, cy);
   const list = [], lights = [], fr = Math.floor(G.time * 7);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (m.grid[ty][tx] === '_') {
@@ -259,9 +264,11 @@ function drawHUD() {
   const wi = ITEMS[P.eq.weapon]; if (wi) ctx.drawImage(itemIcon(P.eq.weapon), 132, 25);
   text(P.ki + '', 108, 29, { size: 8, color: '#a8c8f0' });
   bar(13, 39, 92, 1, P.xp, xpNext(P.lv), '#d8b050', '#2a2414');
+  bar(13, 43, 92, 2, p.st, maxSt(), p.st < 15 ? '#e07030' : '#e8d080', '#2a2414');
+  if (p.sneak) { const v = visibility(); text('忍', 116, 8, { size: 10, bold: true, color: v < 0.35 ? '#80c0ff' : v < 0.7 ? '#d0d0a0' : '#ff9060' }); }
   const tags = []; if (p.poisonT > 0) tags.push(['毒 poison', '#a0e060']); if (p.smokeT > 0) tags.push(['煙 hidden', '#c0c0d0']); if (p.blindT > 0) tags.push(['盲 blind', '#e0d090']);
   tags.forEach((t, i) => text(t[0], 12, 50 + i * 11, { size: 9, color: t[1] }));
-  if (G.yuki) { const y = G.yuki; text('Yuki', 12, 50 + tags.length * 11, { size: 9, bold: true, color: '#f09aaa' }); bar(40, 54 + tags.length * 11, 60, 3, y.hp, y.maxhp, y.state === 'down' ? '#6a4a4a' : '#e07a90', '#2a1418'); }
+  (G.party || []).forEach((c, i) => { const yy = 52 + tags.length * 11 + i * 10; text(c.name, 12, yy, { size: 9, bold: true, color: c.kind === 'kuro' ? '#d8c890' : '#f09aaa' }); bar(52, yy + 4, 50, 3, c.hp, c.maxhp, c.down ? '#6a4a4a' : c.kind === 'kuro' ? '#c8a860' : '#e07a90', '#2a1418'); });
   drawWin(VW - 116, 6, 110, 40, 0.72);
   ctx.drawImage(pickupSprite('coin'), VW - 108, 11);
   text(G.gold + ' mon', VW - 94, 10, { size: 10, color: '#f0d070' });
@@ -271,9 +278,10 @@ function drawHUD() {
   else { text(sk ? (GLYPH[P.active] + ' ' + sk.name) : '— (W: wheel)', VW - 97, 27, { size: 9, color: sk && P.ki >= sk.ki ? '#ece4d0' : '#8a8070' }); if (sk) text(sk.ki + '', VW - 14, 27, { size: 9, align: 'right', color: '#8ac0f0' }); }
   if (G.bossBar && !G.bossBar.dead) {
     const b = G.bossBar;
-    drawWin(VW / 2 - 130, VH - 30, 260, 22, 0.8);
-    text(b.name, VW / 2 - 122, VH - 26, { size: 9, bold: true, color: '#f0c0a0' });
+    drawWin(VW / 2 - 130, VH - 32, 260, 26, 0.8);
+    text(b.name, VW / 2 - 122, VH - 28, { size: 9, bold: true, color: '#f0c0a0' });
     bar(VW / 2 - 122, VH - 15, 244, 4, b.hp, b.maxhp, b.enraged ? '#ff4020' : '#c83020', '#2a1010');
+    bar(VW / 2 - 60, VH - 10, 120, 2, b.posture, b.postureMax, b.state === 'broken' ? '#ff4040' : '#f0b040', '#2a1a10');
   }
 }
 
@@ -368,7 +376,9 @@ async function titleScreen() {
   }
 }
 async function howToPlay() {
-  await say('Move: arrow keys / WASD, the on-screen stick, or a gamepad. Movement is free in all 8 directions.');
+  await say('Move with the arrow keys / WASD, the stick or a gamepad. Hold Shift (or push the stick all the way) to run — running drains stamina and is loud. F / 忍 toggles sneaking: slow, quiet and hard to see.');
+  await say('B / X: tap with a direction to dodge-roll. Hold to guard — press it just before a blow lands to PARRY, staggering the attacker. Guarding drains stamina; at zero your guard breaks.');
+  await say('Hits and parries fill an enemy\'s posture bar. When it breaks, or when you reach an unaware enemy from behind, press A for a deathblow. Red 危 means an attack cannot be blocked — dodge it.');
   await say('A (Z / Space): strike with your blade, talk, examine. Press repeatedly for a 3-hit combo. Hold, then release for a spinning slash.');
   await say('B (X / Shift): dodge-roll — you cannot be hurt mid-roll. S (C): throw shuriken (1 Ki). T (V): use your chosen technique. ☰ (Esc / Tab): menu.');
   await say('W (Q / E, or a gamepad shoulder button): open the technique wheel. The action pauses; pick a technique or tool — bombs, caltrops, smoke balls — and it goes on your T button.');
@@ -401,10 +411,16 @@ function draw() {
   ctx.restore();
 }
 let lastT = performance.now();
+let simAcc = 0;
+const STEP = 1 / 60;
 function frame(now) {
-  const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
-  try { Input.update(dt); update(dt); draw(); } catch (e) { console.error(e); }
-  Input.clear();
+  const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  simAcc += dt; let steps = 0;
+  try {
+    while (simAcc >= STEP && steps < 6) { Input.update(STEP); update(STEP); Input.clear(); simAcc -= STEP; steps++; }
+    if (steps >= 6) simAcc = 0;
+    draw();
+  } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
 }
 function boot() {

@@ -112,16 +112,25 @@ const ATK_POSE = {
   up: [{ sh: [11, 18], h: [9, 15], b: [4, 7], back: 1 }, { sh: [16, 17], h: [16, 13], b: [16, 1], back: 1 }, { sh: [21, 18], h: [23, 16], b: [29, 10], back: 1 }],
   right: [{ sh: [15, 18], h: [12, 15], b: [7, 5] }, { sh: [16, 18], h: [22, 19], b: [34, 19] }, { sh: [16, 19], h: [21, 23], b: [28, 30] }],
 };
+const ATK_POSE2 = {
+  down: [{ sh: [10, 18], h: [9, 14], b: [4, 5] }, { sh: [11, 19], h: [16, 24], b: [16, 34] }, { sh: [21, 19], h: [23, 22], b: [30, 27] }],
+  up: [{ sh: [21, 18], h: [23, 15], b: [28, 7], back: 1 }, { sh: [16, 17], h: [16, 13], b: [16, 1], back: 1 }, { sh: [11, 18], h: [9, 16], b: [3, 10], back: 1 }],
+  right: [{ sh: [15, 19], h: [12, 23], b: [7, 30] }, { sh: [16, 18], h: [22, 17], b: [33, 11] }, { sh: [16, 17], h: [20, 13], b: [25, 3] }],
+};
+const BLOCK_POSE = { down: { h: [16, 19], a: [9, 17], b: [25, 16] }, up: { h: [16, 16], a: [8, 14], b: [24, 14], back: 1 }, right: { h: [20, 20], a: [21, 23], b: [23, 7] } };
 function humanFrame(o, anim, dir, f) {
   const g = new PG(40, 40, 4, 7);
   const side = dir === 'left' || dir === 'right', d = side ? 'right' : dir;
   const M = MT;
   if (anim === 'dead') { drawDead(g, o); return renderPG(g, palFor(o), o.outline || '#120c16'); }
   if (anim === 'roll') { drawRoll(g, o, d, f); const c = renderPG(g, palFor(o), o.outline || '#120c16'); return dir === 'left' ? mirror(c) : c; }
-  const walk = anim === 'walk', atk = anim === 'atk', cast = anim === 'cast';
-  let B = 0; if (walk && (f === 1 || f === 3)) B = -1; if (anim === 'idle' && f === 1) B = 1; if (anim === 'hurt') B = 1;
+  const run = anim === 'run', crouch = anim === 'crouch', kneel = anim === 'kneel', block = anim === 'block';
+  const walk = anim === 'walk' || run || crouch, atk = anim === 'atk' || anim === 'atk2', cast = anim === 'cast';
+  let B = 0; if (walk && (f === 1 || f === 3)) B = run ? -2 : -1; if (anim === 'idle' && f === 1) B = 1; if (anim === 'hurt') B = 1;
+  if (crouch) B += 3; if (kneel) B = 4; if (block) B = 1;
   const head = o.hood ? M.hood : M.hair;
-  const pose = atk ? ATK_POSE[d][Math.min(2, f)] : null;
+  const pose = atk ? (anim === 'atk2' ? ATK_POSE2 : ATK_POSE)[d][Math.min(2, f)] : null;
+  const bp = block ? BLOCK_POSE[d] : null;
   const weaponAtk = atk && (o.spear || o.gun) ? true : false;
   // --- weapon behind body
   const W = o.wpn || {};
@@ -149,6 +158,7 @@ function humanFrame(o, anim, dir, f) {
     g.set(h[0], h[1], M.tsuba); g.set(h[0] + (h[0] - b[0]) / 6, h[1] + (h[1] - b[1]) / 6, M.hilt);
   };
   if (pose && pose.back && !weaponAtk && (o.sword || o.player)) drawBlade(pose.h, pose.b);
+  if (bp && bp.back && (o.sword || o.player)) { g.line(bp.a[0], bp.a[1], bp.b[0], bp.b[1], M.bladeD); g.line(bp.a[0], bp.a[1] - 1, bp.b[0], bp.b[1] - 1, M.blade); }
   if (d === 'up' && atk && o.spear) { g.line(16, 30, 16, -2, M.wood); g.rect(15, -4, 3, 3, M.steel); }
   if (!side && !atk && o.spear && d === 'up') { g.line(22, 2, 22, 28, M.wood); g.rect(21, 0, 3, 3, M.steel); }
   // long hair behind (front view)
@@ -158,9 +168,12 @@ function humanFrame(o, anim, dir, f) {
     // legs
     if (o.robe) { for (let y = 17; y <= 27; y++) { const w = (y - 17) >> 2; g.rect(11 - w, y + (y < 22 ? B : 0), 10 + 2 * w, 1, M.cloth); } g.rect(12, 28, 3, 1, M.feet); g.rect(17, 28, 3, 1, M.feet); }
     else {
-      const wk = walk || anim === 'push', lL = wk && f === 1 ? 2 : 0, rL = wk && f === 3 ? 2 : 0;
+      const wk = walk || anim === 'push', lift = run ? 3 : 2, lL = wk && f === 1 ? lift : 0, rL = wk && f === 3 ? lift : 0;
+      if (kneel) { g.rect(11, 25, 4, 2, M.legs); g.rect(10, 27, 4, 2, M.feet); g.rect(17, 24, 3, 3, M.legs); g.rect(17, 27, 3, 2, M.feet); }
+      else if (crouch) { g.rect(11, 25, 4, 2 - (lL ? 1 : 0), M.legs); g.rect(11, 27 - (lL ? 1 : 0), 4, 2, M.feet); g.rect(17, 25, 4, 2 - (rL ? 1 : 0), M.legs); g.rect(17, 27 - (rL ? 1 : 0), 4, 2, M.feet); }
+      else {
       g.rect(12, 23, 3, 4 - lL, M.legs); g.rect(12, 27 - lL, 3, 2, M.feet);
-      g.rect(17, 23, 3, 4 - rL, M.legs); g.rect(17, 27 - rL, 3, 2, M.feet);
+      g.rect(17, 23, 3, 4 - rL, M.legs); g.rect(17, 27 - rL, 3, 2, M.feet); }
     }
     // torso
     g.ell(16, 17.6 + B, 6, 2.3, M.cloth); g.rect(11, 17 + B, 10, 6 - B, M.cloth);
@@ -169,8 +182,9 @@ function humanFrame(o, anim, dir, f) {
     g.rect(11, 21 + B, 10, 2, M.belt);
     if (d === 'up' && (o.sword || o.player) && !atk) { g.line(10, 25 + B, 21, 14 + B, M.scab, 2); g.line(21, 14 + B, 23, 11 + B, M.hilt, 2); }
     // arms
-    const aL = walk ? (f === 1 ? 1 : f === 3 ? -1 : 0) : 0;
+    const aL = walk ? (f === 1 ? 1 : f === 3 ? -1 : 0) * (run ? 2 : 1) : 0;
     if (cast) { g.line(10, 18 + B, 15, 21 + B, M.cloth2, 2); g.line(21, 18 + B, 17, 21 + B, M.cloth2, 2); g.rect(15, 21 + B, 2, 2, M.skin); }
+    else if (bp) { g.line(10, 18 + B, bp.h[0] - 1, bp.h[1], M.cloth2, 2); g.line(21, 18 + B, bp.h[0] + 1, bp.h[1], M.cloth2, 2); g.rect(bp.h[0] - 1, bp.h[1] - 1, 3, 2, M.skin); }
     else if (anim === 'lift') { g.line(9, 18 + B, 6, 9 + B, M.cloth2, 2); g.line(22, 18 + B, 25, 9 + B, M.cloth2, 2); g.rect(6, 6 + B, 2, 3, M.skin); g.rect(25, 6 + B, 2, 3, M.skin); }
     else if (anim === 'push') { const k = f % 2; g.line(10, 18 + B, 13, 23 + B + k, M.cloth2, 2); g.line(21, 18 + B, 18, 23 + B + (1 - k), M.cloth2, 2); g.rect(13, 24 + B, 2, 1, M.skin); g.rect(17, 24 + B, 2, 1, M.skin); }
     else if (anim === 'hurt') { g.line(10, 18 + B, 7, 14 + B, M.cloth2, 2); g.line(21, 18 + B, 24, 14 + B, M.cloth2, 2); g.rect(6, 13 + B, 2, 2, M.skin); g.rect(24, 13 + B, 2, 2, M.skin); }
@@ -204,12 +218,14 @@ function humanFrame(o, anim, dir, f) {
   } else {
     // side view (right)
     const st = (walk || anim === 'push') ? ['pass', 'A', 'pass', 'B'][f % 4] : 'stand';
+    const sw = run ? 2 : 0;
     if (o.robe) { for (let y = 17; y <= 27; y++) { const w = (y - 17) >> 2; g.rect(13 - w, y + (y < 22 ? B : 0), 7 + w, 1, M.cloth); } g.rect(16, 28, 4, 1, M.feet); }
     else if (st === 'A' || st === 'B') {
-      const far = st === 'A' ? [11, M.legsB] : [18, M.legsB], near = st === 'A' ? [18, M.legs] : [11, M.legs];
+      const far = st === 'A' ? [11 - sw, M.legsB] : [18 + sw, M.legsB], near = st === 'A' ? [18 + sw, M.legs] : [11 - sw, M.legs];
       g.rect(far[0], 23, 3, 4, far[1]); g.rect(far[0] - (far[0] < 15 ? 1 : 0), 27, 4, 2, M.feet);
       g.rect(near[0], 23, 3, 4, near[1]); g.rect(near[0] - (near[0] < 15 ? 1 : 0), 27, 4, 2, M.feet);
-    } else { g.rect(14, 23, 3, 4, M.legsB); g.rect(14, 27, 4, 2, M.feet); g.rect(16, 23, 3, 4, M.legs); g.rect(16, 27, 4, 2, M.feet); }
+    } else if (kneel || crouch) { g.rect(12, 25, 6, 2, M.legsB); g.rect(11, 27, 4, 2, M.feet); g.rect(17, 24, 3, 3, M.legs); g.rect(18, 27, 4, 2, M.feet); }
+    else { g.rect(14, 23, 3, 4, M.legsB); g.rect(14, 27, 4, 2, M.feet); g.rect(16, 23, 3, 4, M.legs); g.rect(16, 27, 4, 2, M.feet); }
     if ((o.sword || o.player) && !atk) g.line(12, 14 + B, 10, 11 + B, M.hilt, 2);
     g.ell(16, 17.6 + B, 3.8, 2, M.cloth); g.rect(13, 17 + B, 7, 6 - B, M.cloth);
     if (o.armor) { g.rect(13, 17 + B, 7, 4, M.armor); g.ell(15.5, 17.6 + B, 2.6, 1.7, M.armor); }
@@ -233,10 +249,11 @@ function humanFrame(o, anim, dir, f) {
     if (cast) { g.line(16, 18 + B, 20, 21 + B, M.cloth2, 2); g.rect(20, 21 + B, 2, 2, M.skin); }
     else if (anim === 'lift') { g.line(16, 17 + B, 17, 9 + B, M.cloth2, 2); g.rect(17, 7 + B, 2, 2, M.skin); }
     else if (anim === 'push') { g.line(16, 18 + B, 22, 19 + B, M.cloth2, 2); g.rect(22, 18 + B, 2, 2, M.skin); }
+    else if (bp) { g.line(16, 18 + B, bp.h[0], bp.h[1], M.cloth2, 2); g.rect(bp.h[0], bp.h[1] - 1, 2, 2, M.skin); g.line(bp.a[0], bp.a[1], bp.b[0], bp.b[1], M.bladeD); g.line(bp.a[0] - 1, bp.a[1], bp.b[0] - 1, bp.b[1], M.blade); }
     else if (anim === 'hurt') { g.line(16, 18 + B, 13, 14 + B, M.cloth2, 2); g.rect(12, 13 + B, 2, 2, M.skin); }
     else if (!pose) {
-      if (st === 'A') { g.line(16, 18 + B, 19, 21 + B, M.cloth2, 2); g.rect(19, 22 + B, 2, 1, M.skin); }
-      else if (st === 'B') { g.line(16, 18 + B, 13, 21 + B, M.cloth2, 2); g.rect(12, 22 + B, 2, 1, M.skin); }
+      if (st === 'A') { g.line(16, 18 + B, 19 + sw, 21 + B - sw, M.cloth2, 2); g.rect(19 + sw, 22 + B - sw, 2, 1, M.skin); }
+      else if (st === 'B') { g.line(16, 18 + B, 13 - sw, 21 + B - sw, M.cloth2, 2); g.rect(12 - sw, 22 + B - sw, 2, 1, M.skin); }
       else { g.rect(15, 18 + B, 2, 4, M.cloth2); g.rect(15, 22 + B, 2, 1, M.skin); }
     }
   }
@@ -248,8 +265,9 @@ function humanFrame(o, anim, dir, f) {
   if (o.hat === 'jingasa') { g.ell(16, 8.5 + B, 8.5, 2.3, M.hat); g.ell(16, 6.8 + B, 3.4, 2, M.hat2); }
   if (o.hat === 'kasa') { g.ell(16, 9 + B, 9, 2.7, M.hat); g.ell(16, 7.4 + B, 5.2, 2.2, M.hat2); g.set(16, 4 + B, M.hat2); }
   if (o.hat === 'eboshi') { g.ell(16, 5 + B, 3.2, 4, M.hat); }
+  if (bp && d === 'down' && (o.sword || o.player)) { g.line(bp.a[0], bp.a[1] + B, bp.b[0], bp.b[1] + B, M.bladeD); g.line(bp.a[0], bp.a[1] - 1 + B, bp.b[0], bp.b[1] - 1 + B, M.blade); g.set(bp.h[0], bp.h[1] + B - 1, M.tsuba); }
   // idle weapons in front
-  if (!atk && anim !== 'lift') {
+  if (!atk && anim !== 'lift' && !bp) {
     if ((o.sword || o.player) && d === 'down') { if (W.wt === 'kama') { g.line(21, 22 + B, 23, 18 + B, M.wood); g.line(23, 18 + B, 25, 19 + B, M.blade); } else { g.line(21, 15 + B, 23, 11 + B, M.hilt, 2); g.set(21, 15 + B, M.tsuba); if (W.wt === 'kat') g.set(24, 10 + B, M.hilt); } }
     if (o.spear && d === 'down') { g.line(23, 1, 23, 28, M.wood); g.tri(22, 2, 25, 2, 23.5, -3, M.steel); if (o.naginata) g.ell(24.5, 0, 1.6, 3, M.steel); g.rect(22, 21 + B, 2, 2, M.skin); }
     if (o.spear && side) { g.line(21, 1, 21, 28, M.wood); g.tri(20, 2, 23, 2, 21.5, -3, M.steel); if (o.naginata) g.ell(22.5, 0, 1.6, 3, M.steel); }
@@ -269,6 +287,7 @@ function humanFrame(o, anim, dir, f) {
     }
   }
   let c = renderPG(g, palFor(o), o.outline || '#120c16');
+  if (run && side) { const c2 = mkCanvas(40, 40); c2.getContext('2d').drawImage(c, 1, 0); c = c2; }
   if (dir === 'left') c = mirror(c);
   return c;
 }
@@ -321,7 +340,7 @@ function animalFrame(o, anim, dir, f) {
 
 const CHAR_DEFS = {
   ren: { player: true, hood: true, cloth: '#2a3350', cloth2: '#1e2540', belt: '#8a2a2a', legs: '#222a44', lapel: '#151a2c' },
-  yuki_mask: { hood: true, cloth: '#4a2a44', cloth2: '#361e32', belt: '#c0c0c8', maskc: '#ece8e0', legs: '#361e32' },
+  yuki_mask: { hood: true, cloth: '#4a2a44', cloth2: '#361e32', belt: '#c0c0c8', maskc: '#ece8e0', legs: '#361e32', sword: true },
   yuki: { female: true, cloth: '#4a2a44', cloth2: '#361e32', belt: '#c02a3a', hair: '#1a1620', legs: '#361e32', lapel: '#d8ccd4', sword: true },
   sota: { cloth: '#3a4a70', cloth2: '#2a3456', band: '#eee8e0', hair: '#201a18', legs: '#2a3456', sword: true },
   gonbei: { cloth: '#7a6c58', cloth2: '#5e5242', hair: '#a8a49c', topknot: true, beard: '#c8c4bc', bandage: true, skin: '#d4a07a' },
@@ -356,6 +375,7 @@ const CHAR_DEFS = {
   wolf: { animal: 'wolf', fur: '#6e6a64', fur2: '#a09a90' },
   dog: { animal: 'wolf', fur: '#8c6a44', fur2: '#bc9c72', collar: true, eyeC: '#2a1810' },
   boar: { animal: 'boar', fur: '#523e2e', fur2: '#6e5442' },
+  kuro: { animal: 'wolf', fur: '#3a2e28', fur2: '#a0805a', collar: true, eyeC: '#d8a030' },
 };
 const SPRC = {};
 function charDef(key) {
@@ -775,8 +795,9 @@ const Parts = {
   set(k) { if (this.kind !== k) { this.kind = k; this.list = []; } },
   update(dt) {
     const k = this.kind;
-    if (k) { const rate = { embers: 22, leaves: 5, petals: 9, mist: 1.2, dust: 4, fireflies: 1.5, rain: 60 }[k] || 0; if (Math.random() < rate * dt) this.spawn(k); }
+    if (k) { const rate = { embers: 22, leaves: 5, petals: 9, mist: 1.2, dust: 4, fireflies: 1.5, rain: 140 }[k] || 0; let n = rate * dt; while (n > 0) { if (Math.random() < n) this.spawn(k); n -= 1; } }
     for (const p of this.list) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.sway) p.x += Math.sin(p.t * p.sway) * 0.4; }
+    if (k === 'rain' && typeof G !== 'undefined' && G.cam) for (const p of this.list) if (p.k === 'rain' && p.t >= p.life && !p.sp) { p.sp = 1; addDecal({ kind: 'splash', x: p.x + G.cam.x, y: p.y + G.cam.y, life: 0.3 }); }
     this.list = this.list.filter(p => p.t < p.life && p.y < VH + 20 && p.y > -30 && p.x > -40 && p.x < VW + 40);
   },
   spawn(k) {
@@ -787,6 +808,7 @@ const Parts = {
     else if (k === 'mist') { p.x = -40; p.y = R.f(0, VH); p.vx = R.f(6, 12); p.life = 60; p.r = R.f(30, 60); }
     else if (k === 'dust') { p.y = R.f(0, VH); p.vx = R.f(-3, 3); p.vy = R.f(-3, 3); p.life = R.f(4, 8); }
     else if (k === 'fireflies') { p.y = R.f(40, VH); p.vx = R.f(-6, 6); p.vy = R.f(-6, 6); p.life = R.f(3, 6); p.sway = 1.5; }
+    else if (k === 'rain') { p.x = R.f(0, VW + 60); p.y = -10; p.vx = -70; p.vy = 420; p.life = R.f(0.25, 0.75); }
     this.list.push(p);
   },
   draw(g) {
@@ -796,6 +818,7 @@ const Parts = {
       else if (p.k === 'leaves' || p.k === 'petals') { g.fillStyle = p.c; g.globalAlpha = 0.9 * fade; g.fillRect(Math.round(p.x), Math.round(p.y), 2, 1); g.fillRect(Math.round(p.x + Math.sin(p.t * 4)), Math.round(p.y) + 1, 1, 1); g.globalAlpha = 1; }
       else if (p.k === 'mist') { g.fillStyle = 'rgba(230,236,240,' + 0.07 * fade + ')'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); }
       else if (p.k === 'dust') { g.fillStyle = 'rgba(200,180,150,' + 0.35 * fade + ')'; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+      else if (p.k === 'rain') { g.strokeStyle = 'rgba(190,210,235,.45)'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - 1.5, p.y + 8); g.stroke(); }
       else if (p.k === 'fireflies') { g.fillStyle = 'rgba(210,255,120,' + (0.5 + 0.5 * Math.sin(p.t * 6)) * fade + ')'; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
     }
   },

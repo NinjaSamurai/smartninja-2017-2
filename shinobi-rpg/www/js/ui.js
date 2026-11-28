@@ -205,9 +205,9 @@ async function openMenu() {
       const opts = [
         { label: 'Status' }, { label: 'Training', right: P.pts ? '◆' + P.pts : '', color: P.pts ? '#f0d070' : null },
         { label: 'Techniques' }, { label: 'Items' }, { label: 'Equipment' }, { label: 'Journal' },
-        { label: 'Save' }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'Close' }];
-      const i = await menu(opts, { x: VW - 132, y: 8, w: 120, index: idx, menuCloses: true });
-      if (i < 0 || i === 8) return;
+        { label: 'Save' }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'Blood', right: G.flags.noBlood ? 'Off' : 'On' }, { label: 'Quit to Title', color: '#e0a090' }, { label: 'Close' }];
+      const i = await menu(opts, { x: VW - 132, y: 8, w: 120, rows: 11, index: idx, menuCloses: true });
+      if (i < 0 || i === 10) return;
       idx = i;
       if (i === 0) await UI.push(new StatusScreen());
       else if (i === 1) await UI.push(new TrainingScreen());
@@ -217,6 +217,12 @@ async function openMenu() {
       else if (i === 5) await UI.push(new JournalScreen());
       else if (i === 6) { if (G.map.noSave) await say('Not here — the enemy is too close. Find a shrine or rest at an inn.'); else { saveGame(); toast('Your journey has been recorded.'); Snd.sfx('ok'); } }
       else if (i === 7) { Snd.setOn(!Snd.on); }
+      else if (i === 8) { G.flags.noBlood = !G.flags.noBlood; }
+      else if (i === 9) {
+        const c = await ask(null, 'Return to the title screen? Anything since your last save will be lost.', G.inFight ? ['Quit without saving', 'Cancel'] : ['Save and quit', 'Quit without saving', 'Cancel']);
+        const quit = G.inFight ? c === 0 : (c === 0 || c === 1);
+        if (quit) { if (!G.inFight && c === 0) saveGame(); await fadeOut(0.6); Music.stop(); location.reload(); await new Promise(() => {}); }
+      }
     }
   } finally { UI.remove(info); }
 }

@@ -27,7 +27,10 @@ function journalNotes() {
   if (F('falls')) n.push('A masked kunoichi saved you at Akame Falls and left a red camellia.');
   if (F('heads')) n.push("The boy's head on Kuroiwa's gate is not Sota's.");
   if (F('hanzaki')) n.push("Gensai's orders: Sota was moved to Karasu-jō. 'Find the girl.'");
-  if (F('yukiJoined')) n.push('Yuki is alive. She fights at your side.');
+  if (F('kuroJoined')) n.push('Kuro, Father\'s dog, survived the fire and travels with you.');
+  if (F('sakichiAmbush')) n.push('The masked woman asked Sakichi about "a boy with a stitched left ear."');
+  if (F('tsubakiJoined') && !F('yukiRevealed')) n.push('A masked kunoichi who calls herself Tsubaki travels with you.');
+  if (F('yukiRevealed')) n.push('Tsubaki was Yuki all along. Yuki is alive, and fights at your side.');
   n.push('Tip: Each level grants 2 training points — spend them in Training.');
   n.push('Tip: Pray at Jizō statues to rest and record your journey.');
   if (F('sakichi')) n.push('Tip: Matchlock gunners need a turn to aim. Smoke or blinding powder makes them miss.');
@@ -58,6 +61,7 @@ async function walkNpc(n, dirs, speed) { for (const d of dirs) await moveEntity(
 
 /* ---------------- VILLAGE ---------------- */
 Object.assign(MAPS.village, {
+  digs: [[21, 8, 'onigiri', 3]],
   exits: [{ x: 31, y: 10, to: 'forest', tx: 1, ty: 13, dir: 'right', cond: () => F('gonbei') && F('blade'),
     blocked: async () => { await say('Ren', F('gonbei') ? "Gonbei said Father hid something beneath the shrine room floor. I should search the house first." : 'Not yet. Someone might still be alive here.'); } }],
   npcs: [
@@ -71,7 +75,8 @@ Object.assign(MAPS.village, {
     { type: 'touch', x: 4, y: 3, run: () => say('A fresh grave beneath a plain wooden marker: "Kagenuma Isshin." Father. The earth is still soft.') },
     { type: 'touch', x: 6, y: 3, run: () => say('"Kagenuma Chiyo." Mother. Someone has laid a sprig of wild chrysanthemum on the mound.') },
     { type: 'touch', x: 8, y: 3, run: async () => { await say('A small marker: "Kagenuma Yuki, sixteen years." No mound — the earth is undisturbed.'); if (F('gonbei')) await say('Ren', 'Nothing to bury but a hairpin. ...Yuki.'); } },
-    { type: 'door', x: 29, y: 13, run: () => say('The storehouse door is warped shut by the heat. Gonbei has been sleeping in its shadow.') },
+    { type: 'door', x: 29, y: 13, run: () => F('gonbei') && !F('kuroJoined') ? kuroScene(false) : say('The storehouse door is warped shut by the heat. Gonbei has been sleeping in its shadow.') },
+    { type: 'step', x: 30, y: 9, w: 1, h: 3, cond: () => F('gonbei') && F('blade') && !F('kuroJoined'), run: () => kuroScene(true) },
   ],
   touchTiles: { x: () => say(R.pick(['Charred beams, still warm at the core. The smell of smoke clings to everything.', 'A rice pot, split by the heat. Someone was cooking dinner when they came.', 'Ash and broken roof tiles. A child\'s wooden top lies blackened in the cinders.'])),
     u: () => say('The village well. Someone has thrown a dead dog into it. The water is ruined.') },
@@ -109,13 +114,14 @@ async function gonbeiTalk() {
     await say('Ren', 'Gensai...');
     await say('Gonbei', 'Go to Ueno, east through the forest. The market town hears everything. Ask for Sakichi at the teahouse — he sells what he hears.');
     await say('Gonbei', 'And Ren-sama... beneath the floor of the shrine room, your father kept something for you. The fire may have spared it.');
+    await say('Gonbei', 'One more thing. Kuro — your father\'s dog — crawled under the storehouse that night, burned and bleeding. He snaps at me when I come near. Perhaps he will come out for you.');
     setF('gonbei');
     await say('Ren', 'Rest, Gonbei. I will bring Sota home. I swear it on their graves.');
     await say('Tip: Face people and things and press A to talk or examine. Open the menu with ☰ (Esc / Tab).');
     return;
   }
   const c = await ask('Gonbei', F('blade') ? 'Go, young master. I will tend the graves. Do you need to rest a while first?' : 'The shrine room was at the center of the house. Search there.', ['Rest here', 'Talk', 'Leave']);
-  if (c === 0) { await fadeOut(0.6); P.hp = maxHP(); P.ki = maxKi(); await wait(0.6); await fadeIn(0.6); await say('Gonbei', 'There. Rice and a little dried fish. It is all I have.'); }
+  if (c === 0) { await fadeOut(0.6); P.hp = maxHP(); P.ki = maxKi(); if (!F('dream1')) { setF('dream1'); await dreamScene(); } else await wait(0.6); await fadeIn(0.6); await say('Gonbei', 'There. Rice and a little dried fish. It is all I have.'); }
   else if (c === 1) {
     if (F('yukiJoined')) await say('Gonbei', 'I always thought Yuki-sama was too clever to die in a fire.');
     else if (F('hanzaki')) await say('Gonbei', 'You look like your father when you frown like that, Ren-sama.');
@@ -140,6 +146,7 @@ async function homeSearch() {
 
 /* ---------------- FOREST ---------------- */
 Object.assign(MAPS.forest, {
+  digs: [[8, 11, 'tonic', 1], [34, 18, 'gold', 150]],
   spawnN: 7, noSpawn: [[15, 1, 13, 6], [5, 5, 9, 7]],
   exits: [
     { x: 0, y: 13, to: 'village', tx: 30, ty: 10, dir: 'left' },
@@ -224,6 +231,7 @@ Object.assign(MAPS.town, {
   touchTiles: { u: () => say('The town well. A woman nods to you as she draws water.'), p: () => say('Rice paddies, already harvested. Stubble and still water.') },
 });
 async function sakichiTalk() {
+  if (F('sakichi') && F('tozo') && !F('sakichiAmbush')) { await sakichiAmbush(); return; }
   if (!F('sakichi')) {
     await say('Sakichi', 'Sit, sit. Tea is three mon. Information... is fifty.');
     const c = await ask('Sakichi', 'What do you want to know, stranger?', ['The crow-marked men (50 mon)', 'Nothing']);
@@ -348,6 +356,7 @@ async function priestTalk() {
 
 /* ---------------- PASS ---------------- */
 Object.assign(MAPS.pass, {
+  weather: 'rain', digs: [[9, 27, 'salve', 2], [26, 6, 'gold', 200]],
   spawnN: 8, noSpawn: [[15, 11, 12, 9], [5, 3, 10, 5], [3, 22, 8, 5]],
   exits: [
     { x: 17, y: 33, w: 2, to: 'town', tx: 20, ty: 1, dir: 'down' },
@@ -363,7 +372,8 @@ Object.assign(MAPS.pass, {
     { id: 'as3', x: 21, y: 18, spr: 'crow2', dir: 'up', cond: () => F('ambush3') && !F('falls') },
     { id: 'masked', x: 25, y: 18, spr: 'yuki_mask', dir: 'left', cond: () => F('ambush3') && !F('falls') },
   ],
-  events: [{ type: 'step', x: 20, y: 16, w: 2, h: 2, cond: () => !F('falls'), run: () => fallsScene() }],
+  events: [{ type: 'step', x: 20, y: 16, w: 2, h: 2, cond: () => !F('falls'), run: () => fallsScene() },
+    { type: 'touch', x: 12, y: 5, run: () => passShrine() }, { type: 'touch', x: 7, y: 24, run: () => passShrine() }],
 });
 async function fallsScene() {
   if (F('falls')) return;
@@ -389,18 +399,28 @@ async function fallsScene() {
   await say('A slight figure in dark plum stands on the rocks above the river, face hidden by a pale mask.');
   await say('Ren', 'Who are you? Why help me?');
   await say('Masked Woman', '...');
-  await say('She tosses something onto the bridge at your feet. Then, in a puff of grey smoke, she is gone.');
-  Snd.sfx('smoke'); m.hidden = true;
+  await say('She drops lightly from the rocks and lands beside you, wiping her blade.');
+  await say('Masked Woman', 'The crows have marked you, Kagenuma. Alone, you will die before you see Kuroiwa\'s gate.');
+  await say('Ren', 'You know my name. Who are you?');
+  await say('Masked Woman', '...Call me Tsubaki.');
+  if (F('kuroJoined')) await say('Kuro trots up and sniffs her hand. His tail starts to wag. Strange — he snaps at every stranger.');
+  await say('Tsubaki', 'I hunt the same men you do. Our roads go the same way. Walk with me, or don\'t.');
+  await say('She presses something into your hand: a fresh red camellia, a strip of paper knotted around its stem.');
   give('camellia');
-  await say('Ren', 'A camellia. A red camellia, fresh-cut...');
-  await say('Ren', 'Mother grew these beneath Yuki\'s window.');
+  await say('Ren', 'A camellia... Mother grew these beneath Yuki\'s window.');
   await readDoc('camellia');
-  await say('Ren', '...Who are you?');
-  setF('falls');
+  await say('Ren', 'Tsubaki — camellia. Who are you really?');
+  await say('Tsubaki', 'Someone who wants your brother alive as much as you do. Come. Kuroiwa is at the top of the pass.');
+  Snd.sfx('smoke'); m.hidden = true;
+  setF('falls'); setF('tsubakiJoined');
+  G.party = G.party || []; G.party.push(mkCompanion('yuki', G.pl.x + 12, G.pl.y));
+  toast('Tsubaki joined you!', '#f09aaa');
+  await say('Tsubaki fights on her own, throws shuriken, and will bind your wounds when you are badly hurt.');
 }
 
 /* ---------------- FORTRESS ---------------- */
 Object.assign(MAPS.fortress, {
+  digs: [[8, 28, 'horoku', 2]],
   spawnN: 9, noSpawn: [[1, 1, 32, 7], [0, 22, 34, 10]],
   exits: [
     { x: 15, y: 31, w: 4, to: 'pass', tx: 17, ty: 1, dir: 'down' },
@@ -414,6 +434,8 @@ Object.assign(MAPS.fortress, {
     { id: 'hanzaki', x: 16, y: 2, spr: 'hanzaki', dir: 'down', cond: () => !F('hanzaki'), talk: () => hanzakiScene() },
     { id: 'hg1', x: 13, y: 3, spr: 'samurai', dir: 'down', cond: () => !F('hanzaki') },
     { id: 'hg2', x: 20, y: 3, spr: 'samurai', dir: 'down', cond: () => !F('hanzaki') },
+    { id: 'pris1', x: 23, y: 8, spr: 'villager', dir: 'down', cond: () => !F('prisFreed'), talk: () => prisonerTalk() },
+    { id: 'pris2', x: 26, y: 8, spr: 'woman2', dir: 'down', cond: () => !F('prisFreed'), talk: () => prisonerTalk() },
   ],
   events: [
     { type: 'step', x: 0, y: 26, w: 34, h: 1, cond: () => !F('heads'), run: () => headsScene() },
@@ -467,47 +489,53 @@ Object.assign(MAPS.castle, {
   chests: { '8,28': { item: 'nightsilk', n: 1 }, '5,17': { item: 'tonic', n: 2 }, '24,17': { item: 'karasu_giri', n: 1 } },
   onEnter: async () => { if (!F('castleSeen')) { setF('castleSeen'); await chapter('Chapter V', 'The Crow Castle'); await say('Karasu-jō squats on its crag like a carrion bird — black walls, black tiles, and not a single lantern lit in welcome.'); } },
   npcs: [
-    { id: 'yukimask', x: 15, y: 17, spr: 'yuki_mask', dir: 'down', cond: () => F('yukiAppear') && !F('yukiJoined') },
+    { id: 'yukimask', x: 15, y: 17, spr: 'yuki_mask', dir: 'down', cond: () => F('yukiAppear') && !F('yukiRevealed') },
     { id: 'gensai', x: 14, y: 3, spr: 'gensai', dir: 'down', cond: () => !F('end') },
     { id: 'sota', x: 15, y: 5, spr: 'sota', dir: 'down', cond: () => !F('end') },
   ],
   events: [
-    { type: 'step', x: 5, y: 20, w: 20, h: 1, cond: () => !F('yukiJoined'), run: () => yukiScene() },
+    { type: 'step', x: 5, y: 20, w: 20, h: 1, cond: () => !F('yukiRevealed'), run: () => yukiScene() },
     { type: 'step', x: 8, y: 9, w: 14, h: 1, cond: () => !F('end'), run: () => finalScene() },
   ],
 });
 async function yukiScene() {
-  if (F('yukiJoined')) return;
-  setF('yukiAppear'); Snd.sfx('smoke'); Flash.go('#fff', 0.4);
-  G.dir = 'up';
-  await say('Smoke blooms in the hall. When it clears, the masked woman stands before you.');
-  await say('Ren', 'You again. You have saved my life twice now and never said a word. Who are you?');
-  await say('Masked Woman', '...');
+  if (F('yukiRevealed')) return;
+  setF('yukiAppear');
+  const y = npcById('yukimask'), comp = (G.party || []).find(c => c.kind === 'yuki');
+  if (comp) { y.px = clamp(comp.x, 6 * 16, 24 * 16); y.py = Math.min(comp.y, 19 * 16 + 13); y.x0 = Math.floor(y.px / 16); G.party = G.party.filter(c => c.kind !== 'yuki'); }
+  else { Snd.sfx('smoke'); Flash.go('#fff', 0.4); }
+  y.dir = 'down'; G.dir = 'up';
+  if (comp) {
+    await say('Halfway up the hall, Tsubaki stops. She stands very still with her back to you.');
+    await say('Ren', 'Tsubaki? What is it?');
+    await say('Tsubaki', 'Before we climb those stairs, there is something I should have told you at Akame. And at the fire. And every night since.');
+  } else {
+    await say('Smoke blooms in the hall. When it clears, the masked woman stands before you.');
+    await say('Ren', 'You again. You have saved my life twice now and never said a word. Who are you?');
+  }
   await say('Slowly, she lifts the mask away.');
-  const y = npcById('yukimask'); y.spr = 'yuki';
+  y.spr = 'yuki';
   Music.play('reunion');
   await wait(0.8);
   await say('Yuki', '...Ren-niisan.');
   await say('Ren', 'Yuki...? No. No, you died. Gonbei found your hairpin in the ashes. I stood at your grave—');
   await say('Yuki', 'I dropped it running. I was in the garden when they came. I saw Father fall at the gate... and I ran into the hills. The crows hunted me for two days.');
   await say('Yuki', 'A Kōga woman found me half-dead by the river. She taught me everything Father never let me learn. Shuriken. Poisons. How to disappear.');
-  await say('Ren', 'Why didn\'t you come to me? I buried you, Yuki. I said goodbye to you.');
-  await say('Yuki', 'Because the crows were watching you, niisan. Every road you took. If they knew I lived, they would have used me to bait you — or you to bait me.');
-  await say('Yuki', 'So I followed in the shadows, and cut down what I could.');
-  await say('Ren', 'The camellia...');
-  await say('Yuki', "Mother's flowers. I hoped some part of you would know.");
+  if (comp) await say('Ren', 'You walked beside me for days. You sat across the fire while I talked about you. Why didn\'t you SAY something?');
+  else await say('Ren', 'Why didn\'t you come to me? I buried you, Yuki. I said goodbye to you.');
+  await say('Yuki', 'Because if I failed — if Gensai took me too — you would have lost me twice. I couldn\'t do that to you, niisan. Not again.');
+  await say('Yuki', 'And the crows were watching you. If they knew I lived, they would have used me to bait you, or you to bait me.');
+  if (F('kuroJoined')) await say('Ren', 'That\'s why Kuro never growled at you. He knew from the first moment.');
   await say('Ren gives Yuki her scorched hairpin. Her hands are shaking as she slides it into her hair.');
   takeItem('hairpin');
   await say('Yuki', 'Sota is above us. Gensai has been feeding him poppy and lies — that Father sold him, that we abandoned him. He may not know us.');
   await say('Ren', 'Then we will remind him.');
   await say('Yuki', 'Together. A camellia falls whole—');
   await say('Ren', '—never petal by petal.');
-  setF('yukiJoined'); y.hidden = true;
-  G.yuki = mkYukiF(y.px, y.py);
+  setF('yukiRevealed'); setF('yukiJoined'); setF('tsubakiJoined'); y.hidden = true;
+  G.party = G.party || []; G.party.push(mkCompanion('yuki', y.px, y.py));
   P.skills.push('camellia'); P.hp = maxHP(); P.ki = maxKi(); give('horoku', 3, true);
   Snd.sfx('level');
-  toast('Yuki joined you!', '#f09aaa');
-  await say('Yuki now travels with you! She fights on her own, throws shuriken, and patches you up when you are badly hurt.');
   P.active = 'camellia';
   await say('Yuki', 'And take these hōroku bombs — Kōga work. Crow Castle is old; its walls are cracked in places. A bomb will open more than one door.');
   await say('Ren and Yuki learned Tsubaki-otoshi — the Falling Camellia. It strikes every foe in sight. (Set to your T button.)');
@@ -534,6 +562,7 @@ async function finalScene() {
   await say('Sota', '...Nii...san?');
   await say('Yuki', 'And Mother scolded all three of us when you hid her hairpin in the rice barrel. Remember?');
   await say('Sota', 'Yuki-neesan... the fire... I thought — he said you —');
+  if (F('kuroJoined')) { Snd.sfx('whimper'); await say('Kuro pads forward and pushes his grey muzzle into Sota\'s palm.'); await say('Sota', '...Kuro? You... you lived? He said everyone was dead. He said there was nothing left to go home to...'); }
   await say('The blade falls from Sota\'s hand. He is weeping.');
   Music.stop();
   await say('Gensai', 'Touching. Truly. Isshin always did ruin his students with sentiment.');
@@ -557,6 +586,7 @@ Object.assign(MAPS.spring, {
     { id: 'e_yuki', x: 6, y: 4, spr: 'yuki', dir: 'up' },
     { id: 'e_sota', x: 7, y: 4, spr: 'sota', dir: 'up' },
     { id: 'e_gonbei', x: 9, y: 5, spr: 'gonbei', dir: 'left' },
+    { id: 'e_kuro', x: 8, y: 4, spr: 'kuro', dir: 'left', cond: () => F('kuroJoined') },
   ],
 });
 async function epilogue() {
@@ -573,6 +603,7 @@ async function epilogue() {
   await say('Sota', 'Niisan... will the soldiers come back?');
   await say('Ren', 'Oda\'s armies will come to Iga. Maybe this autumn. Maybe the next.');
   await say('Ren', 'But they will not find the Kagenuma scattered. Not anymore.');
+  if (F('kuroJoined')) await say('Kuro, his burned leg long healed, falls asleep in the sun between Sota and the graves.');
   await say('Yuki lays red camellias on the three graves. They do not drop their petals one by one. When they fall, they fall whole.');
   await wait(1.0);
   await fadeOut(2.0);
@@ -603,6 +634,7 @@ async function prologue() {
 
 /* ---------------- MOON SHRINE GROVE ---------------- */
 Object.assign(MAPS.grove, {
+  digs: [[16, 20, 'hyorogan', 2]],
   exits: [{ x: 12, y: 23, w: 2, to: 'forest', tx: 8, ty: 1, dir: 'down' }],
   chests: { '13,5': { item: 'iron_sand', n: 1 } },
   puzzles: [{ plates: [[11, 16], [15, 16]], gates: [[12, 14], [13, 14], [14, 14]], flag: 'grovePlates', msg: 'The bamboo gate swings open.' }],
@@ -637,4 +669,78 @@ async function husbandScene() {
   await say('Tadashi', 'I\'ll find my way to Ueno. Tell her... no, I\'ll tell her myself. Thank you, stranger!');
   setF('husbandSaved'); if (qst('husband') >= 1 && qst('husband') < 3) questStage('husband', 2); else if (!qst('husband')) { G.flags.q_husband = 2; banner('Side quest: The Missing Husband — tell his wife in Ueno.', '#f0d070'); }
   await fadeOut(0.4); await fadeIn(0.4);
+}
+
+/* ---------------- NEW SCENES ---------------- */
+async function kuroScene(chasing) {
+  if (F('kuroJoined')) return;
+  Snd.sfx('whimper');
+  if (chasing) await say('Behind you, something limps out of the ashes — a black-and-tan dog, one hind leg dragging, fur singed down to the skin.');
+  else await say('You crouch by the storehouse. In the dark beneath the floor, two amber eyes. A low, frightened growl.');
+  await say('Ren', 'Kuro. Kuro, it\'s me. It\'s only me.');
+  Snd.sfx('whimper');
+  await say('The growl stops. Kuro crawls out on his belly and presses his face into your chest, shaking.');
+  await say('You tear a strip from your sleeve and bind his burned leg. He licks your hand the whole time.');
+  await say('Ren', 'Father\'s hunting dog. You held the gate with him, didn\'t you? ...Come on, then. We\'re going to bring Sota home.');
+  setF('kuroJoined'); Snd.sfx('bark');
+  G.party = G.party || []; G.party.push(mkCompanion('kuro', G.pl.x + 10, G.pl.y + 6));
+  toast('Kuro joined you!', '#d8c890');
+  await say('Tip: Kuro bites and pins enemies, quietly growls to mark foes you haven\'t spotted (▼), and sniffs out buried treasure — when he sits and barks, stand beside him and press A.');
+}
+async function dreamScene() {
+  Music.play('camp');
+  await narrate([
+    'Ren sleeps, and the dead walk into his dreams.',
+    '"Again," says his father. "Slower. A blade is not fast because the hand is fast. It is fast because the heart is still." The bamboo poles creak in the evening wind.',
+    'Yuki is laughing on the veranda, mud to her elbows, planting camellias with Mother. "Ren-niisan cooks rice like he swings a sword," she calls. "Too hard, and all at once."',
+    'And Sota — seven years old, sobbing, his torn left ear bleeding into a cloth while Ren stitches it by lamplight. "Don\'t tell Father I went fishing. Promise. Promise, niisan."',
+    '"I promise."',
+  ], { title: '夢' });
+  Music.play(G.map.music);
+}
+async function sakichiAmbush() {
+  setF('sakichiAmbush');
+  await say('The teahouse door hangs from one hinge. Inside, tables are overturned and tea is pooling across the floor.');
+  await say('Two men in black have Sakichi pinned against the wall. One draws a blade across his cheek — slowly.');
+  await say('Crow Scout', 'You talked to the wrong customer, old man.');
+  await battle(['scout', 'scout'], { intro: 'Crow scouts turn on you!' });
+  await say('Sakichi', 'Heh... my face was never my fortune anyway.');
+  await say('Sakichi', 'I owe you the truth, friend. When you came asking about the Kagenuma boy, I sold that to the crows too. They pay better than you, and they don\'t ask twice.');
+  await say('Ren', '...');
+  await say('Sakichi', 'I\'m not proud of it. So here — something I never sold to anyone. That masked woman? The last time she came, she asked me one strange question.');
+  await say('Sakichi', '"Have you heard of a boy with a stitched left ear?" That was all. She left silver on the table and walked out.');
+  await say('Ren', 'A stitched left ear... Only my family knows about that.');
+  await say('Sakichi', 'Take these. Smoke balls — a trader\'s best friend. Now go, before more of them come.');
+  give('smokeball', 3);
+}
+async function campScene() {
+  setF('campDone');
+  await fadeOut(0.8); Music.play('camp');
+  await narrate(['Night falls over Akame. Rain drums on the leaves. Ren builds a small fire in the lee of the old Jizō, and for the first time since the smoke, he is not alone.'], { title: '焚火' });
+  await fadeIn(0.8);
+  await say('Ren', 'You fight like Kōga. But you knew about the head on the gate before anyone. Who are you, Tsubaki?');
+  await say('Tsubaki', 'Someone who owes the Kagenuma a debt. That is enough.');
+  await say('Ren', 'My sister would have liked you. She was always asking Father to teach her the shuriken. He never would.');
+  await say('Tsubaki', '...Was she a good sister?');
+  await say('Ren', 'The best. She laughed at my cooking and planted camellias with our mother. I wasn\'t there when the fire came. I keep thinking — if I had been—');
+  await say('Tsubaki', 'Then you would be dead too, and no one would be climbing this mountain for your brother.');
+  await say('She turns away from the fire. Her shoulders are shaking — from the cold, perhaps.');
+  if (F('kuroJoined')) await say('Kuro, who growls at every stranger, curls up against Tsubaki\'s knee and falls asleep.');
+  await say('Tsubaki', 'Sleep, Ren. I\'ll keep watch.');
+  await fadeOut(0.6); P.hp = maxHP(); P.ki = maxKi(); await wait(0.8); Music.play(G.map.music); await fadeIn(0.6);
+}
+async function prisonerTalk() {
+  if (F('prisFreed')) return;
+  await say('Prisoner', 'You — you\'re not one of them! Please, the key is on the guard\'s belt— no, you\'ve cut the rope already. Thank the gods.');
+  await say('Prisoner', 'We\'re from Shimagahara. They kept us to carry powder. There was a boy here, too — Iga, maybe fourteen. They made him drink black tea every night.');
+  await say('Prisoner', 'He screamed for his brother the first two nights. On the third he stopped. He just stared at the wall. Then they took him up the mountain road.');
+  if (G.yuki) await say('Tsubaki says nothing. Her hand tightens on her blade until her knuckles turn white.');
+  await say('Ren', 'Go. Take the south road and don\'t stop until you reach Ueno.');
+  await say('Prisoner', 'Take these — we stole them from the storeroom. May the kami guard you.');
+  give('salve', 2); setF('prisFreed');
+  await fadeOut(0.3); await fadeIn(0.3);
+}
+async function passShrine() {
+  if (F('tsubakiJoined') && !F('campDone')) await campScene();
+  await shrine();
 }
