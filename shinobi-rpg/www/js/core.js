@@ -1,0 +1,123 @@
+'use strict';
+/* ===== Core: canvas, utilities, input, audio, music ===== */
+const VW = 480, VH = 270, TS = 16;
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+let SCALE = 1, OX = 0, OY = 0;
+
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  const w = window.innerWidth, h = window.innerHeight;
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  SCALE = Math.min(cv.width / VW, cv.height / VH);
+  OX = Math.round((cv.width - VW * SCALE) / 2);
+  OY = Math.round((cv.height - VH * SCALE) / 2);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const FONT = "'Noto Serif','Noto Serif JP','Yu Mincho','Hiragino Mincho ProN',Georgia,'Times New Roman',serif";
+const font = (sz, b) => (b ? 'bold ' : '') + sz + 'px ' + FONT;
+
+const R = {
+  i: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  f: (a, b) => a + Math.random() * (b - a),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  chance: p => Math.random() < p,
+};
+function seeded(s) { s = (s * 9301 + 49297) % 233280 || 1; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function hexRGB(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function shade(h, amt) { const [r, g, b] = hexRGB(h); const f = v => clamp(Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt), 0, 255); return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+
+/* ----- Input: keyboard, touch (analog stick), gamepad ----- */
+const Input = {
+  held: {}, pr: {}, hold: {}, ax: 0, ay: 0, analog: false, pad: {},
+  press(a) { if (!this.held[a]) { this.pr[a] = true; this.hold[a] = 0; } this.held[a] = true; Snd.unlock(); },
+  release(a) { this.held[a] = false; },
+  take(a) { if (this.pr[a]) { this.pr[a] = false; return true; } return false; },
+  update(dt) {
+    pollGamepad();
+    for (const a of ['up', 'down', 'left', 'right']) {
+      if (this.held[a]) { this.hold[a] += dt; if (this.hold[a] > 0.38) { this.hold[a] -= 0.085; this.pr[a] = true; } }
+    }
+  },
+  clear() { this.pr = {}; },
+  dir() { for (const d of ['up', 'down', 'left', 'right']) if (this.held[d]) return d; return null; },
+  axis() {
+    if (this.analog) return [this.ax, this.ay];
+    let x = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0), y = (this.held.down ? 1 : 0) - (this.held.up ? 1 : 0);
+    if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
+    return [x, y];
+  },
+};
+const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  KeyZ: 'ok', Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyX: 'cancel', Backspace: 'cancel', KeyK: 'cancel', ShiftLeft: 'sprint', ShiftRight: 'sprint',
+  KeyC: 'shuriken', KeyL: 'shuriken', KeyV: 'tech', KeyI: 'tech', KeyQ: 'wheel', KeyE: 'wheel', KeyR: 'wheel', KeyF: 'sneak', ControlLeft: 'sneak', KeyM: 'menu', Tab: 'menu', KeyP: 'menu' };
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) Input.press(typeof UI !== 'undefined' && UI.stack.length ? 'cancel' : 'menu'); return; }
+  const a = KEYS[e.code]; if (a) { e.preventDefault(); if (!e.repeat) Input.press(a); }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Escape') { Input.release('cancel'); Input.release('menu'); return; }
+  const a = KEYS[e.code]; if (a) { e.preventDefault(); Input.release(a); }
+});
+window.addEventListener('blur', () => { Input.held = {}; Input.analog = false; Input.ax = Input.ay = 0; });
+
+function pollGamepad() {
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null; for (const g of gps) if (g && g.connected) { gp = g; break; }
+  if (!gp) return;
+  const map = { 0: 'ok', 1: 'cancel', 2: 'shuriken', 3: 'tech', 4: 'wheel', 5: 'wheel', 6: 'sneak', 7: 'sprint', 10: 'sneak', 9: 'menu', 8: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  for (const k in map) {
+    const b = gp.buttons[k]; const on = !!(b && b.pressed);
+    const key = 'gp' + k;
+    if (on && !Input.pad[key]) Input.press(map[k]);
+    if (!on && Input.pad[key]) Input.release(map[k]);
+    Input.pad[key] = on;
+  }
+  const x = gp.axes[0] || 0, y = gp.axes[1] || 0, m = Math.hypot(x, y);
+  if (m > 0.22) {
+    Input.analog = true; const s = Math.min(1, m) / m; Input.ax = x * s; Input.ay = y * s; Input.padStick = true;
+    const d = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up');
+    for (const k of ['up', 'down', 'left', 'right']) { if (k === d && m > 0.5) { if (!Input.pad['s' + k]) Input.press(k); Input.pad['s' + k] = true; } else if (Input.pad['s' + k]) { Input.release(k); Input.pad['s' + k] = false; } }
+  } else if (Input.padStick) {
+    Input.padStick = false; Input.analog = false; Input.ax = Input.ay = 0;
+    for (const k of ['up', 'down', 'left', 'right']) if (Input.pad['s' + k]) { Input.release(k); Input.pad['s' + k] = false; }
+  }
+}
+
+(function setupTouch() {
+  const t = document.getElementById('touch');
+  const coarse = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
+  if (!coarse) { t.style.display = 'none'; return; }
+  const dpad = document.getElementById('dpad'), knob = dpad.querySelector('.knob');
+  let pid = null;
+  const setDir = d => { for (const k of ['up', 'down', 'left', 'right']) { if (k === d) Input.press(k); else Input.release(k); } };
+  const move = e => {
+    const r = dpad.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const rad = r.width * 0.36, dist = Math.hypot(dx, dy);
+    const m = Math.min(1, dist / rad);
+    if (m > 0.18) { Input.analog = true; Input.ax = dx / dist * m; Input.ay = dy / dist * m; } else { Input.ax = Input.ay = 0; Input.analog = true; }
+    setDir(m > 0.45 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')) : null);
+    const s = Math.min(dist, rad) / (dist || 1);
+    knob.style.transform = 'translate(' + dx * s + 'px,' + dy * s + 'px)';
+  };
+  dpad.addEventListener('pointerdown', e => { pid = e.pointerId; try { dpad.setPointerCapture(pid); } catch (_) {} move(e); e.preventDefault(); });
+  dpad.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
+  const up = e => { if (e.pointerId === pid) { pid = null; setDir(null); Input.analog = false; Input.ax = Input.ay = 0; knob.style.transform = ''; } };
+  dpad.addEventListener('pointerup', up); dpad.addEventListener('pointercancel', up);
+  for (const [id, a] of [['btnA', 'ok'], ['btnB', 'cancel'], ['btnS', 'shuriken'], ['btnT', 'tech'], ['btnW', 'wheel'], ['btnN', 'sneak'], ['btnM', 'menu']]) {
+    const b = document.getElementById(id); if (!b) continue;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); Input.press(a); b.classList.add('on'); });
+    const r = () => { Input.release(a); b.classList.remove('on'); };
+    b.addEventListener('pointerup', r); b.addEventListener('pointercancel', r); b.addEventListener('pointerleave', r);
+  }
+  document.addEventListener('contextmenu', e => e.preventDefault());
+})();
+cv.addEventListener('pointerdown', () => Snd.unlock());
+
