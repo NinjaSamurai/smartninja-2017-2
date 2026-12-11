@@ -179,16 +179,16 @@ const R3 = (() => {
       uTilt: { value: 1 }, uFocus: { value: 0.55 }, uBand: { value: 0.16 },
       uGrade: { value: new T.Color(1, 1, 1) }, uGradeAmt: { value: 0 }, uSat: { value: 1.05 }, uCon: { value: 1.04 },
       uVig: { value: 0.45 }, uGrain: { value: 0.035 }, uClouds: { value: 0 }, uCam: { value: new T.Vector2() },
-      uHurt: { value: 0 }, uSneak: { value: 0 }, uFlash: { value: new T.Vector4(0, 0, 0, 0) }, uAspect: { value: 1.7 },
+      uHurt: { value: 0 }, uSneak: { value: 0 }, uPause: { value: 0 }, uFlash: { value: new T.Vector4(0, 0, 0, 0) }, uAspect: { value: 1.7 },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform vec2 uRes, uCam; uniform float uTime, uTilt, uFocus, uBand, uGradeAmt, uSat, uCon, uVig, uGrain, uClouds, uHurt, uSneak, uAspect;
+      uniform sampler2D tDiffuse; uniform vec2 uRes, uCam; uniform float uTime, uTilt, uFocus, uBand, uGradeAmt, uSat, uCon, uVig, uGrain, uClouds, uHurt, uSneak, uPause, uAspect;
       uniform vec3 uGrade; uniform vec4 uFlash; varying vec2 vUv;
       ${NOISE}
       void main(){
         float d = abs(vUv.y - uFocus);
-        float r = uTilt * smoothstep(uBand, uBand + 0.42, d) * 2.6;
+        float r = max(uTilt * smoothstep(uBand, uBand + 0.42, d) * 2.6, uPause * 4.5);
         vec3 c = texture2D(tDiffuse, vUv).rgb;
         if (r > 0.05) {
           vec3 acc = c; float w = 1.0;
@@ -213,6 +213,7 @@ const R3 = (() => {
         c *= 1.0 - uVig * smoothstep(0.12, 0.62, vg);
         c += (h21(vUv * uRes + fract(uTime) * 91.0) - 0.5) * uGrain * (0.4 + l);
         c = mix(c, uFlash.rgb, uFlash.a);
+        if (uPause > 0.0) { float pl = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(pl * 0.62, pl * 0.66, pl * 0.9), uPause * 0.6) * (1.0 - 0.3 * uPause); }
         gl_FragColor = vec4(c, 1.0);
       }`,
   };

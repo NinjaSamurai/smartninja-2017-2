@@ -328,7 +328,7 @@
   };
 
   /* ---------- frame ---------- */
-  let frameN = 0, sneakV = 0;
+  let frameN = 0, sneakV = 0, pauseV = 0;
   S.enterMap = function (m) {
     S.applyEnv(m.id);
     S.buildWorld(m);
@@ -361,6 +361,8 @@
       u.uSneak.value = sneakV;
       const low = P.hp < maxHP() * 0.25 ? 0.35 + 0.25 * Math.sin(G.time * 5) : 0;
       u.uHurt.value = Math.max(low, G.pl && G.pl.flash > 0 ? G.pl.flash * 0.8 : 0);
+      const pz = typeof PauseScreen !== 'undefined' && UI.stack.some(w => w instanceof PauseScreen && !w.closing) ? 1 : 0;
+      pauseV += (pz - pauseV) * Math.min(1, dt * 12); u.uPause.value = pauseV < 0.01 ? 0 : pauseV;
     }
     updateCut();
     S.renderFrame();

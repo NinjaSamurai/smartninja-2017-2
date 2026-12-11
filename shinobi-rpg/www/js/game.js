@@ -26,7 +26,7 @@ function parseMap(id) {
 function loadMap(id, tx, ty, dir, px, py) {
   const m = parseMap(id);
   if (!m.canvas) m.canvas = buildMapCanvas(m);
-  G.mapId = id; G.map = m;
+  G.mapId = id; G.map = m; G.flags['seen_' + id] = 1;
   G.pl = mkPlayer(px != null ? px : tx * 16 + 8, py != null ? py : ty * 16 + 13, dir || G.dir);
   for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; }
   G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0; G.bombs = []; G.hazards = []; G.slides = []; G.gateAnims = []; G.decals = []; G.noises = []; G.swing = null; G.slowmo = 1; G.slowmoT = 0;
@@ -278,7 +278,7 @@ function drawHUD() {
   drawWin(VW - 116, 6, 110, 40, 0.72);
   ctx.drawImage(pickupSprite('coin'), VW - 108, 11);
   text(G.gold + ' mon', VW - 94, 10, { size: 10, color: '#f0d070' });
-  const tl = P.active && TOOLS[P.active], sk = P.active && !tl ? SKILLS[P.active] : null;
+  const tl = isActiveItem(P.active) ? (TOOLS[P.active] || ITEMS[P.active]) : null, sk = P.active && !tl ? SKILLS[P.active] : null;
   text('T', VW - 108, 27, { size: 9, bold: true, color: '#8a7a5a' });
   if (tl) { ctx.drawImage(itemIcon(P.active), VW - 98, 24); text(tl.name, VW - 80, 27, { size: 9, color: count(P.active) ? '#ece4d0' : '#8a8070' }); text('×' + count(P.active), VW - 14, 27, { size: 9, align: 'right', color: '#f0d070' }); }
   else { text(sk ? (GLYPH[P.active] + ' ' + sk.name) : '— (W: wheel)', VW - 97, 27, { size: 9, color: sk && P.ki >= sk.ki ? '#ece4d0' : '#8a8070' }); if (sk) text(sk.ki + '', VW - 14, 27, { size: 9, align: 'right', color: '#8ac0f0' }); }

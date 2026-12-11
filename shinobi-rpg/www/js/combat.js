@@ -50,6 +50,12 @@ function useTech(p) {
   const id = P.active;
   if (!id) { toast('No technique set — press W to open the technique wheel.'); return; }
   if (TOOLS[id]) { useTool(p, id); return; }
+  if (ITEMS[id] && ITEMS[id].type === 'use' && !SKILLS[id]) {
+    const [ok, msg] = consumeItem(id, p);
+    if (ok) { fxAdd('heal', { x: p.x, y: p.y - 4, life: 0.8 }); num(p.x, p.y - 30, msg, '#a0e8a0'); }
+    else { Snd.sfx('buzz'); num(p.x, p.y - 30, msg, '#e0b080'); }
+    return;
+  }
   const sk = SKILLS[id];
   if (P.ki < sk.ki) { Snd.sfx('buzz'); num(p.x, p.y - 30, 'Not enough Ki', '#8ab0e0'); return; }
   P.ki -= sk.ki;

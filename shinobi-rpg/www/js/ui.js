@@ -29,7 +29,8 @@ const Fade = {
 const fadeOut = (d = 0.5, c) => Fade.to(1, d, c || '#000');
 const fadeIn = (d = 0.5) => Fade.to(0, d);
 const Flash = { a: 0, col: '#fff', go(col, a = 0.8) { this.col = col; this.a = a; }, update(dt) { this.a = Math.max(0, this.a - dt * 2.5); }, draw() { if (this.a > 0) { ctx.globalAlpha = this.a; ctx.fillStyle = this.col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } } };
-const Shake = { t: 0, mag: 0, go(t = 0.3, m = 4) { this.t = t; this.mag = m; }, update(dt) { this.t = Math.max(0, this.t - dt); }, off() { return this.t > 0 ? [R.f(-1, 1) * this.mag, R.f(-1, 1) * this.mag] : [0, 0]; } };
+const Shake = { t: 0, mag: 0, off_: (() => { try { return localStorage.getItem('kagenuma_shake') === '0'; } catch (e) { return false; } })(),
+  go(t = 0.3, m = 4) { if (this.off_) return; this.t = t; this.mag = m; }, update(dt) { this.t = Math.max(0, this.t - dt); }, off() { return this.t > 0 ? [R.f(-1, 1) * this.mag, R.f(-1, 1) * this.mag] : [0, 0]; } };
 
 const Toasts = {
   list: [],
@@ -180,202 +181,7 @@ function invList(filter) {
   return Object.keys(G.inv).filter(id => G.inv[id] > 0 && (!filter || filter(ITEMS[id]))).sort((a, b) => TYPE_ORDER.indexOf(ITEMS[a].type) - TYPE_ORDER.indexOf(ITEMS[b].type));
 }
 
-/* ----- Main menu & sub screens ----- */
-class InfoPanel extends Widget {
-  draw() {
-    drawWin(12, 8, 210, 72);
-    ctx.drawImage(sprFrame('ren', 'idle', 'down', 0), 12, 2, 60, 60);
-    text('Kagenuma Ren', 72, 14, { bold: true });
-    text('Level ' + P.lv + (P.pts ? '   ◆ ' + P.pts + ' training pts' : ''), 72, 29, { size: 10, color: P.pts ? '#f0d070' : '#c8bc98' });
-    text('HP', 72, 45, { size: 9, color: '#c8bc98' }); bar(88, 47, 80, 5, P.hp, maxHP(), '#c84a3a'); text(P.hp + '/' + maxHP(), 172, 43, { size: 9 });
-    text('Ki', 72, 58, { size: 9, color: '#c8bc98' }); bar(88, 60, 80, 5, P.ki, maxKi(), '#4a8ad0'); text(P.ki + '/' + maxKi(), 172, 56, { size: 9 });
-    drawWin(12, 84, 210, 40);
-    text(G.map.name, 22, 90, { size: 10, color: '#d8c48a' });
-    text(G.gold + ' mon     ' + fmtTime(G.playtime), 22, 106, { size: 10 });
-  }
-}
 function fmtTime(t) { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return h + ':' + String(m).padStart(2, '0'); }
-
-async function openMenu() {
-  Snd.sfx('ok');
-  const info = new InfoPanel(); UI.stack.push(info);
-  let idx = 0;
-  try {
-    while (true) {
-      const opts = [
-        { label: 'Status' }, { label: 'Training', right: P.pts ? '◆' + P.pts : '', color: P.pts ? '#f0d070' : null },
-        { label: 'Techniques' }, { label: 'Items' }, { label: 'Equipment' }, { label: 'Journal' },
-        { label: 'Save' }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'Blood', right: G.flags.noBlood ? 'Off' : 'On' }, { label: 'Quit to Title', color: '#e0a090' }, { label: 'Close' }];
-      const i = await menu(opts, { x: VW - 132, y: 8, w: 120, rows: 11, index: idx, menuCloses: true });
-      if (i < 0 || i === 10) return;
-      idx = i;
-      if (i === 0) await UI.push(new StatusScreen());
-      else if (i === 1) await UI.push(new TrainingScreen());
-      else if (i === 2) await techMenu();
-      else if (i === 3) await itemMenu();
-      else if (i === 4) await equipMenu();
-      else if (i === 5) await UI.push(new JournalScreen());
-      else if (i === 6) { if (G.map.noSave) await say('Not here — the enemy is too close. Find a shrine or rest at an inn.'); else { saveGame(); toast('Your journey has been recorded.'); Snd.sfx('ok'); } }
-      else if (i === 7) { Snd.setOn(!Snd.on); }
-      else if (i === 8) { G.flags.noBlood = !G.flags.noBlood; }
-      else if (i === 9) {
-        const c = await ask(null, 'Return to the title screen? Anything since your last save will be lost.', G.inFight ? ['Quit without saving', 'Cancel'] : ['Save and quit', 'Quit without saving', 'Cancel']);
-        const quit = G.inFight ? c === 0 : (c === 0 || c === 1);
-        if (quit) { if (!G.inFight && c === 0) saveGame(); await fadeOut(0.6); Music.stop(); location.reload(); await new Promise(() => {}); }
-      }
-    }
-  } finally { UI.remove(info); }
-}
-
-class StatusScreen extends Widget {
-  update() { if (Input.take('ok') || Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); } }
-  draw() {
-    drawWin(16, 10, VW - 32, VH - 20);
-    ctx.drawImage(sprFrame('ren', 'idle', 'down', 0), 18, 4, 100, 100);
-    text('Kagenuma Ren', 120, 24, { size: 15, bold: true });
-    text('Shinobi of Iga · age 19', 120, 44, { size: 10, color: '#c8bc98' });
-    text('Level ' + P.lv, 120, 62, { bold: true, color: '#e8d49a' });
-    text('XP', 180, 63, { size: 9, color: '#c8bc98' }); bar(198, 66, 120, 5, P.xp, xpNext(P.lv), '#d8b050'); text(P.xp + ' / ' + xpNext(P.lv), 324, 62, { size: 9 });
-    text('HP', 120, 82, { size: 10, color: '#c8bc98' }); bar(142, 85, 110, 6, P.hp, maxHP(), '#c84a3a'); text(P.hp + ' / ' + maxHP(), 258, 81, { size: 10 });
-    text('Ki', 120, 98, { size: 10, color: '#c8bc98' }); bar(142, 101, 110, 6, P.ki, maxKi(), '#4a8ad0'); text(P.ki + ' / ' + maxKi(), 258, 97, { size: 10 });
-    let y = 124;
-    for (const k of ['str', 'agi', 'end', 'foc']) {
-      const b = stat(k) - P[k];
-      text(STAT_INFO[k][1], 32, y, { color: '#c8bc98' }); text(String(stat(k)), 120, y, { bold: true });
-      if (b) text((b > 0 ? '+' : '') + b, 142, y, { size: 9, color: b > 0 ? '#8ad08a' : '#d08a8a' });
-      y += 18;
-    }
-    text('Attack', 180, 124, { color: '#c8bc98' }); text(String(pAtk()), 260, 124, { bold: true });
-    text('Defense', 180, 142, { color: '#c8bc98' }); text(String(pDef()), 260, 142, { bold: true });
-    text('Critical', 180, 160, { color: '#c8bc98' }); text(pCrit() + '%', 260, 160, { bold: true });
-    text('Mon', 180, 178, { color: '#c8bc98' }); text(String(G.gold), 260, 178, { bold: true });
-    text('Weapon', 300, 124, { size: 9, color: '#c8bc98' }); ctx.drawImage(itemIcon(P.eq.weapon), 440, 128); text(ITEMS[P.eq.weapon].name, 300, 136, { size: 10 });
-    text('Armor', 300, 154, { size: 9, color: '#c8bc98' }); text(ITEMS[P.eq.armor].name, 300, 166, { size: 10 });
-    text('Charm', 300, 184, { size: 9, color: '#c8bc98' }); text(P.eq.charm ? ITEMS[P.eq.charm].name : '—', 300, 196, { size: 10 });
-    ctx.fillStyle = '#5a4a30'; ctx.fillRect(32, 216, VW - 64, 1);
-    wrap('Objective: ' + objective(), VW - 72, 10).slice(0, 2).forEach((l, i) => text(l, 32, 222 + i * 14, { size: 10, color: '#e8d49a' }));
-  }
-}
-
-class TrainingScreen extends Widget {
-  constructor() { super(); this.i = 0; this.keys = ['str', 'agi', 'end', 'foc']; this.flash = 0; }
-  update(dt) {
-    this.flash = Math.max(0, this.flash - dt * 3);
-    if (Input.take('up')) { this.i = (this.i + 3) % 4; Snd.sfx('cursor'); }
-    if (Input.take('down')) { this.i = (this.i + 1) % 4; Snd.sfx('cursor'); }
-    if (Input.take('ok')) {
-      if (P.pts > 0) {
-        const k = this.keys[this.i]; P[k]++; P.pts--;
-        if (k === 'end') P.hp = Math.min(maxHP(), P.hp + 5);
-        if (k === 'foc') P.ki = Math.min(maxKi(), P.ki + 2);
-        Snd.sfx('heal'); this.flash = 1;
-      } else Snd.sfx('buzz');
-    }
-    if (Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); }
-  }
-  draw() {
-    drawWin(40, 20, VW - 80, VH - 40);
-    text('Training', VW / 2, 30, { size: 15, bold: true, align: 'center', color: '#e8d49a' });
-    text('Hours of practice in the hills harden body and mind.', VW / 2, 50, { size: 10, align: 'center', color: '#c8bc98' });
-    text('Points to spend: ' + P.pts, VW / 2, 66, { size: 12, bold: true, align: 'center', color: P.pts ? '#f0d070' : '#8a8070' });
-    this.keys.forEach((k, j) => {
-      const y = 90 + j * 26, sel = j === this.i;
-      if (sel) { ctx.fillStyle = 'rgba(184,167,122,' + (0.18 + this.flash * 0.3) + ')'; ctx.fillRect(56, y - 3, VW - 112, 22); }
-      text(STAT_INFO[k][1], 70, y, { size: 12, bold: sel });
-      text(String(P[k]), 180, y, { size: 12, bold: true, color: '#e8d49a' });
-      text(STAT_INFO[k][2], 210, y + 1, { size: 10, color: '#c8bc98' });
-    });
-    text('Max HP ' + maxHP() + '    Max Ki ' + maxKi() + '    ATK ' + pAtk() + '    DEF ' + pDef() + '    CRIT ' + pCrit() + '%', VW / 2, 200, { size: 10, align: 'center' });
-    text('[A] train   [B] done', VW / 2, 222, { size: 10, align: 'center', color: '#8a8070' });
-  }
-}
-
-async function techMenu() {
-  let idx = Math.max(0, P.skills.indexOf(P.active));
-  while (true) {
-    const list = P.skills.map(id => ({ id, label: SKILLS[id].name + (P.active === id ? '  ★' : ''), right: SKILLS[id].ki + ' Ki', desc: SKILLS[id].desc + (id === 'shuriken' ? '' : '  [A] Set as T-button technique'), color: P.active === id ? '#f0d070' : null }));
-    const i = await menu(list, { x: 130, y: 30, w: 220, rows: 8, title: 'Techniques   Ki ' + P.ki + '/' + maxKi(), desc: true, index: idx });
-    if (i < 0) return; idx = i;
-    const id = list[i].id;
-    if (id === 'shuriken') { toast('Shuriken always use the S button.'); continue; }
-    P.active = id; toast(SKILLS[id].name + ' set to the T button.');
-  }
-}
-function useItemField(id) {
-  const it = ITEMS[id];
-  if (it.heal || it.ki) {
-    if ((!it.heal || P.hp >= maxHP()) && (!it.ki || P.ki >= maxKi())) { toast('No need right now.'); return; }
-    if (it.heal) P.hp = Math.min(maxHP(), P.hp + it.heal);
-    if (it.ki) P.ki = Math.min(maxKi(), P.ki + it.ki);
-    takeItem(id); Snd.sfx('heal'); toast('Used ' + it.name, '#a0e0a0');
-  } else if (it.cure) toast('You feel fine. Save it for battle.');
-  else toast('Set it on the technique wheel (W), then use it with T.');
-}
-async function itemMenu() {
-  let idx = 0;
-  while (true) {
-    const ids = invList();
-    if (!ids.length) { await say('Your pack is empty.'); return; }
-    const list = ids.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name, right: ITEMS[id].type === 'key' && id !== 'iron_sand' ? '' : '×' + count(id), desc: ITEMS[id].desc, color: ITEMS[id].type === 'key' ? '#d8c48a' : null }));
-    const i = await menu(list, { x: 130, y: 20, w: 220, rows: 9, title: 'Items', desc: true, index: Math.min(idx, list.length - 1) });
-    if (i < 0) return; idx = i;
-    const id = list[i].id, it = ITEMS[id];
-    if (it.type === 'use') useItemField(id);
-    else if (it.read) await readDoc(it.read);
-    else if (['weapon', 'armor', 'charm'].includes(it.type)) toast('Equip it from the Equipment menu.');
-    else if (it.type === 'tool') toast('Set it on the technique wheel (W), then use it with T.');
-  }
-}
-async function equipMenu() {
-  let si = 0;
-  const slots = ['weapon', 'armor', 'charm'];
-  while (true) {
-    const list = slots.map(s => ({ icon: P.eq[s] ? itemIcon(P.eq[s]) : null, label: s[0].toUpperCase() + s.slice(1), right: P.eq[s] ? ITEMS[P.eq[s]].name : '—' }));
-    const i = await menu(list, { x: 110, y: 30, w: 260, title: 'Equipment   ATK ' + pAtk() + '  DEF ' + pDef() + '  AGI ' + stat('agi'), index: si });
-    if (i < 0) return; si = i;
-    const slot = slots[i];
-    const cands = invList(it => it.type === slot);
-    const opts = cands.map(id => {
-      const old = P.eq[slot]; P.eq[slot] = id; const a = pAtk(), d = pDef(), g = stat('agi'); P.eq[slot] = old;
-      const da = a - pAtk(), dd = d - pDef(), dg = g - stat('agi');
-      const f = (n, l) => n ? ' ' + l + (n > 0 ? '+' : '') + n : '';
-      return { id, icon: itemIcon(id), label: ITEMS[id].name, right: (f(da, 'ATK') + f(dd, 'DEF') + f(dg, 'AGI')).trim(), desc: ITEMS[id].desc };
-    });
-    if (slot === 'charm' && P.eq.charm) opts.push({ id: null, label: '(Remove)', desc: 'Go without a charm.' });
-    if (!opts.length) { await say('You have nothing else to equip there.'); continue; }
-    const j = await menu(opts, { x: 90, y: 40, w: 300, rows: 7, title: 'Equip ' + slot, desc: true });
-    if (j < 0) continue;
-    const nid = opts[j].id;
-    if (P.eq[slot]) give(P.eq[slot], 1, true);
-    if (nid) takeItem(nid);
-    P.eq[slot] = nid;
-    P.hp = Math.min(P.hp, maxHP()); P.ki = Math.min(P.ki, maxKi());
-    Snd.sfx('ok');
-  }
-}
-class JournalScreen extends Widget {
-  update() { if (Input.take('ok') || Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); } }
-  draw() {
-    drawWin(30, 16, VW - 60, VH - 32);
-    text('Journal', VW / 2, 26, { size: 15, bold: true, align: 'center', color: '#e8d49a' });
-    text(CHAPTERS[G.flags.ch || 1] || '', VW / 2, 46, { size: 11, align: 'center', color: '#c8bc98' });
-    let y = 70;
-    wrap(objective(), VW - 100, 12).forEach(l => { text(l, 50, y, { size: 12 }); y += 18; });
-    y += 8; ctx.fillStyle = '#5a4a30'; ctx.fillRect(50, y, VW - 100, 1); y += 8;
-    for (const qid in QUESTS) {
-      const st = G.flags['q_' + qid] || 0; if (!st) continue;
-      const q = QUESTS[qid];
-      if (y > VH - 40) break;
-      text((st === 3 ? '✓ ' : '◆ ') + q.name, 50, y, { size: 11, bold: true, color: st === 3 ? '#8a9a7a' : '#f0d070' });
-      text(q.giver, VW - 50, y + 1, { size: 9, align: 'right', color: '#8a8070' }); y += 14;
-      if (st < 3) { const step = q.steps[st - 1].replace('{wolves}', Math.min(6, G.flags.wolves || 0)).replace('{sand}', count('iron_sand')); for (const l of wrap(step, VW - 110, 10)) { text(l, 60, y, { size: 10, color: '#d8d0c0' }); y += 13; } }
-      y += 3;
-    }
-    y += 4; ctx.fillStyle = '#5a4a30'; ctx.fillRect(50, y, VW - 100, 1); y += 6;
-    const notes = journalNotes().filter(n => !n.startsWith('Tip'));
-    for (const n of notes) { for (const l of wrap('· ' + n, VW - 100, 10)) { if (y > VH - 40) break; text(l, 50, y, { size: 10, color: '#c8bc98' }); y += 14; } }
-  }
-}
 
 /* ----- Shops & inns ----- */
 class GoldPanel extends Widget { draw() { drawWin(12, 8, 130, 24); text(G.gold + ' mon', 77, 13, { align: 'center', color: '#f0d070' }); } }
@@ -442,6 +248,7 @@ function wheelOptions() {
   const o = [];
   for (const id of P.skills) if (id !== 'shuriken') o.push({ id, name: SKILLS[id].name, glyph: GLYPH[id] || '?', info: SKILLS[id].ki + ' Ki', desc: SKILLS[id].desc, disabled: false });
   for (const id in TOOLS) if (count(id) > 0) o.push({ id, name: TOOLS[id].name, glyph: TOOLS[id].glyph, info: '×' + count(id), desc: TOOLS[id].desc, tool: true });
+  for (const id of ['onigiri', 'salve', 'hyorogan', 'tonic', 'gedoku', 'eyewash']) if (count(id) > 0) o.push({ id, name: ITEMS[id].name, glyph: '', info: '×' + count(id), desc: ITEMS[id].desc, tool: true });
   return o;
 }
 class TechWheel extends Widget {
@@ -449,10 +256,10 @@ class TechWheel extends Widget {
   pos(i) { const n = this.opts.length, a = -Math.PI / 2 + i / n * Math.PI * 2, r = n > 6 ? 78 : 66; return [VW / 2 + Math.cos(a) * r * 1.25, VH / 2 + 4 + Math.sin(a) * r]; }
   update(dt) {
     this.t += dt; const n = this.opts.length;
-    if (!n) { if (Input.take('ok') || Input.take('cancel') || Input.take('wheel') || Input.take('menu')) this.finish(); return; }
+    if (!n) { if (Input.take('ok') || Input.take('cancel') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('menu')) this.finish(); return; }
     const [ax, ay] = Input.axis();
     if (Math.hypot(ax, ay) > 0.5) { let idx = Math.round((Math.atan2(ay, ax) + Math.PI / 2) / (Math.PI * 2) * n); idx = ((idx % n) + n) % n; if (idx !== this.i) { this.i = idx; Snd.sfx('cursor'); } }
-    if (Input.take('ok') || Input.take('wheel') || Input.take('tech')) this.choose();
+    if (Input.take('ok') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('tech')) this.choose();
     else if (Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); }
   }
   choose(i) { if (i != null) this.i = i; const o = this.opts[this.i]; P.active = o.id; Snd.sfx('ok'); toast(o.name + ' set to T'); this.finish(); }

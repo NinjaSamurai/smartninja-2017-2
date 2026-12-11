@@ -211,7 +211,7 @@ function updatePlayer(dt) {
   if (Input.take('sneak')) { p.sneak = !p.sneak; toast(p.sneak ? 'Sneaking — quiet and hard to see' : 'Standing'); return; }
   if (Input.take('shuriken')) { throwShuriken(p); return; }
   if (Input.take('tech')) { useTech(p); return; }
-  if (Input.take('wheel')) { Snd.sfx('wheel'); UI.push(new TechWheel()); return; }
+  if (Input.take('wheel') || Input.take('tabL') || Input.take('tabR')) { Snd.sfx('wheel'); UI.push(new TechWheel()); return; }
   if (Input.take('menu')) { run(openMenu); return; }
 }
 function startAttack(p, combo) {

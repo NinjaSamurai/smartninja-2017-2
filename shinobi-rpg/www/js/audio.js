@@ -33,7 +33,14 @@ const Snd = {
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay) * (i < 200 ? i / 200 : 1); }
     return b;
   },
-  setOn(v) { this.on = v; if (this.master) this.master.gain.setTargetAtTime(v ? 0.8 : 0, this.ac.currentTime, 0.05); },
+  vol: (() => { const d = { master: 0.8, music: 0.8, sfx: 0.8 }; try { return Object.assign(d, JSON.parse(localStorage.getItem('kagenuma_audio') || '{}')); } catch (e) { return d; } })(),
+  setVol(k, v) { this.vol[k] = v; try { localStorage.setItem('kagenuma_audio', JSON.stringify(this.vol)); } catch (e) {} if (k === 'master') this.on = v > 0; this.applyVol(); },
+  applyVol() {
+    if (!this.master) return; const t = this.ac.currentTime, V = this.vol;
+    this.master.gain.setTargetAtTime(this.on ? V.master : 0, t, 0.05);
+    this.mus.gain.setTargetAtTime(0.45 * V.music, t, 0.05); this.fx.gain.setTargetAtTime(0.94 * V.sfx, t, 0.05); this.amb.gain.setTargetAtTime(0.75 * V.sfx, t, 0.05);
+  },
+  setOn(v) { this.on = v; this.applyVol(); },
   setReverb(v) { this.revLevel = v; if (this.revIn) this.revIn.gain.setTargetAtTime(v, this.ac.currentTime, 0.3); },
   // positional output: stereo pan + distance attenuation relative to the camera centre
   out(o) {

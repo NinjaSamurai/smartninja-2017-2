@@ -58,7 +58,7 @@ const Input = {
 };
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   KeyZ: 'ok', Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyX: 'cancel', Backspace: 'cancel', KeyK: 'cancel', ShiftLeft: 'sprint', ShiftRight: 'sprint',
-  KeyC: 'shuriken', KeyL: 'shuriken', KeyV: 'tech', KeyI: 'tech', KeyQ: 'wheel', KeyE: 'wheel', KeyR: 'wheel', KeyF: 'sneak', ControlLeft: 'sneak', KeyM: 'menu', Tab: 'menu', KeyP: 'menu' };
+  KeyC: 'shuriken', KeyL: 'shuriken', KeyV: 'tech', KeyI: 'tech', KeyQ: 'tabL', KeyE: 'tabR', KeyR: 'wheel', KeyF: 'sneak', ControlLeft: 'sneak', KeyM: 'menu', Tab: 'menu', KeyP: 'menu' };
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) Input.press(typeof UI !== 'undefined' && UI.stack.length ? 'cancel' : 'menu'); return; }
   const a = KEYS[e.code]; if (a) { e.preventDefault(); if (!e.repeat) Input.press(a); }
@@ -73,7 +73,7 @@ function pollGamepad() {
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null; for (const g of gps) if (g && g.connected) { gp = g; break; }
   if (!gp) return;
-  const map = { 0: 'ok', 1: 'cancel', 2: 'shuriken', 3: 'tech', 4: 'wheel', 5: 'wheel', 6: 'sneak', 7: 'sprint', 10: 'sneak', 9: 'menu', 8: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const map = { 0: 'ok', 1: 'cancel', 2: 'shuriken', 3: 'tech', 4: 'tabL', 5: 'tabR', 6: 'sneak', 7: 'sprint', 10: 'sneak', 9: 'menu', 8: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   for (const k in map) {
     const b = gp.buttons[k]; const on = !!(b && b.pressed);
     const key = 'gp' + k;
