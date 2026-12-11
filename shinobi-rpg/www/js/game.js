@@ -397,7 +397,7 @@ async function howToPlay() {
 /* ----- main loop ----- */
 function update(dt) {
   G.time += dt; if (G.mode === 'map') G.playtime += dt;
-  Timers.update(dt); Fade.update(dt); Flash.update(dt); Shake.update(dt); Toasts.update(dt); Parts.update(dt);
+  Timers.update(dt); Fade.update(dt); Flash.update(dt); Shake.update(dt); Toasts.update(dt); Parts.update(dt); Snd.update(dt);
   if (G.banner) G.banner.t += dt;
   const top = UI.top(); if (top) top.update(dt);
   if (G.mode === 'map') mapUpdate(dt);
@@ -438,7 +438,7 @@ function boot() {
   buildSprites();
   try { if (R3.T && R3.init()) R3.active = R3.want3d; } catch (e) { console.error(e); R3.active = false; }
   document.getElementById('world').style.display = R3.active ? 'block' : 'none';
-  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.sound === false) Snd.setOn(false); if (d && d.flags && d.flags.easy) G.flags.easy = true; } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.flags && d.flags.easy) G.flags.easy = true; } catch (e) {}
   requestAnimationFrame(frame);
   let auto = false; try { auto = sessionStorage.getItem('kagenuma_autoload') === '1'; sessionStorage.removeItem('kagenuma_autoload'); } catch (e) {}
   if (auto && loadGame()) { Fade.a = 1; Fade.to(0, 0.8); toast('Your journey continues.'); return; }

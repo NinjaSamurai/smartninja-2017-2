@@ -172,6 +172,8 @@ function updateCombat(dt) {
   updateDecals(dt);
   const alerted = G.ents.some(e => !e.dead && inCombat(e) && Math.hypot(e.x - p.x, e.y - p.y) < 260);
   Music.setIntensity(alerted || G.inFight ? 1 : 0);
+  let tense = 0; for (const e of G.ents) if (!e.dead && !inCombat(e) && e.aware > 0.05 && Math.hypot(e.x - p.x, e.y - p.y) < 320) tense = Math.max(tense, Math.min(1, e.aware * 1.6 + (e.state === 'search' || e.state === 'suspicious' ? 0.4 : 0)));
+  Music.setTension(tense);
   if (G.fightRes) {
     const { o, list, r } = G.fightRes;
     if (o.endWhen && o.endWhen({ enemies: list })) { G.fightRes = null; r('special'); }
