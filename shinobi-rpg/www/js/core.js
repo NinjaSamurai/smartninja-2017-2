@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Core: canvas, utilities, input, audio, music ===== */
-const VW = 480, VH = 270, TS = 16;
+let VW = 480; const VH = 270, TS = 16;
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 let SCALE = 1, OX = 0, OY = 0;
@@ -10,12 +10,13 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   cv.width = Math.round(w * d); cv.height = Math.round(h * d);
   cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  VW = clamp(Math.round(VH * w / h), 400, 640);
   SCALE = Math.min(cv.width / VW, cv.height / VH);
   OX = Math.round((cv.width - VW * SCALE) / 2);
   OY = Math.round((cv.height - VH * SCALE) / 2);
+  if (typeof R3 !== 'undefined' && R3.ok) R3.resize();
 }
 window.addEventListener('resize', resize);
-resize();
 
 const FONT = "'Noto Serif','Noto Serif JP','Yu Mincho','Hiragino Mincho ProN',Georgia,'Times New Roman',serif";
 const font = (sz, b) => (b ? 'bold ' : '') + sz + 'px ' + FONT;
@@ -28,6 +29,7 @@ const R = {
 };
 function seeded(s) { s = (s * 9301 + 49297) % 233280 || 1; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+resize();
 const lerp = (a, b, t) => a + (b - a) * t;
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function hexRGB(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }

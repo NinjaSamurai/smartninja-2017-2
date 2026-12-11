@@ -174,6 +174,10 @@ function updateCamera(dt) { const [x, y] = camTarget(); const k = 1 - Math.pow(0
 
 /* ----- drawing ----- */
 function drawMap() {
+  if (R3.active) { R3.drawOverlay(); } else drawMap2D();
+  drawMapUI();
+}
+function drawMap2D() {
   const m = G.map;
   const [sx, sy] = Shake.off();
   const cx = Math.round(G.cam.x - sx), cy = Math.round(G.cam.y - sy);
@@ -235,6 +239,8 @@ function drawMap() {
   const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.5, VW / 2, VH / 2, VH * 0.98);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.4)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+}
+function drawMapUI() {
   if (!G.busy || G.inFight) drawHUD();
   if (G.banner && G.banner.t < 3) {
     const a = clamp(Math.min(G.banner.t * 2, (3 - G.banner.t) * 2), 0, 1);
@@ -332,7 +338,7 @@ async function gameOver() {
 
 /* ----- title ----- */
 const Title = { stars: [] };
-for (let i = 0; i < 80; i++) Title.stars.push([Math.random() * VW, Math.random() * 150, Math.random()]);
+for (let i = 0; i < 110; i++) Title.stars.push([Math.random() * 640, Math.random() * 150, Math.random()]);
 function drawTitle() {
   const g = ctx.createLinearGradient(0, 0, 0, VH);
   g.addColorStop(0, '#05060e'); g.addColorStop(0.6, '#1c1428'); g.addColorStop(1, '#3e1c20');
@@ -396,9 +402,14 @@ function update(dt) {
   const top = UI.top(); if (top) top.update(dt);
   if (G.mode === 'map') mapUpdate(dt);
 }
+let lastDraw = performance.now();
 function draw() {
+  const now = performance.now(), rdt = Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
+  const r3 = R3.active && G.mode === 'map' && G.map;
+  if (r3) { try { R3.render(rdt * (G.hitstop > 0 ? 0.15 : 1)); } catch (e) { console.error(e); R3.active = false; } }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (r3) ctx.clearRect(0, 0, cv.width, cv.height);
+  else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
   ctx.setTransform(SCALE, 0, 0, SCALE, OX, OY);
   ctx.imageSmoothingEnabled = false;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
@@ -425,6 +436,8 @@ function frame(now) {
 }
 function boot() {
   buildSprites();
+  try { if (R3.T && R3.init()) R3.active = R3.want3d; } catch (e) { console.error(e); R3.active = false; }
+  document.getElementById('world').style.display = R3.active ? 'block' : 'none';
   try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.sound === false) Snd.setOn(false); if (d && d.flags && d.flags.easy) G.flags.easy = true; } catch (e) {}
   requestAnimationFrame(frame);
   let auto = false; try { auto = sessionStorage.getItem('kagenuma_autoload') === '1'; sessionStorage.removeItem('kagenuma_autoload'); } catch (e) {}

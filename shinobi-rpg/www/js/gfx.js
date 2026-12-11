@@ -506,7 +506,7 @@ const PAL = {
   deep: rgb('#22507c'), mid: rgb('#2c6292'), shallow: rgb('#4684b2'), foam: rgb('#c4e2f2'), rip: rgb('#3a76a6'),
   paddy: rgb('#4a6a50'), sprout: rgb('#9ab850'),
 };
-function buildMapCanvas(m) {
+function buildMapCanvas(m, flat3d) {
   const W = m.w * 16, H = m.h * 16;
   const c = mkCanvas(W, H), g = c.getContext('2d'), id = g.createImageData(W, H), o = id.data;
   const T = (x, y) => (x < 0 || y < 0 || x >= m.w || y >= m.h) ? null : m.grid[y][x];
@@ -579,8 +579,8 @@ function buildMapCanvas(m) {
       else col = [0, 0, 0];
       // cast shadows from tall statics above / left
       const above = T(tx, ty - 1), left = T(tx - 1, ty);
-      if (above && TALL_STATIC.indexOf(above) >= 0 && ly < 4) col = mul(col, 0.62 + ly * 0.095);
-      if (left && TALL_STATIC.indexOf(left) >= 0 && lx < 2) col = mul(col, 0.78 + lx * 0.1);
+      if (!flat3d && above && TALL_STATIC.indexOf(above) >= 0 && ly < 4) col = mul(col, 0.62 + ly * 0.095);
+      if (!flat3d && left && TALL_STATIC.indexOf(left) >= 0 && lx < 2) col = mul(col, 0.78 + lx * 0.1);
     }
     put(i, col);
   }
@@ -795,6 +795,7 @@ const Parts = {
   set(k) { if (this.kind !== k) { this.kind = k; this.list = []; } },
   update(dt) {
     const k = this.kind;
+    if (typeof R3 !== 'undefined' && R3.active && typeof G !== 'undefined' && G.mode === 'map') { this.list.length = 0; return; }
     if (k) { const rate = { embers: 22, leaves: 5, petals: 9, mist: 1.2, dust: 4, fireflies: 1.5, rain: 140 }[k] || 0; let n = rate * dt; while (n > 0) { if (Math.random() < n) this.spawn(k); n -= 1; } }
     for (const p of this.list) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.sway) p.x += Math.sin(p.t * p.sway) * 0.4; }
     if (k === 'rain' && typeof G !== 'undefined' && G.cam) for (const p of this.list) if (p.k === 'rain' && p.t >= p.life && !p.sp) { p.sp = 1; addDecal({ kind: 'splash', x: p.x + G.cam.x, y: p.y + G.cam.y, life: 0.3 }); }
@@ -827,6 +828,7 @@ const Parts = {
 /* ----- lighting ----- */
 const lightC = mkCanvas(VW, VH), lgc = lightC.getContext('2d');
 function drawLighting(dark, col, lights) {
+  if (lightC.width !== VW) lightC.width = VW;
   lgc.globalCompositeOperation = 'source-over';
   lgc.clearRect(0, 0, VW, VH);
   lgc.globalAlpha = dark; lgc.fillStyle = col || '#050814'; lgc.fillRect(0, 0, VW, VH); lgc.globalAlpha = 1;

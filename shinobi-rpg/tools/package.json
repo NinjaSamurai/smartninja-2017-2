@@ -1,0 +1,7 @@
+{
+  "name": "kagenuma-tools",
+  "private": true,
+  "description": "Build tooling for Kagenuma: bundles three.js and post-processing addons into www/vendor for offline use",
+  "scripts": { "build-vendor": "node build-vendor.mjs" },
+  "devDependencies": { "three": "0.187.0", "esbuild": "0.28.2" }
+}
