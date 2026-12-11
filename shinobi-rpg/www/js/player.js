@@ -13,6 +13,19 @@ function faceFromAxis(p, ax, ay) {
   if (hx && vy) { if (p.dir !== hx && p.dir !== vy) p.dir = Math.abs(ax) > Math.abs(ay) ? hx : vy; }
   else if (hx) p.dir = hx; else if (vy) p.dir = vy;
 }
+/* strict 8-way movement: analog input is snapped to the nearest of 8 headings (with hysteresis so
+   the heading doesn't flicker on a sector edge); speed ramps, the heading never blends */
+const OCT = Math.PI / 4;
+function dir8(p, ax, ay) {
+  const mag = Math.hypot(ax, ay);
+  if (mag < 0.14) return [0, 0, 0];
+  const a = Math.atan2(ay, ax);
+  let k = Math.round(a / OCT);
+  if (p && p.oct != null) { const d = Math.atan2(Math.sin(a - p.oct * OCT), Math.cos(a - p.oct * OCT)); if (Math.abs(d) < OCT / 2 + 0.14) k = p.oct; }
+  k = ((k % 8) + 8) % 8; if (p) p.oct = k;
+  const qa = k * OCT;
+  return [Math.round(Math.cos(qa) * 1e4) / 1e4, Math.round(Math.sin(qa) * 1e4) / 1e4, Math.min(1, mag)];
+}
 function worldInput() { return G.mode === 'map' && !UI.stack.length && (!G.busy || G.inFight) && G.pl.state !== 'dead'; }
 function inArc(ox, oy, dir, tx, ty, r, halfAng) {
   const dx = tx - ox, dy = ty - oy, d = Math.hypot(dx, dy);
@@ -66,6 +79,7 @@ function executeDeathblow(p, e) {
 }
 
 function updatePlayer(dt) {
+  if (G.pl.state !== 'normal') G.pl.lastNormal = false;
   const p = G.pl;
   p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt); p.comboT += dt; p.riposteT = Math.max(0, p.riposteT - dt); p.guardCD = Math.max(0, p.guardCD - dt);
   p.smokeT = Math.max(0, p.smokeT - dt); p.blindT = Math.max(0, p.blindT - dt);
@@ -119,8 +133,8 @@ function updatePlayer(dt) {
     }
     case 'guard': {
       p.anim = 'block'; p.af = 0; p.guardT += dt;
-      const [ax, ay] = can ? Input.axis() : [0, 0], mag = Math.hypot(ax, ay);
-      p.vx = approach(p.vx, mag > 0.15 ? ax / Math.max(1, mag) * SPD.guard : 0, 12, dt); p.vy = approach(p.vy, mag > 0.15 ? ay / Math.max(1, mag) * SPD.guard : 0, 12, dt);
+      const [ax, ay] = can ? Input.axis() : [0, 0], mag = Math.hypot(ax, ay), [gx, gy] = dir8(p, ax, ay);
+      p.vx = gx * SPD.guard; p.vy = gy * SPD.guard;
       physicsStep(p, dt);
       if (!Input.held.cancel || !can) {
         if (p.guardT < 0.22 && mag > 0.3 && can) startRoll(p, ax, ay, mag);
@@ -170,9 +184,12 @@ function updatePlayer(dt) {
   p.running = can && mag > 0.2 && !p.sneak && p.charge <= 0 && p.st > 3 && (Input.held.sprint || (Input.analog && !Input.padStick && mag > 0.93) || (Input.padStick && mag > 0.95));
   const top = p.sneak ? SPD.sneak : p.running ? SPD.run : SPD.walk * Math.min(1, mag * 1.2);
   const spd = top * (p.charge > 0 ? 0.55 : 1);
-  let ix = 0, iy = 0;
-  if (mag > 0.12) { faceFromAxis(p, ax, ay); ix = ax / Math.max(1, mag); iy = ay / Math.max(1, mag); }
-  p.vx = approach(p.vx, ix * spd, mag > 0.12 ? 12 : 16, dt); p.vy = approach(p.vy, iy * spd, mag > 0.12 ? 12 : 16, dt);
+  if (!p.lastNormal) { const s0 = Math.hypot(p.vx, p.vy); p.spd = Math.min(s0, Math.max(top, 1)); if (s0 > 1) { const q = dir8(null, p.vx, p.vy); p.mvx = q[0]; p.mvy = q[1]; } p.lastNormal = true; }
+  const [qx, qy, qm] = dir8(p, ax, ay);
+  if (qm > 0) { faceFromAxis(p, qx, qy); p.mvx = qx; p.mvy = qy; }
+  p.spd = approach(p.spd || 0, qm > 0 ? spd : 0, qm > 0 ? 20 : 26, dt);
+  if (p.spd < 0.5 && !qm) p.spd = 0;
+  p.vx = (p.mvx || 0) * p.spd; p.vy = (p.mvy || 0) * p.spd;
   const want = Math.hypot(p.vx, p.vy) * dt;
   const moved = physicsStep(p, dt);
   if (p.running) useSt(p, 15 * dt);
@@ -181,7 +198,7 @@ function updatePlayer(dt) {
     p.anim = p.sneak ? 'crouch' : p.running ? 'run' : 'walk';
     p.footAcc += moved; if (p.footAcc > (p.running ? 15 : p.sneak ? 9 : 12)) { p.footAcc = 0; footstep(p, p.sneak ? 'sneak' : p.running ? 'run' : 'walk'); }
   } else { p.anim = p.sneak ? 'crouch' : 'idle'; p.idleT += dt; p.af = p.sneak ? 0 : Math.floor(p.idleT / 0.7) % 2; }
-  if (mag > 0.3 && can && want > 0.2 && moved < want * 0.35) pushInto(p, dt); else p.pushT = 0;
+  if (mag > 0.3 && can && want > 0.2 && moved < want * 0.35) pushInto(p, dt, qx, qy); else p.pushT = 0;
   if (p.pushing) { p.anim = 'push'; p.pushing = false; }
   G.dbTarget = can ? deathblowTarget(p) : null;
   if (!can) return;
@@ -207,7 +224,7 @@ function startSpin(p, mult) { p.state = 'spin'; p.t = 0; p.tileHit = false; p.hi
 function startRoll(p, ax, ay, mag) {
   if (p.st < 8) { num(p.x, p.y - 30, 'Exhausted', '#e0c080'); p.state = 'normal'; return; }
   useSt(p, 20);
-  const v = mag > 0.2 ? [ax / mag, ay / mag] : DV[p.dir];
+  const q = dir8(p, ax, ay), v = q[2] > 0 ? [q[0], q[1]] : DV[p.dir];
   p.state = 'roll'; p.t = 0; p.rollV = v; p.inv = Math.max(p.inv, 0.3); Snd.sfx('roll'); p.sneak = false;
   if (mag > 0.2) faceFromAxis(p, ax, ay);
 }
@@ -243,12 +260,18 @@ function tryInteract() {
   if (generic[ch]) { run(() => say(generic[ch])); return true; }
   return false;
 }
-function pushInto(p, dt) {
+function pushInto(p, dt, qx, qy) {
   const [dx, dy] = DV[p.dir];
   const tx = Math.floor((p.x + dx * 9) / 16), ty = Math.floor((p.y - 3 + dy * 9) / 16);
   if (tileAt(tx, ty) === 'O') {
+    // only a straight push moves a stone; small misalignments are corrected for you
+    if (qx != null && Math.abs(qx * dx + qy * dy) < 0.99) { p.pushT = 0; return; }
+    const off = dx ? (p.y - 3) - (ty * 16 + 8) : p.x - (tx * 16 + 8);
+    if (Math.abs(off) > 8.5) { p.pushT = 0; return; }
+    const nudge = Math.sign(off) * Math.min(Math.abs(off), 60 * dt);
+    if (dx) p.y -= nudge; else p.x -= nudge;
     p.pushing = true; p.pushT += dt;
-    if (p.pushT > 0.35) { p.pushT = 0; tryPush(tx, ty, dx, dy); }
+    if (p.pushT > 0.3 && Math.abs(off) < 3) { p.pushT = 0; tryPush(tx, ty, dx, dy); }
     return;
   }
   if (G.inFight) return;
