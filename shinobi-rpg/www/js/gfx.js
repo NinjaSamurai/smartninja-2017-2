@@ -850,27 +850,31 @@ function drawLighting(dark, col, lights) {
 }
 
 /* ----- text & windows ----- */
+function rrect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+/* lacquered window: rounded indigo gradient, gold hairline, soft drop shadow */
 function drawWin(x, y, w, h, alpha) {
-  ctx.fillStyle = 'rgba(10,12,30,' + (alpha == null ? 0.93 : alpha) + ')';
-  ctx.fillRect(x, y, w, h);
-  const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(60,70,130,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = gr; ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#08080c'; ctx.lineWidth = 2; ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
-  ctx.strokeStyle = '#d8c48a'; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
-  ctx.strokeStyle = 'rgba(120,100,60,.8)'; ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
-  ctx.fillStyle = '#d8c48a';
-  for (const [cx, cy] of [[x + 1, y + 1], [x + w - 4, y + 1], [x + 1, y + h - 4], [x + w - 4, y + h - 4]]) ctx.fillRect(cx, cy, 3, 3);
+  const a = alpha == null ? 0.94 : alpha;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,' + (0.5 * a) + ')'; ctx.shadowBlur = 4 * SCALE; ctx.shadowOffsetY = 1.2 * SCALE;
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(30,33,66,' + a + ')'); g.addColorStop(0.6, 'rgba(15,16,36,' + a + ')'); g.addColorStop(1, 'rgba(9,9,22,' + a + ')');
+  rrect(x, y, w, h, Math.min(4, h / 4)); ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(216,196,138,' + Math.min(1, a + 0.1) + ')'; rrect(x + 1.5, y + 1.5, w - 3, h - 3, Math.min(3, h / 5)); ctx.stroke();
+  if (h > 16) { ctx.strokeStyle = 'rgba(216,196,138,' + 0.2 * a + ')'; rrect(x + 3.5, y + 3.5, w - 7, h - 7, 2); ctx.stroke(); }
 }
 function text(s, x, y, o = {}) {
-  ctx.font = font(o.size || 11, o.bold);
+  ctx.font = font(o.size || 11, o.bold, o.italic);
   ctx.textAlign = o.align || 'left'; ctx.textBaseline = 'top';
   if (o.shadow !== false) { ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.fillText(s, x + 0.8, y + 0.8); }
   ctx.fillStyle = o.color || '#ece4d0';
   ctx.fillText(s, x, y);
   ctx.textAlign = 'left';
 }
-function wrap(s, maxW, size, bold) {
-  ctx.font = font(size || 11, bold);
+function wrap(s, maxW, size, bold, italic) {
+  ctx.font = font(size || 11, bold, italic);
   const out = [];
   for (const para of String(s).split('\n')) {
     const words = para.split(' '); let line = '';

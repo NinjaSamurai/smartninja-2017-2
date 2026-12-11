@@ -228,7 +228,7 @@ function drawMap2D() {
   if (amb.clouds) drawClouds(cx, cy, m);
   Parts.draw(ctx);
   if (amb.rays) drawRays(amb.rays);
-  if (m.dark) { lights.push({ x: G.pl.x - cx, y: G.pl.y - cy - 8, r: 78, a: 0.92 }); if (G.yuki) lights.push({ x: G.yuki.x - cx, y: G.yuki.y - cy - 8, r: 40, a: 0.5 }); drawLighting(m.dark, m.darkCol, lights); }
+  if (m.dark) { lights.push({ x: G.pl.x - cx, y: G.pl.y - cy - 8, r: 78, a: 0.92 }); for (const c of (G.party || [])) lights.push({ x: c.x - cx, y: c.y - cy - 8, r: c.kind === 'kuro' ? 26 : 40, a: 0.5 }); drawLighting(m.dark, m.darkCol, lights); }
   if (amb.grade) { ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = amb.grade; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; }
   if (amb.tint) { ctx.fillStyle = amb.tint; ctx.fillRect(0, 0, VW, VH); }
   if (G.pl.blindT > 0) {
@@ -281,7 +281,7 @@ function drawHUD() {
   const tl = isActiveItem(P.active) ? (TOOLS[P.active] || ITEMS[P.active]) : null, sk = P.active && !tl ? SKILLS[P.active] : null;
   text('T', VW - 108, 27, { size: 9, bold: true, color: '#8a7a5a' });
   if (tl) { ctx.drawImage(itemIcon(P.active), VW - 98, 24); text(tl.name, VW - 80, 27, { size: 9, color: count(P.active) ? '#ece4d0' : '#8a8070' }); text('×' + count(P.active), VW - 14, 27, { size: 9, align: 'right', color: '#f0d070' }); }
-  else { text(sk ? (GLYPH[P.active] + ' ' + sk.name) : '— (W: wheel)', VW - 97, 27, { size: 9, color: sk && P.ki >= sk.ki ? '#ece4d0' : '#8a8070' }); if (sk) text(sk.ki + '', VW - 14, 27, { size: 9, align: 'right', color: '#8ac0f0' }); }
+  else { text(sk ? (GLYPH[P.active] + ' ' + sk.name) : (Input.touch ? '— (☸ wheel)' : '— (R: wheel)'), VW - 97, 27, { size: 9, color: sk && P.ki >= sk.ki ? '#ece4d0' : '#8a8070' }); if (sk) text(sk.ki + '', VW - 14, 27, { size: 9, align: 'right', color: '#8ac0f0' }); }
   if (G.bossBar && !G.bossBar.dead) {
     const b = G.bossBar;
     drawWin(VW / 2 - 130, VH - 32, 260, 26, 0.8);
@@ -297,7 +297,7 @@ async function openChest(x, y, c) {
   if (G.flags[k]) { await say('The chest is empty.'); return; }
   setF(k); Snd.sfx('door');
   if (c.gold) { await say('Inside: a pouch of coins.'); addGold(c.gold); }
-  else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it from the menu — Equipment.' : c.item === 'iron_sand' ? '(' + Math.min(3, count('iron_sand') + (c.n || 1)) + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
+  else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it in the pause menu — Gear tab.' : c.item === 'iron_sand' ? '(' + Math.min(3, count('iron_sand') + (c.n || 1)) + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
   else { give(c.item, c.n || 1); await say('Inside: ' + ITEMS[c.item].name + '.'); }
 }
 async function shrine() {
@@ -338,24 +338,84 @@ async function gameOver() {
 
 /* ----- title ----- */
 const Title = { stars: [] };
-for (let i = 0; i < 110; i++) Title.stars.push([Math.random() * 640, Math.random() * 150, Math.random()]);
+for (let i = 0; i < 150; i++) Title.stars.push([Math.random() * 640, Math.random() * 160, Math.random()]);
+function titleRidge(seed, base, amp, freq, step, jag) {
+  const r = seeded(seed), pts = [];
+  for (let x = -10; x <= VW + 10; x += step) pts.push([x, base - Math.sin(x / freq + seed) * amp - Math.sin(x / (freq * 0.37) + seed * 3) * amp * 0.35 - r() * jag]);
+  return pts;
+}
+function fillRidge(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-10, VH); for (const [x, y] of pts) ctx.lineTo(x, y); ctx.lineTo(VW + 10, VH); ctx.fill(); }
+function fogBand(y, h, col) { const g = ctx.createLinearGradient(0, y - h, 0, y + h); g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(0.5, 'rgba(' + col + ',.32)'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.fillRect(0, y - h, VW, h * 2); }
 function drawTitle() {
+  const t = G.time, mx = VW * 0.77, my = 66;
   const g = ctx.createLinearGradient(0, 0, 0, VH);
-  g.addColorStop(0, '#05060e'); g.addColorStop(0.6, '#1c1428'); g.addColorStop(1, '#3e1c20');
+  g.addColorStop(0, '#04050d'); g.addColorStop(0.45, '#151230'); g.addColorStop(0.72, '#3a1a2e'); g.addColorStop(1, '#5a2222');
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-  for (const s of Title.stars) { ctx.fillStyle = 'rgba(255,255,240,' + (0.3 + 0.5 * Math.abs(Math.sin(G.time + s[2] * 9))) + ')'; ctx.fillRect(Math.round(s[0]), Math.round(s[1]), 1, 1); }
-  ctx.fillStyle = '#efe6cc'; ctx.beginPath(); ctx.arc(370, 70, 30, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#1c1428'; ctx.beginPath(); ctx.arc(382, 64, 27, 0, Math.PI * 2); ctx.fill();
-  const r = seeded(42);
-  ctx.fillStyle = '#140e1c'; ctx.beginPath(); ctx.moveTo(0, VH); for (let x = 0; x <= VW; x += 10) ctx.lineTo(x, 170 - Math.sin(x / 60) * 30 - r() * 12); ctx.lineTo(VW, VH); ctx.fill();
-  ctx.fillStyle = '#08060a'; ctx.beginPath(); ctx.moveTo(0, VH); for (let x = 0; x <= VW; x += 8) ctx.lineTo(x, 205 - Math.sin(x / 40 + 2) * 14 - r() * 8); ctx.lineTo(VW, VH); ctx.fill();
-  ctx.fillStyle = '#08060a'; ctx.fillRect(80, 150, 50, 40); ctx.beginPath(); ctx.moveTo(70, 152); ctx.lineTo(105, 136); ctx.lineTo(140, 152); ctx.fill();
-  ctx.fillRect(90, 124, 30, 16); ctx.beginPath(); ctx.moveTo(82, 126); ctx.lineTo(105, 112); ctx.lineTo(128, 126); ctx.fill();
-  ctx.drawImage(sprFrame('ren', 'idle', 'right', 0), 290, 146, 80, 80);
+  for (const s of Title.stars) { if (s[0] > VW) continue; const tw = 0.25 + 0.6 * Math.abs(Math.sin(t * (0.6 + s[2]) + s[2] * 9)); ctx.fillStyle = 'rgba(255,250,235,' + tw * (1 - s[1] / 170) + ')'; ctx.fillRect(Math.round(s[0]), Math.round(s[1]), s[2] > 0.92 ? 2 : 1, 1); }
+  // moon: halo, crescent, drifting cloud
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  let h = ctx.createRadialGradient(mx, my, 10, mx, my, 120); h.addColorStop(0, 'rgba(255,236,200,.28)'); h.addColorStop(0.35, 'rgba(200,170,220,.08)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = h; ctx.fillRect(mx - 120, my - 120, 240, 240); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.arc(mx, my, 28, 0, Math.PI * 2); ctx.clip();
+  const mg = ctx.createRadialGradient(mx - 8, my + 6, 4, mx, my, 30); mg.addColorStop(0, '#fff8e4'); mg.addColorStop(1, '#e6d3a6');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.rect(mx - 30, my - 30, 60, 60); ctx.arc(mx + 11, my - 7, 26, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
+  for (let i = 0; i < 3; i++) {
+    const cx = ((t * (4 + i * 2) + i * 230) % (VW + 260)) - 130, cy = 52 + i * 26;
+    const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 90); cg.addColorStop(0, 'rgba(70,60,100,.38)'); cg.addColorStop(1, 'rgba(70,60,100,0)');
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.18); ctx.translate(-cx, -cy); ctx.fillStyle = cg; ctx.fillRect(cx - 90, cy - 90, 180, 180); ctx.restore();
+  }
+  // far ridge + Karasu-jō silhouette with one lit window
+  const far = titleRidge(7, 150, 16, 70, 6, 6);
+  fillRidge(far, '#1d1530');
+  const kx = VW * 0.1, ky = 138;
+  ctx.fillStyle = '#1d1530';
+  ctx.fillRect(kx - 22, ky - 6, 44, 20); ctx.beginPath(); ctx.moveTo(kx - 32, ky - 4); ctx.quadraticCurveTo(kx, ky - 16, kx + 32, ky - 4); ctx.fill();
+  ctx.fillRect(kx - 13, ky - 24, 26, 14); ctx.beginPath(); ctx.moveTo(kx - 22, ky - 20); ctx.quadraticCurveTo(kx, ky - 32, kx + 22, ky - 20); ctx.fill();
+  ctx.fillRect(kx - 7, ky - 36, 14, 10); ctx.beginPath(); ctx.moveTo(kx - 13, ky - 33); ctx.quadraticCurveTo(kx, ky - 44, kx + 13, ky - 33); ctx.fill();
+  const fl = 0.6 + 0.4 * Math.sin(t * 7) * Math.sin(t * 2.3);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,150,60,' + (0.55 + 0.3 * fl) + ')'; ctx.fillRect(kx - 2, ky - 20, 3, 3);
+  h = ctx.createRadialGradient(kx, ky - 19, 0, kx, ky - 19, 10); h.addColorStop(0, 'rgba(255,140,50,' + 0.35 * fl + ')'); h.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = h; ctx.fillRect(kx - 10, ky - 29, 20, 20); ctx.restore();
+  fogBand(156, 18, '120,90,140');
+  // mid ridge with distant fire glow (the burning valley)
+  fillRidge(titleRidge(19, 180, 14, 48, 6, 7), '#120d1c');
+  const fx = VW * 0.36, fy = 186;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  h = ctx.createRadialGradient(fx, fy, 2, fx, fy, 80); h.addColorStop(0, 'rgba(255,110,40,' + (0.28 + 0.08 * fl) + ')'); h.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save(); ctx.translate(fx, fy); ctx.scale(1.8, 0.6); ctx.translate(-fx, -fy); ctx.fillStyle = h; ctx.fillRect(fx - 80, fy - 80, 160, 160); ctx.restore();
+  const er = seeded(5);
+  for (let i = 0; i < 46; i++) {
+    const sp = 6 + er() * 14, life = 9 + er() * 6, ph = (t / life + er()) % 1, ex = fx + (er() - 0.5) * 120 + Math.sin(t * 0.8 + i) * 6 + ph * 30, ey = fy - ph * 150 * (sp / 14);
+    const a = Math.sin(ph * Math.PI) * (0.4 + 0.5 * er());
+    ctx.fillStyle = 'rgba(255,' + (120 + (i % 5) * 20) + ',60,' + a + ')'; ctx.fillRect(ex, ey, 1, 1);
+  }
+  ctx.restore();
+  fogBand(190, 14, '90,50,70');
+  // near ridge, Ren on the crest
+  const near = titleRidge(33, 226, 8, 36, 5, 5);
+  fillRidge(near, '#07050a');
+  const rx = VW / 2 + 98;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(rx + 40, 222, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(sprFrame('ren', 'idle', 'right', Math.floor(t * 1.1) % 2), rx, 146, 80, 80);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18; ctx.drawImage(sprTint('ren', 'idle', 'right', Math.floor(t * 1.1) % 2, '#c8b8ff'), rx + 1.5, 145, 80, 80); ctx.restore();
   Parts.draw(ctx);
-  text('影 沼', VW / 2, 46, { size: 30, align: 'center', color: '#a82828', bold: true });
-  text('KAGENUMA', VW / 2, 86, { size: 26, align: 'center', color: '#efe6cc', bold: true });
-  text('— Ashes of the Shinobi —', VW / 2, 118, { size: 12, align: 'center', color: '#c8b48a' });
+  // vignette
+  const v = ctx.createRadialGradient(VW / 2, VH * 0.45, VH * 0.35, VW / 2, VH * 0.5, VW * 0.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
+  // title type
+  const intro = Math.min(1, t / 1.6);
+  ctx.save(); ctx.globalAlpha = intro;
+  ctx.shadowColor = 'rgba(220,40,40,.75)'; ctx.shadowBlur = (10 + 4 * Math.sin(t * 1.7)) * SCALE;
+  text('影 沼', VW / 2, 40, { size: 30, align: 'center', color: '#c03030', bold: true });
+  ctx.shadowColor = 'rgba(255,220,160,.35)'; ctx.shadowBlur = 8 * SCALE;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+  text('KAGENUMA', VW / 2 + 2, 80, { size: 26, align: 'center', color: '#f2e8cc', bold: true });
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  ctx.shadowBlur = 0;
+  const lw = 70 * intro; ctx.strokeStyle = 'rgba(216,190,130,.7)'; ctx.lineWidth = 0.75;
+  ctx.beginPath(); ctx.moveTo(VW / 2 - 76 - lw, 120.5); ctx.lineTo(VW / 2 - 76, 120.5); ctx.moveTo(VW / 2 + 76, 120.5); ctx.lineTo(VW / 2 + 76 + lw, 120.5); ctx.stroke();
+  text('Ashes of the Shinobi', VW / 2, 113, { size: 12, align: 'center', color: '#d6c194', italic: true });
+  ctx.restore();
+  text('v5', VW - 8, VH - 14, { size: 8, align: 'right', color: 'rgba(200,190,170,.45)' });
 }
 class PressStart extends Widget {
   update() { if (Input.take('ok') || Input.take('menu') || Input.take('cancel')) { Snd.unlock(); this.finish(); } }
@@ -382,16 +442,14 @@ async function titleScreen() {
   }
 }
 async function howToPlay() {
-  await say('Move with the arrow keys / WASD, the stick or a gamepad. Hold Shift (or push the stick all the way) to run — running drains stamina and is loud. F / 忍 toggles sneaking: slow, quiet and hard to see.');
-  await say('B / X: tap with a direction to dodge-roll. Hold to guard — press it just before a blow lands to PARRY, staggering the attacker. Guarding drains stamina; at zero your guard breaks.');
-  await say('Hits and parries fill an enemy\'s posture bar. When it breaks, or when you reach an unaware enemy from behind, press A for a deathblow. Red 危 means an attack cannot be blocked — dodge it.');
-  await say('A (Z / Space): strike with your blade, talk, examine. Press repeatedly for a 3-hit combo. Hold, then release for a spinning slash.');
-  await say('B (X / Shift): dodge-roll — you cannot be hurt mid-roll. S (C): throw shuriken (1 Ki). T (V): use your chosen technique. ☰ (Esc / Tab): menu.');
-  await say('W (Q / E, or a gamepad shoulder button): open the technique wheel. The action pauses; pick a technique or tool — bombs, caltrops, smoke balls — and it goes on your T button.');
-  await say('Cut bushes and smash pots and crates for coins and healing. Push heavy stones by walking into them. Bombs break cracked walls. Hidden shrines and caves hide puzzles and treasure.');
-  await say('Watch for tells: enemies flash red before they strike, and gunners show a smoking aim line. Roll away, then punish.');
-  await say('Enemies that have not noticed you take double damage — triple from behind. Smoke bombs make them lose you.');
-  await say('Defeating foes grants experience. Each level raises your stats and gives 2 training points to spend under Training. Pray at Jizō statues or stay at an inn to recover and save.');
+  await say('Move with the arrow keys / WASD, the on-screen stick or a gamepad. Movement snaps to eight clean directions, so lining up a stone to push it is easy. Hold Shift to run — it drains stamina and it is loud. F / 忍 toggles sneaking: slow, quiet and hard to see.');
+  await say('A (Z / Space): strike, talk, examine. Tap for a three-cut combo; hold and release for a spinning slash. B (X): tap with a direction to dodge-roll. Hold to guard — guard just before a blow lands to PARRY.');
+  await say('Hits and parries fill an enemy\'s posture bar. When it breaks, or when you reach an unaware enemy from behind, press A for a deathblow. A red 危 means the attack cannot be blocked — roll.');
+  await say('S (C): throw shuriken (1 Ki). T (V): use the technique or tool on your T slot. ☸ (R, Q / E or a shoulder button): the technique wheel — the action pauses while you choose.');
+  await say('☰ (Esc / Tab): the pause menu. Items, Gear, Relics, Training, Journal, Map and Setup — switch tabs with Q / E or the shoulder buttons. Use healing items there, or set them on T for the heat of battle.');
+  await say('Cut bushes and smash pots and crates for coins and healing. Push heavy stones by walking straight into them. Bombs break cracked walls. Hidden shrines and caves hold puzzles and treasure.');
+  await say('Enemies that have not noticed you take double damage — triple from behind. Watch for tells: a red flash before a strike, a smoking aim line before a shot. Smoke makes them lose you.');
+  await say('Defeating foes grants experience. Each level raises your stats and gives 2 training points to spend in the Training tab. Pray at Jizō statues or stay at an inn to recover and record your journey.');
 }
 
 /* ----- main loop ----- */

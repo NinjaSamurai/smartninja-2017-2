@@ -35,12 +35,12 @@ const ITEMS = {
   monk_beads: { name: 'Mountain Beads', type: 'charm', bonus: { foc: 2 }, kiRegen: 1, price: 0, desc: 'The monk\'s mountain-crystal juzu. +2 FOC, and Ki returns twice as fast.' },
   kota_charm: { name: 'Lucky Bell', type: 'charm', bonus: { agi: 1, foc: 1 }, price: 0, desc: 'A little brass bell from a grateful grandmother. +1 AGI, +1 FOC.' },
 
-  hairpin: { name: 'Camellia Hairpin', type: 'key', desc: "Yuki's red camellia kanzashi, scorched at the edges. Found in the ashes of home." },
-  letter: { name: "Father's Letter", type: 'key', read: 'letter', desc: 'A letter in your father\'s hand, hidden beneath the shrine room floor.' },
+  hairpin: { name: 'Camellia Hairpin', type: 'key', desc: "Yuki's red camellia kanzashi, the lacquer blistered black. All the fire gave back." },
+  letter: { name: "Father's Letter", type: 'key', read: 'letter', desc: 'Your father\'s square, careful hand. Wrapped in oiled cloth beneath the shrine room floor — he knew they were coming.' },
   war_fan: { name: "Tōzō's War Fan", type: 'key', desc: "The bandit chief's iron war fan, painted with a demon crest. Proof of his death." },
   permit: { name: 'Travel Permit', type: 'key', desc: 'A tsūkō tegata stamped by Magistrate Mizuno. Opens Ueno\'s north gate.' },
-  camellia: { name: 'Red Camellia', type: 'key', read: 'camellia', desc: 'A fresh red camellia. A strip of paper is knotted around the stem.' },
-  orders: { name: "Gensai's Orders", type: 'key', read: 'orders', desc: 'A letter sealed with a three-legged crow, taken from Hanzaki.' },
+  camellia: { name: 'Red Camellia', type: 'key', read: 'camellia', desc: 'A fresh red camellia from the masked woman. A strip of paper is knotted around the stem, in a hand that rushes its long strokes.' },
+  orders: { name: "Gensai's Orders", type: 'key', read: 'orders', desc: 'A letter sealed with a three-legged crow, taken from Hanzaki\'s body. Signed only "G."' },
   iron_sand: { name: 'Sacred Iron Sand', type: 'key', desc: 'Satetsu — black iron sand, blessed and wrapped in paper. The raw soul of a sword.' },
   lost_charm: { name: "Kota's Charm", type: 'key', desc: 'A small wooden charm carved with a child\'s name: "Kota".' },
 };

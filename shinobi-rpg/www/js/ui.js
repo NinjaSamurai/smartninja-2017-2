@@ -50,19 +50,34 @@ const Toasts = {
 const toast = (s, c) => Toasts.add(s, c);
 
 /* ----- Dialogue ----- */
-const NAMECOL = { Ren: '#9fbaf0', Gonbei: '#d8c090', Yuki: '#f09aaa', Sota: '#a0d8f0', Gensai: '#e06060', Hanzaki: '#c0a0a0', 'Masked Woman': '#f09aaa', Tōzō: '#e0a060', Sakichi: '#b8e0a0', Mizuno: '#c0c8f0' };
+const NAMECOL = { Ren: '#9fbaf0', Gonbei: '#d8c090', Yuki: '#f09aaa', Tsubaki: '#f09aaa', Sota: '#a0d8f0', Gensai: '#e06060', Hanzaki: '#c0a0a0', 'Masked Woman': '#f09aaa', 'Tōzō': '#e0a060', Sakichi: '#b8e0a0', Mizuno: '#c0c8f0' };
+const PORTRAIT = { Ren: () => renKey(), Gonbei: 'gonbei', Yuki: 'yuki', Tsubaki: 'yuki_mask', 'Masked Woman': 'yuki_mask', Sota: 'sota', Gensai: 'gensai', Hanzaki: 'hanzaki', 'Tōzō': 'tozo',
+  Sakichi: 'informant', Mizuno: 'magistrate', Priest: 'priest', 'Wandering Monk': 'monk_npc', Pilgrim: 'monk_npc', Blacksmith: 'smith', 'Old Woman': 'oldwoman', 'Herb Gatherer': 'oldwoman',
+  Woodcutter: 'villager', Refugee: 'woman', Tadashi: 'villager2', Man: 'villager2', Kota: 'child', Child: 'child', 'Crow Assassin': 'crow2', 'Crow Scout': 'crow', Looter: 'looter', Bandit: 'bandit',
+  'Gate Guard': 'gate_guard', Ashigaru: 'ashigaru', Merchant: 'merchant', 'Drunk Rōnin': 'ronin', Prisoner: 'villager', Innkeeper: 'innkeep', Shopkeeper: 'merchant', Townswoman: 'woman2', Kuro: 'kuro' };
+const BBOX = new WeakMap();
+function sprBBox(c) {
+  let b = BBOX.get(c); if (b) return b;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  b = x1 < 0 ? { x: 0, y: 0, w: c.width, h: c.height } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  BBOX.set(c, b); return b;
+}
 class Dialog extends Widget {
-  constructor(name, txt) {
-    super(); this.name = name;
-    const lines = wrap(txt, 436, 12);
+  constructor(name, txt, o = {}) {
+    super(); this.name = name; this.think = !!o.think; this.t = 0;
+    const pk = name && PORTRAIT[name]; this.por = pk ? (typeof pk === 'function' ? pk() : pk) : null;
+    this.italic = this.think || !name;
+    const lines = wrap(txt, VW - 24 - 30 - (this.por ? 60 : 0), 12, false, this.italic);
     this.pages = []; for (let i = 0; i < lines.length; i += 3) this.pages.push(lines.slice(i, i + 3));
     this.pi = 0; this.ch = 0; this.tk = 0;
   }
   total() { return this.pages[this.pi].join('').length; }
   update(dt) {
+    this.t += dt;
     if (this.ch < this.total()) {
-      this.ch += dt * 55; this.tk += dt;
-      if (this.tk > 0.07) { this.tk = 0; if (this.name) Snd.tone(this.name === 'Ren' ? 520 : 640, 0.02, { type: 'triangle', v: 0.025 }); }
+      this.ch += dt * (this.italic ? 48 : 58); this.tk += dt;
+      if (this.tk > 0.07) { this.tk = 0; if (this.name && !this.think) Snd.tone(this.name === 'Ren' ? 520 : (NAMECOL[this.name] ? 640 : 580), 0.02, { type: 'triangle', v: 0.022 }); }
       if (Input.take('ok') || Input.take('cancel')) this.ch = this.total();
     } else if (Input.take('ok') || Input.take('cancel')) {
       this.pi++; Snd.sfx('cursor');
@@ -70,21 +85,44 @@ class Dialog extends Widget {
     }
   }
   draw() {
-    const x = 12, y = 190, w = VW - 24, h = 72;
-    drawWin(x, y, w, h);
+    const k = Math.min(1, this.t * 7), x = 12, h = 74, w = VW - 24, y = VH - h - 8 + (1 - k) * 6;
+    ctx.save(); ctx.globalAlpha *= k;
+    drawWin(x, y, w, h, 0.95);
+    let tx = x + 15;
+    if (this.por) {
+      const px = x + 8, py = y + 8, ps = 58;
+      const g = ctx.createRadialGradient(px + ps / 2, py + ps * 0.4, 4, px + ps / 2, py + ps / 2, ps * 0.75);
+      g.addColorStop(0, 'rgba(90,100,170,.55)'); g.addColorStop(1, 'rgba(8,8,20,.95)');
+      rrect(px, py, ps, ps, 3); ctx.fillStyle = g; ctx.fill();
+      ctx.save(); rrect(px, py, ps, ps, 3); ctx.clip();
+      const typing = this.ch < this.total() && !this.think;
+      const kuro = this.por === 'kuro', fr = sprFrame(this.por, 'idle', kuro ? 'right' : 'down', typing ? Math.floor(this.t * 6) % 2 : 0), bb = sprBBox(fr);
+      const cw = bb.w + 2, ch = kuro ? bb.h + 2 : Math.min(bb.h, Math.max(bb.w * 0.95, bb.h * 0.5)), sc = Math.max(1, (ps - 6) / Math.max(cw, ch));
+      if (this.think) ctx.globalAlpha *= 0.75;
+      const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(fr, bb.x - 1, bb.y - 1, cw, ch, Math.round(px + ps / 2 - cw * sc / 2), Math.round(py + ps - ch * sc + (kuro ? -6 : 2) + (typing ? Math.sin(this.t * 18) * 0.8 : 0)), cw * sc, ch * sc);
+      ctx.imageSmoothingEnabled = sm;
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(216,196,138,.6)'; ctx.lineWidth = 1; rrect(px + 0.5, py + 0.5, ps - 1, ps - 1, 3); ctx.stroke();
+      tx = px + ps + 10;
+    }
     if (this.name) {
-      ctx.font = font(11, true); const nw = ctx.measureText(this.name).width + 18;
-      drawWin(x + 8, y - 17, nw, 18);
-      text(this.name, x + 17, y - 14, { bold: true, color: NAMECOL[this.name] || '#e8d8a8' });
+      ctx.font = font(10, true); const label = this.think ? this.name + ' · thinking' : this.name, nw = ctx.measureText(label).width + 16;
+      const nx = tx - 4, ny = y - 8;
+      rrect(nx, ny, nw, 15, 3); ctx.fillStyle = '#0c0d1c'; ctx.fill(); ctx.strokeStyle = 'rgba(216,196,138,.8)'; ctx.stroke();
+      text(label, nx + 8, ny + 2.5, { size: 10, bold: true, color: this.think ? '#9aa8c8' : (NAMECOL[this.name] || '#e8d8a8') });
     }
     let left = Math.floor(this.ch);
+    const col = this.think ? '#b8c8ec' : this.name ? '#ece4d0' : '#d8cfbc';
     this.pages[this.pi].forEach((ln, i) => {
       const s = ln.slice(0, Math.max(0, left)); left -= ln.length;
-      text(s, x + 14, y + 10 + i * 18, { size: 12, color: this.name ? '#ece4d0' : '#d8d0c0' });
+      text(s, tx, y + 13 + i * 18, { size: 12, color: col, italic: this.italic });
     });
-    if (this.ch >= this.total() && Math.floor(G.time * 3) % 2 === 0) { ctx.fillStyle = '#b8a77a'; ctx.beginPath(); ctx.moveTo(x + w - 18, y + h - 14); ctx.lineTo(x + w - 10, y + h - 14); ctx.lineTo(x + w - 14, y + h - 9); ctx.fill(); }
+    if (this.ch >= this.total() && !this.noArrow) { const b = Math.sin(this.t * 6) * 1.5; ctx.fillStyle = '#e2c87a'; ctx.beginPath(); ctx.moveTo(x + w - 20, y + h - 15 + b); ctx.lineTo(x + w - 11, y + h - 15 + b); ctx.lineTo(x + w - 15.5, y + h - 10 + b); ctx.fill(); }
+    ctx.restore();
   }
 }
+const think = txt => UI.push(new Dialog('Ren', txt, { think: true }));
 const say = (name, txt) => { if (txt === undefined) { txt = name; name = null; } return UI.push(new Dialog(name, txt)); };
 
 class ListMenu extends Widget {
@@ -128,7 +166,7 @@ class ListMenu extends Widget {
 }
 const menu = (items, o) => UI.push(new ListMenu(items, o));
 async function ask(name, txt, options, o = {}) {
-  const d = new Dialog(name, txt); d.ch = 9999; d.update = () => {};
+  const d = new Dialog(name, txt); d.ch = 9999; d.t = 1; d.noArrow = true; d.update = () => {};
   UI.stack.push(d);
   const r = await menu(options.map(s => ({ label: s })), Object.assign({ cancel: false, w: Math.max(90, ...options.map(s => { ctx.font = font(11); return ctx.measureText(s).width + 36; })) }, o));
   UI.remove(d);

@@ -19,10 +19,6 @@ const SKILL_HUE = { breath: '#2f7a4a', smoke: '#5a5f72', blind: '#8a6a2a', iai: 
 const UIC = { gold: '#d8c48a', gold2: '#f2dc96', dim: '#6e6758', sub: '#b8ae94', txt: '#ece4d0', red: '#a3222a', ki: '#8ac0f0', good: '#8ad08a', bad: '#e08a8a' };
 
 /* ---------- drawing helpers ---------- */
-function rrect(x, y, w, h, r) {
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
 function uiPanel(x, y, w, h, title, kanji) {
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 5 * SCALE; ctx.shadowOffsetY = 1.5 * SCALE;
@@ -135,7 +131,7 @@ function equipItem(slot, id) {
 class PauseScreen extends Widget {
   constructor(tab) {
     super();
-    this.tab = tab || 0; this.t = 0; this.tt = 1; this.tdir = 1; this.closing = 0;
+    this.tab = typeof tab === 'string' ? Math.max(0, INV_TABS.findIndex(x => x[0] === tab)) : (tab | 0) % INV_TABS.length; this.t = 0; this.tt = 1; this.tdir = 1; this.closing = 0;
     const ai = INV_GRID.findIndex(([k, id]) => id === P.active && k !== 'shuriken');
     this.c = { items: ai >= 0 ? ai : 0, gear: [0, 0], treasure: 0, train: 0, journal: 0, system: 0, map: 0 };
     this.c.gear[1] = Math.max(0, gearList('weapon').indexOf(P.eq.weapon));

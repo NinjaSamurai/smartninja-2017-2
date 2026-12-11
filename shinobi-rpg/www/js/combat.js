@@ -75,7 +75,7 @@ function useTech(p) {
     case 'mist': startSpin(p, 1.3); p.inv = 0.4; fxAdd('mist', { x: p.x, y: p.y - 8, life: 0.4 }); break;
     case 'stitch': Snd.sfx('throw'); G.proj.push({ x: p.x + dx * 6, y: p.y - 9, vx: dx * 300, vy: dy * 300, owner: 'player', kind: 'kunai', mult: 1.2, stun: true, life: 0.9, t: 0 }); break;
     case 'camellia': {
-      const together = G.yuki && G.yuki.state !== 'down';
+      const together = (G.party || []).some(c => c.kind === 'yuki' && !c.down) && F('yukiRevealed');
       Flash.go('#c02030', 0.7); Shake.go(0.4, 3); Snd.sfx('crit'); G.hitstop = 0.35;
       banner(together ? 'Ren and Yuki strike as one — Tsubaki-otoshi!' : 'Tsubaki-otoshi!', '#f0a0b0');
       for (let i = 0; i < 40; i++) G.fx.push({ type: 'petal', x: R.f(0, VW) + G.cam.x, y: R.f(-20, VH) + G.cam.y, vx: R.f(-20, 20), vy: R.f(30, 70), t: 0, life: R.f(1, 2) });

@@ -19,7 +19,7 @@ function resize() {
 window.addEventListener('resize', resize);
 
 const FONT = "'Noto Serif','Noto Serif JP','Yu Mincho','Hiragino Mincho ProN',Georgia,'Times New Roman',serif";
-const font = (sz, b) => (b ? 'bold ' : '') + sz + 'px ' + FONT;
+const font = (sz, b, it) => (it ? 'italic ' : '') + (b ? 'bold ' : '') + sz + 'px ' + FONT;
 
 const R = {
   i: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
@@ -95,6 +95,7 @@ function pollGamepad() {
 (function setupTouch() {
   const t = document.getElementById('touch');
   const coarse = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
+  Input.touch = coarse;
   if (!coarse) { t.style.display = 'none'; return; }
   const dpad = document.getElementById('dpad'), knob = dpad.querySelector('.knob');
   let pid = null;
