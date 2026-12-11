@@ -670,11 +670,11 @@ async function epilogue() {
     await say('Yuki', '...The priest in Ueno says forgiveness is putting down a blade you\'ve been holding by the edge.');
     await say('Ren', 'It still cuts on the way down.');
   } else {
-    setF('exiled');
     await say('Ren', "Live. Somewhere far away, where I will never have to see you. That is the only mercy I have.");
     const g = npcById('e_gonbei');
     await say('Gonbei bows until his forehead touches the earth. Then he takes the valley road south, and does not look back.');
-    if (g) { await walkNpc(g, ['right', 'right', 'down', 'down', 'down', 'down', 'down', 'down'], 2.5); g.hidden = true; }
+    if (g) { await Promise.race([walkNpc(g, ['right', 'right', 'down', 'down', 'down', 'down', 'down', 'down'], 2.5), wait(6)]); g.hidden = true; }
+    setF('exiled');
     if (F('kuroJoined')) await say('Kuro watches him go. He does not bark.');
   }
   await say('Yuki', "We should take my marker down, niisan. It's bad luck, keeping a grave for the living.");
@@ -700,7 +700,7 @@ async function epilogue() {
 async function prologue() {
   await narrate([
     'The smoke reaches him before the news does.',
-    'Iga Province, the ninth year of Tenshō — 1581. For two hundred years the hidden clans of Iga have answered to no lord. Now the warlord Oda Nobunaga\'s armies wait at the borders like wolves around a fold.',
+    'Iga Province, late winter in the ninth year of Tenshō — 1581. For two hundred years the hidden clans of Iga have answered to no lord. Now the warlord Oda Nobunaga\'s armies wait at the borders like wolves around a fold.',
     'Kagenuma Ren, nineteen, runs the last ridge home with a sealed letter sewn into his collar and his father\'s orders in his head: deliver it, come straight back, tell no one.',
     'Below, in the valley where he was born, there are no lanterns. Only an orange smear where the village used to be — and crows, turning slowly over it, like ash that refuses to settle.',
   ]);
