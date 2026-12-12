@@ -28,7 +28,7 @@ const Fade = {
 };
 const fadeOut = (d = 0.5, c) => Fade.to(1, d, c || '#000');
 const fadeIn = (d = 0.5) => Fade.to(0, d);
-const Flash = { a: 0, col: '#fff', go(col, a = 0.8) { this.col = col; this.a = a; }, update(dt) { this.a = Math.max(0, this.a - dt * 2.5); }, draw() { if (this.a > 0) { ctx.globalAlpha = this.a; ctx.fillStyle = this.col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } } };
+const Flash = { a: 0, col: '#fff', go(col, a = 0.8) { this.col = col; this.a = a * (OPT.flash ? 0.22 : 1); }, update(dt) { this.a = Math.max(0, this.a - dt * 2.5); }, draw() { if (this.a > 0) { ctx.globalAlpha = this.a; ctx.fillStyle = this.col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } } };
 const Shake = { t: 0, mag: 0, off_: (() => { try { return localStorage.getItem('kagenuma_shake') === '0'; } catch (e) { return false; } })(),
   go(t = 0.3, m = 4) { if (this.off_) return; this.t = t; this.mag = m; }, update(dt) { this.t = Math.max(0, this.t - dt); }, off() { return this.t > 0 ? [R.f(-1, 1) * this.mag, R.f(-1, 1) * this.mag] : [0, 0]; } };
 
@@ -68,7 +68,8 @@ class Dialog extends Widget {
     super(); this.name = name; this.think = !!o.think; this.t = 0;
     const pk = name && PORTRAIT[name]; this.por = pk ? (typeof pk === 'function' ? pk() : pk) : null;
     this.italic = this.think || !name;
-    const lines = wrap(txt, VW - 24 - 30 - (this.por ? 60 : 0), 12, false, this.italic);
+    this.sz = OPT.text ? 14 : 12; this.lh = OPT.text ? 20 : 18;
+    const lines = wrap(txt, VW - 24 - 30 - (this.por ? 60 : 0), this.sz, false, this.italic);
     this.pages = []; for (let i = 0; i < lines.length; i += 3) this.pages.push(lines.slice(i, i + 3));
     this.pi = 0; this.ch = 0; this.tk = 0;
   }
@@ -116,7 +117,7 @@ class Dialog extends Widget {
     const col = this.think ? '#b8c8ec' : this.name ? '#ece4d0' : '#d8cfbc';
     this.pages[this.pi].forEach((ln, i) => {
       const s = ln.slice(0, Math.max(0, left)); left -= ln.length;
-      text(s, tx, y + 13 + i * 18, { size: 12, color: col, italic: this.italic });
+      text(s, tx, y + (OPT.text ? 9 : 13) + i * this.lh, { size: this.sz, color: col, italic: this.italic });
     });
     if (this.ch >= this.total() && !this.noArrow) { const b = Math.sin(this.t * 6) * 1.5; ctx.fillStyle = '#e2c87a'; ctx.beginPath(); ctx.moveTo(x + w - 20, y + h - 15 + b); ctx.lineTo(x + w - 11, y + h - 15 + b); ctx.lineTo(x + w - 15.5, y + h - 10 + b); ctx.fill(); }
     ctx.restore();
@@ -175,19 +176,19 @@ async function ask(name, txt, options, o = {}) {
 
 /* ----- Narration (full screen) ----- */
 class Narration extends Widget {
-  constructor(pages, o = {}) { super(); this.pages = pages; this.pi = 0; this.ch = 0; this.o = o; this.alpha = 0; this.lines = wrap(pages[0], 380, 13); }
+  constructor(pages, o = {}) { super(); this.pages = pages; this.pi = 0; this.ch = 0; this.o = o; this.alpha = 0; this.sz = OPT.text ? 15 : 13; this.lines = wrap(pages[0], 380, this.sz); }
   update(dt) {
     this.alpha = Math.min(1, this.alpha + dt * 2);
     const tot = this.lines.join('').length;
     if (this.ch < tot) { this.ch += dt * 40; if (Input.take('ok') || Input.take('cancel')) this.ch = tot; }
-    else if (Input.take('ok') || Input.take('cancel')) { this.pi++; Snd.sfx('cursor'); if (this.pi >= this.pages.length) this.finish(); else { this.ch = 0; this.lines = wrap(this.pages[this.pi], 380, 13); } }
+    else if (Input.take('ok') || Input.take('cancel')) { this.pi++; Snd.sfx('cursor'); if (this.pi >= this.pages.length) this.finish(); else { this.ch = 0; this.lines = wrap(this.pages[this.pi], 380, this.sz); } }
   }
   draw() {
     ctx.globalAlpha = this.o.bgAlpha != null ? this.o.bgAlpha : this.alpha; ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
     if (this.o.title) text(this.o.title, VW / 2, 34, { size: 13, align: 'center', color: '#a8946a', bold: true });
     let left = Math.floor(this.ch);
-    const y0 = VH / 2 - this.lines.length * 11;
-    this.lines.forEach((ln, i) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; text(s, VW / 2, y0 + i * 22, { size: 13, align: 'center', color: '#e0d8c4' }); });
+    const y0 = VH / 2 - this.lines.length * (this.sz + 9) / 2;
+    this.lines.forEach((ln, i) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; text(s, VW / 2, y0 + i * (this.sz + 9), { size: this.sz, align: 'center', color: '#e0d8c4' }); });
     if (this.ch >= this.lines.join('').length && Math.floor(G.time * 2) % 2 === 0) text('▼', VW / 2, VH - 30, { size: 9, align: 'center', color: '#8a7a5a' });
   }
 }

@@ -76,7 +76,7 @@ function useTech(p) {
     case 'stitch': Snd.sfx('throw'); G.proj.push({ x: p.x + dx * 6, y: p.y - 9, vx: dx * 300, vy: dy * 300, owner: 'player', kind: 'kunai', mult: 1.2, stun: true, life: 0.9, t: 0 }); break;
     case 'camellia': {
       const together = (G.party || []).some(c => c.kind === 'yuki' && !c.down) && F('yukiRevealed');
-      Flash.go('#c02030', 0.7); Shake.go(0.4, 3); Snd.sfx('crit'); G.hitstop = 0.35;
+      Flash.go('#c02030', 0.7); Shake.go(0.4, 3); Snd.sfx('crit'); G.hitstop = 0.2;
       banner(together ? 'Ren and Yuki strike as one — Tsubaki-otoshi!' : 'Tsubaki-otoshi!', '#f0a0b0');
       for (let i = 0; i < 40; i++) G.fx.push({ type: 'petal', x: R.f(0, VW) + G.cam.x, y: R.f(-20, VH) + G.cam.y, vx: R.f(-20, 20), vy: R.f(30, 70), t: 0, life: R.f(1, 2) });
       for (const e of G.ents) if (!e.dead && Math.abs(e.x - p.x) < VW / 2 + 20 && Math.abs(e.y - p.y) < VH / 2 + 20) damageEnemy(e, together ? 3.6 : 3.0, { heavy: true, critBonus: 0.15, noBlock: true });
@@ -190,8 +190,17 @@ function updateFx(dt) {
   for (const b of bannerMsgs) b.t += dt;
   while (bannerMsgs.length && bannerMsgs[0].t > 2.4) bannerMsgs.shift();
 }
+// Mark-of-the-Ninja style "last known position": a pale ghost where searching guards think you are
+function drawLastKnown(proj) {
+  const seen = [];
+  for (const e of G.ents) if (!e.dead && e.state === 'search' && e.lastSeen && !seen.some(s => Math.hypot(s.x - e.lastSeen.x, s.y - e.lastSeen.y) < 24)) seen.push(e.lastSeen);
+  if (!seen.length) return;
+  const a = 0.2 + 0.08 * Math.sin(G.time * 4);
+  for (const s of seen) { if (Math.hypot(s.x - G.pl.x, s.y - G.pl.y) < 24) continue; const [x, y] = proj(s.x, s.y); drawActor(renKey(), 'idle', 'down', 0, x, y, { tint: '#9cb4ff', alpha: a }); }
+}
 function combatDrawables(list, cx, cy) {
   const p = G.pl;
+  list.push({ y: -1e9, draw: () => drawLastKnown((x, y) => [x - cx, y - cy]) });
   let pt = null; if (p.flash > 0 && Math.floor(p.flash * 20) % 2 === 0) pt = '#ffffff';
   const pal = p.smokeT > 0 ? 0.45 : 1;
   list.push({ y: p.y, draw: () => {

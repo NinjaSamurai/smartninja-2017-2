@@ -415,7 +415,7 @@ function drawTitle() {
   ctx.beginPath(); ctx.moveTo(VW / 2 - 76 - lw, 120.5); ctx.lineTo(VW / 2 - 76, 120.5); ctx.moveTo(VW / 2 + 76, 120.5); ctx.lineTo(VW / 2 + 76 + lw, 120.5); ctx.stroke();
   text('Ashes of the Shinobi', VW / 2, 113, { size: 12, align: 'center', color: '#d6c194', italic: true });
   ctx.restore();
-  text('v5', VW - 8, VH - 14, { size: 8, align: 'right', color: 'rgba(200,190,170,.45)' });
+  text('v5.1', VW - 8, VH - 14, { size: 8, align: 'right', color: 'rgba(200,190,170,.45)' });
 }
 class PressStart extends Widget {
   update() { if (Input.take('ok') || Input.take('menu') || Input.take('cancel')) { Snd.unlock(); this.finish(); } }
@@ -427,28 +427,29 @@ async function titleScreen() {
   Music.play('title');
   while (true) {
     const save = hasSave();
-    const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Difficulty', right: G.flags.easy ? 'Easy' : 'Normal' }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
+    const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Difficulty', right: DIFF_NAMES[diffLv()] }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
       { x: VW / 2 - 75, y: 148, w: 150, cancel: false, index: save ? 1 : 0 });
     if (i === 0) {
       if (save) { const c = await ask(null, 'Start a new journey? Your recorded progress will be overwritten when you next save.', ['Begin', 'Back']); if (c !== 0) continue; }
-      const easy = !!G.flags.easy;
-      await fadeOut(1.0); Music.stop(); newGame(); G.flags.easy = easy; G.mode = 'black';
+      const dl = diffLv();
+      await fadeOut(1.0); Music.stop(); newGame(); setDiff(dl); G.mode = 'black';
       await run(prologue); return;
     }
     if (i === 1) { await fadeOut(0.6); if (loadGame()) { await fadeIn(0.6); toast('Welcome back.'); return; } }
-    if (i === 2) G.flags.easy = !G.flags.easy;
+    if (i === 2) { setDiff(diffLv() + 1); Snd.sfx('cursor'); toast(DIFF_TIPS[diffLv()]); }
     if (i === 3) Snd.setOn(!Snd.on);
     if (i === 4) await howToPlay();
   }
 }
 async function howToPlay() {
-  await say('Move with the arrow keys / WASD, the on-screen stick or a gamepad. Movement snaps to eight clean directions, so lining up a stone to push it is easy. Hold Shift to run — it drains stamina and it is loud. F / 忍 toggles sneaking: slow, quiet and hard to see.');
+  await say('Move with the arrow keys / WASD, a gamepad, or on a touch screen by putting your thumb anywhere on the left half — the stick appears under it and follows your thumb. Movement snaps to eight clean directions, so lining up a stone to push it is easy. Hold Shift to run — it drains stamina and it is loud. F / 忍 toggles sneaking: slow, quiet and hard to see.');
   await say('A (Z / Space): strike, talk, examine. Tap for a three-cut combo; hold and release for a spinning slash. B (X): tap with a direction to dodge-roll. Hold to guard — guard just before a blow lands to PARRY.');
   await say('Hits and parries fill an enemy\'s posture bar. When it breaks, or when you reach an unaware enemy from behind, press A for a deathblow. A red 危 means the attack cannot be blocked — roll.');
   await say('S (C): throw shuriken (1 Ki). T (V): use the technique or tool on your T slot. ☸ (R, Q / E or a shoulder button): the technique wheel — the action pauses while you choose.');
   await say('☰ (Esc / Tab): the pause menu. Items, Gear, Relics, Training, Journal, Map and Setup — switch tabs with Q / E or the shoulder buttons. Use healing items there, or set them on T for the heat of battle.');
   await say('Cut bushes and smash pots and crates for coins and healing. Push heavy stones by walking straight into them. Bombs break cracked walls. Hidden shrines and caves hold puzzles and treasure.');
   await say('Enemies that have not noticed you take double damage — triple from behind. Watch for tells: a red flash before a strike, a smoking aim line before a shot. Smoke makes them lose you.');
+  await say('The Setup tab has four difficulties (Story to Hard), larger dialogue text, reduced flashes, three lens looks, and touch-control size and opacity.');
   await say('Defeating foes grants experience. Each level raises your stats and gives 2 training points to spend in the Training tab. Pray at Jizō statues or stay at an inn to recover and record your journey.');
 }
 
@@ -496,7 +497,7 @@ function boot() {
   buildSprites();
   try { if (R3.T && R3.init()) R3.active = R3.want3d; } catch (e) { console.error(e); R3.active = false; }
   document.getElementById('world').style.display = R3.active ? 'block' : 'none';
-  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.flags && d.flags.easy) G.flags.easy = true; } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.flags) { if (d.flags.diff != null) setDiff(d.flags.diff); else if (d.flags.easy) setDiff(1); } } catch (e) {}
   requestAnimationFrame(frame);
   let auto = false; try { auto = sessionStorage.getItem('kagenuma_autoload') === '1'; sessionStorage.removeItem('kagenuma_autoload'); } catch (e) {}
   if (auto && loadGame()) { Fade.a = 1; Fade.to(0, 0.8); toast('Your journey continues.'); return; }

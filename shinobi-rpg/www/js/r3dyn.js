@@ -306,6 +306,7 @@
   /* ---------- overlay (text, markers) drawn on the 2D canvas ---------- */
   S.drawOverlay = function () {
     const sp = (x, y, h) => S.toScreen(x, y, h);
+    drawLastKnown((x, y) => sp(x, y, 0));
     for (const e of G.ents) {
       if (e.dead) continue;
       const [ex, top] = sp(e.x, e.y, 26 * e.scale + (e.z || 0)), [bx, by] = sp(e.x, e.y, 0);

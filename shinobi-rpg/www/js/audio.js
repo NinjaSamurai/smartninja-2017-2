@@ -291,6 +291,7 @@ const Snd = {
       case 'die': this.voice(R.f(170, 200), 70, 0.6, P({ v: 0.1 })); this.noise(0.25, P({ f: 300, v: 0.3, t: T + 0.35 })); break;
       case 'thud': this.noise(0.22, P({ f: 260, v: 0.4 })); this.tone(60, 0.25, P({ v: 0.25, slide: 0.6 })); break;
       case 'alert': this.voice(220, 280, 0.22, P({ v: 0.12, formants: [[800, 5], [1300, 7]] })); break;
+      case 'huh': this.voice(150, 205, 0.2, P({ v: 0.06, formants: [[520, 5], [950, 6]] })); break;
       case 'whistle': this.tone(1900, 0.18, P({ v: 0.08, slide: 1.3 })); this.tone(2400, 0.25, P({ v: 0.08, slide: 0.8, t: T + 0.2 })); break;
       case 'bark': [0, 0.17].forEach(dt => this.voice(420 * r, 300, 0.11, P({ t: T + dt, v: 0.14, formants: [[900, 4], [1600, 6]] }))); break;
       case 'growl': this.voice(95, 80, 0.5, P({ v: 0.08, formants: [[400, 3], [800, 4]] })); break;

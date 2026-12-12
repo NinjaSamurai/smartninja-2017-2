@@ -38,10 +38,10 @@ const R3 = (() => {
   const SKEY = 'kagenuma_gfx';
   function loadSettings() {
     const coarse = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
-    S.q = coarse ? 1 : 2;
-    try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) { if (d.q != null) S.q = clamp(d.q | 0, 0, 2); if (d.mode === '2d') S.want3d = false; } } catch (e) {}
+    S.q = coarse ? 1 : 2; S.lens = 1;
+    try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) { if (d.q != null) S.q = clamp(d.q | 0, 0, 2); if (d.mode === '2d') S.want3d = false; if (d.lens != null) S.lens = clamp(d.lens | 0, 0, 2); } } catch (e) {}
   }
-  S.saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify({ q: S.q, mode: S.want3d ? '3d' : '2d' })); } catch (e) {} };
+  S.saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify({ q: S.q, mode: S.want3d ? '3d' : '2d', lens: S.lens })); } catch (e) {} };
 
   /* ---------- helpers ---------- */
   S.col = h => new T.Color(h);
@@ -271,6 +271,9 @@ const R3 = (() => {
     scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => (m.needsUpdate = true)); });
     S.resize();
   };
+  // lens look: 0 Clean (crisp, no blur/grain), 1 Soft (default), 2 Cinematic (full bloom and tilt-shift)
+  S.LENS = [{ b: 0.35, t: 0, g: 0, v: 0.6 }, { b: 0.72, t: 0.55, g: 0.55, v: 0.85 }, { b: 1, t: 1, g: 1, v: 1 }];
+  S.setLens = l => { S.lens = clamp(l, 0, 2); S.saveSettings(); if (S.ok && S.envId) S.applyEnv(S.envId); };
   S.setQuality = q => { S.q = clamp(q, 0, 2); S.saveSettings(); if (S.ok) S.applyQuality(); };
   S.resize = function () {
     if (!S.ok) return;
@@ -325,18 +328,18 @@ const R3 = (() => {
     cave: { sun: '#6080a0', sunI: 0.2, sky: '#2a3c50', gnd: '#0a0e12', hemiI: 0.75, grade: '#a0c8e0', gradeAmt: 0.3, exp: 1.2, bloom: 0.9, thr: 0.68, bg: '#010203', water: ['#20485c', '#081620', '#2a4a5a'], light: 0.4 },
   };
   S.applyEnv = function (id) {
-    const e = Object.assign({}, S.ENV_DEF, S.ENV[id] || {});
-    S.env = e;
+    const e = Object.assign({}, S.ENV_DEF, S.ENV[id] || {}), L = S.LENS[S.lens == null ? 1 : S.lens];
+    S.env = e; S.envId = id;
     scene.background = new T.Color(e.bg);
     hemi.color.set(e.sky); hemi.groundColor.set(e.gnd); hemi.intensity = e.hemiI;
     sun.color.set(e.sun); sun.intensity = e.sunI;
     S.sunDirW = S.dirToWorld(e.sunDir[0], e.sunDir[1], e.sunDir[2]);
     scene.fog = e.fog ? new T.FogExp2(e.fog[0], e.fog[1]) : null;
     renderer.toneMappingExposure = e.exp;
-    if (bloomPass) { bloomPass.strength = e.bloom; bloomPass.threshold = e.thr; bloomPass.radius = 0.5; }
+    if (bloomPass) { bloomPass.strength = e.bloom * L.b; bloomPass.threshold = e.thr + (1 - L.b) * 0.08; bloomPass.radius = 0.5; }
     if (finalPass) {
       const u = finalPass.uniforms;
-      u.uGrade.value.set(e.grade); u.uGradeAmt.value = e.gradeAmt; u.uSat.value = e.sat; u.uCon.value = e.con; u.uVig.value = e.vig; u.uClouds.value = e.clouds; u.uTilt.value = e.tilt;
+      u.uGrade.value.set(e.grade); u.uGradeAmt.value = e.gradeAmt; u.uSat.value = e.sat; u.uCon.value = e.con; u.uVig.value = e.vig * L.v; u.uClouds.value = e.clouds; u.uTilt.value = e.tilt * L.t; u.uGrain.value = 0.035 * L.g;
     }
   };
   S.updateSun = function () {

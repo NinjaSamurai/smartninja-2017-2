@@ -45,7 +45,7 @@ The route runs through five chapters and an epilogue: the burned village → Iga
 - Training.
 - Journal.
 - Map: a live map showing chests, exits and your party.
-- Setup: volume sliders, graphics, blood and screen shake.
+- Setup: volume sliders, difficulty, text size, flashes, graphics and lens look, blood, screen shake, touch-control size and opacity.
 - Works with both touch and keys.
 
 **Dialogue:** pixel portraits and an animated name plate. Ren's thoughts are shown in their own style.
@@ -57,6 +57,14 @@ The route runs through five chapters and an epilogue: the burned village → Iga
 - Strings and choir pads, physically modelled koto and shamisen, shakuhachi, taiko and temple bells.
 - A mixer with ducking, a glue compressor and a limiter.
 - The music goes muffled behind the pause menu, and a heartbeat plays at low health.
+
+**Research-driven polish (v5.1):**
+- Floating touch stick: it appears where your thumb lands and follows it if it drifts. Touch controls have adjustable size and opacity.
+- Four difficulties, from Story (for the tale alone) to Hard.
+- Optional large dialogue text and reduced flashing.
+- Lens effects: Clean, Soft (the default) or Cinematic. This answers the common HD-2D complaint about too much bloom and blur.
+- Stealth readability: guards make a soft "hm?" the moment they grow suspicious. A pale ghost marks where searching guards last saw you.
+- Hit-stop tuned to typical action-game ranges, roughly 50–200 ms.
 
 ## Gameplay
 - **Combat:**
@@ -78,7 +86,7 @@ The route runs through five chapters and an epilogue: the burned village → Iga
   - **Tsubaki**, a masked kunoichi, joins in Chapter III. She fights, throws shuriken, heals you and keeps a secret.
 - **Side content:** five side quests, puzzle dungeons, breakables and seven distinct swords.
 
-**Controls:** keyboard, touch (analog stick plus A/B/S/T/☸/忍 buttons) and gamepad.
+**Controls:** keyboard, touch (floating stick on the left half, plus A/B/S/T/☸/忍 buttons) and gamepad.
 - Keyboard:
   - Arrows/WASD: move.
   - Shift: run.

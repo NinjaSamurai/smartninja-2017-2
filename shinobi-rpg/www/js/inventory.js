@@ -127,6 +127,7 @@ function equipItem(slot, id) {
   return true;
 }
 
+const DIFF_TIPS = ['Story: enemies are weak and slow to notice you — for the tale alone.', 'Easy: gentler fights and more forgiving guards.', 'Normal: the intended balance.', 'Hard: tougher, sharper-eyed enemies who hit harder.'];
 /* ---------- the pause screen ---------- */
 class PauseScreen extends Widget {
   constructor(tab) {
@@ -542,13 +543,18 @@ class PauseScreen extends Widget {
       { id: 'master', label: 'Master volume', slider: Snd.vol.master },
       { id: 'music', label: 'Music', slider: Snd.vol.music },
       { id: 'sfx', label: 'Effects & ambience', slider: Snd.vol.sfx },
+      { id: 'diff', label: 'Difficulty', val: DIFF_NAMES[diffLv()] },
+      { id: 'text', label: 'Dialogue text', val: OPT.text ? 'Large' : 'Normal' },
+      { id: 'flash', label: 'Bright flashes', val: OPT.flash ? 'Reduced' : 'Full' },
       { id: 'blood', label: 'Blood', val: G.flags.noBlood ? 'Off' : 'On' },
     ];
     if (typeof R3 !== 'undefined' && R3.ok) {
       r.push({ id: 'mode', label: 'Graphics', val: R3.want3d ? 'HD-2D 3D' : 'Classic 2D' });
       if (R3.want3d) r.push({ id: 'qual', label: 'Quality', val: ['Low', 'Medium', 'High'][R3.q] });
+      if (R3.want3d) r.push({ id: 'lens', label: 'Lens effects', val: ['Clean', 'Soft', 'Cinematic'][R3.lens == null ? 1 : R3.lens] });
     } else r.push({ id: 'none', label: 'Graphics', val: 'Classic 2D (no WebGL2)' });
     r.push({ id: 'shake', label: 'Screen shake', val: Shake.off_ ? 'Off' : 'On' });
+    if (Input.touch) { r.push({ id: 'tsize', label: 'Touch controls size', val: ['Small', 'Medium', 'Large'][OPT.tsize] }); r.push({ id: 'topac', label: 'Touch controls opacity', val: ['Faint', 'Normal', 'Solid'][OPT.topac] }); }
     r.push({ id: 'quit', label: 'Quit to title', danger: true });
     return r;
   }
@@ -566,7 +572,10 @@ class PauseScreen extends Widget {
   sysAdj(row, d) {
     if (row.slider != null) { Snd.setVol(row.id, clamp(Math.round(row.slider * 10 + d) / 10, 0, 1)); Snd.sfx('cursor'); }
     else if (row.id === 'qual') { R3.setQuality(clamp(R3.q + d, 0, 2)); Snd.sfx('cursor'); }
-    else if (['blood', 'mode', 'shake'].includes(row.id)) this.sysAct(row);
+    else if (row.id === 'lens') { R3.setLens(clamp((R3.lens == null ? 1 : R3.lens) + d, 0, 2)); Snd.sfx('cursor'); }
+    else if (row.id === 'diff') { setDiff(clamp(diffLv() + d, 0, 3)); Snd.sfx('cursor'); this.say(DIFF_TIPS[diffLv()]); }
+    else if (row.id === 'tsize' || row.id === 'topac') { OPT[row.id] = clamp(OPT[row.id] + d, 0, 2); saveOpt(); Snd.sfx('cursor'); }
+    else if (['blood', 'mode', 'shake', 'text', 'flash'].includes(row.id)) this.sysAct(row);
   }
   sysAct(row) {
     switch (row.id) {
@@ -576,6 +585,11 @@ class PauseScreen extends Widget {
         break;
       case 'master': case 'music': case 'sfx': this.sysAdj(row, row.slider >= 1 ? -10 : 1); break;
       case 'blood': G.flags.noBlood = !G.flags.noBlood; Snd.sfx('cursor'); break;
+      case 'text': OPT.text = OPT.text ? 0 : 1; saveOpt(); Snd.sfx('cursor'); this.say(OPT.text ? 'Dialogue and narration use larger text.' : 'Dialogue text at normal size.'); break;
+      case 'flash': OPT.flash = OPT.flash ? 0 : 1; saveOpt(); Snd.sfx('cursor'); this.say(OPT.flash ? 'Bright full-screen flashes are toned down.' : 'Full flashes restored.'); break;
+      case 'diff': setDiff(diffLv() + 1); Snd.sfx('cursor'); this.say(DIFF_TIPS[diffLv()]); break;
+      case 'lens': R3.setLens(((R3.lens == null ? 1 : R3.lens) + 1) % 3); Snd.sfx('cursor'); this.say(['Clean: crisp image, no blur or grain.', 'Soft: gentle bloom and depth of field.', 'Cinematic: full bloom, tilt-shift and grain.'][R3.lens]); break;
+      case 'tsize': case 'topac': OPT[row.id] = (OPT[row.id] + 1) % 3; saveOpt(); Snd.sfx('cursor'); break;
       case 'shake': Shake.off_ = !Shake.off_; try { localStorage.setItem('kagenuma_shake', Shake.off_ ? '0' : '1'); } catch (e) {} Snd.sfx('cursor'); break;
       case 'mode':
         R3.want3d = !R3.want3d; R3.saveSettings(); R3.active = R3.want3d;
@@ -594,10 +608,14 @@ class PauseScreen extends Widget {
     await fadeOut(0.6); Music.stop(); location.reload(); await new Promise(() => {});
   }
   d_system() {
-    const rows = this.sysRows(), w = Math.min(360, VW - 40), x0 = (VW - w) / 2, y0 = 34, rh = 21, h = Math.min(VH - y0 - 8, rows.length * rh + 30);
+    const rows = this.sysRows(), w = Math.min(360, VW - 40), x0 = (VW - w) / 2, y0 = 34, rh = 20, h = Math.min(VH - y0 - 8, rows.length * rh + 30);
     uiPanel(x0, y0, w, h, 'System', '設定');
+    const vis = Math.max(1, Math.floor((h - 26) / rh)), top = this.sysTop = clamp(this.sysTop || 0, Math.max(0, this.c.system - vis + 1), Math.min(this.c.system, Math.max(0, rows.length - vis)));
+    if (top > 0) { text('▲', x0 + w / 2, y0 + 3, { size: 8, align: 'center', color: UIC.gold2 }); this.hit(x0 + w / 2 - 30, y0, 60, 12, () => { this.c.system = Math.max(0, top - 1); }); }
+    if (top + vis < rows.length) { text('▼', x0 + w / 2, y0 + h - 11, { size: 8, align: 'center', color: UIC.gold2 }); this.hit(x0 + w / 2 - 30, y0 + h - 13, 60, 13, () => { this.c.system = Math.min(rows.length - 1, top + vis); }); }
     rows.forEach((r, j) => {
-      const y = y0 + 14 + j * rh, sel = j === this.c.system;
+      if (j < top || j >= top + vis) return;
+      const y = y0 + 14 + (j - top) * rh, sel = j === this.c.system;
       if (sel) { ctx.fillStyle = 'rgba(216,196,138,.10)'; rrect(x0 + 8, y - 3, w - 16, rh - 2, 3); ctx.fill(); this.target(x0 + 8, y - 3, w - 16, rh - 2); }
       text(r.label, x0 + 18, y + 1, { size: 10, bold: sel, color: r.danger ? '#e8a090' : sel ? UIC.gold2 : UIC.txt });
       if (r.slider != null) {

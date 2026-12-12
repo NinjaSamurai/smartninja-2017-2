@@ -13,7 +13,7 @@ const MAX_TOKENS = 2;
 
 function spawnEnemy(id, x, y, o = {}) {
   const d = ENEMIES[id];
-  const hpS = Math.round(d.hp * (d.boss ? 4 : 2.2) * (G.flags.easy ? 0.75 : 1));
+  const hpS = Math.round(d.hp * (d.boss ? 4 : 2.2) * diffK('ehp'));
   const e = Object.assign({}, d, { id, x, y, vx: 0, vy: 0, maxhp: hpS, hp: hpS, st: {}, dir: 'down', state: 'idle', t: 0, cool: R.f(0.4, 1.2), af: 0, flash: 0, z: 0,
     home: [x, y], wt: R.f(0, 2), alpha: 1, poiseT: 0, fight: !!o.fight, aware: 0, posture: 0, postureT: 0, mass: d.boss ? 4 : 1 });
   e.scale = d.scale || 1; e.rad = 7 * e.scale; e.r = d.scale > 1 ? 8 : 5; e.reach = (d.reach || 20); e.sight = d.beast ? 150 : 130;
@@ -25,6 +25,8 @@ function spawnEnemy(id, x, y, o = {}) {
   return e;
 }
 function inCombat(e) { return ['alert', 'combat', 'wind', 'act', 'rec', 'guard', 'dodge', 'hurt', 'stagger', 'flee'].includes(e.state); }
+// a soft, positioned "hm?" the moment a guard grows suspicious — the player always knows what tipped them off
+function huh(e) { if (e.beast || (e.huhT && G.time - e.huhT < 4)) return; e.huhT = G.time; Snd.sfx('huh', { x: e.x, y: e.y }); }
 function alertEnemy(e, spread = true) {
   if (e.dead || e.state === 'blind' || e.state === 'executed' || e.state === 'broken') return;
   if (!inCombat(e)) {
@@ -110,7 +112,7 @@ function damageEnemy(e, mult, o = {}) {
       beginMove(e, cm, targetFor(e)); if (e.state === 'wind') e.windT = 0.32;
     }
   }
-  G.hitstop = Math.max(G.hitstop, crit ? 0.07 : 0.04);
+  G.hitstop = Math.max(G.hitstop, crit ? 0.09 : 0.055);
   if (e.hp <= 0) { killEnemy(e); return true; }
   checkPosture(e);
   if (!e.boss && !e.fled && e.hp < e.maxhp * 0.25 && Math.random() < 0.45 && e.state !== 'broken') { e.fled = true; e.state = 'flee'; e.t = 0; e.token = false; }
@@ -369,16 +371,16 @@ function updateEnemy(e, dt, vis) {
   if (!inCombat(e) && e.state !== 'blind' && e.state !== 'broken' && e.state !== 'executed') {
     const s = sees(e, vis);
     if (s > 0) {
-      e.aware += dt * (0.9 + 2.2 * s) * (G.flags.easy ? 0.7 : 1); e.lastSeen = { x: p.x, y: p.y };
+      e.aware += dt * (0.9 + 2.2 * s) * diffK('aware'); e.lastSeen = { x: p.x, y: p.y };
       if (e.aware >= 1) alertEnemy(e);
-      else if (e.aware > 0.25 && (e.state === 'idle' || e.state === 'patrol' || e.state === 'search')) { e.state = 'suspicious'; e.t = 0; e.lastHeard = null; }
+      else if (e.aware > 0.25 && (e.state === 'idle' || e.state === 'patrol' || e.state === 'search')) { e.state = 'suspicious'; e.t = 0; e.lastHeard = null; huh(e); }
     } else e.aware = Math.max(0, e.aware - dt * 0.18);
     for (const n of G.noises) {
       const dd = Math.hypot(n.x - e.x, n.y - e.y); if (dd > n.r) continue;
       if (n.src === 'whistle' || n.src === 'gun' || n.src === 'boss') { alertEnemy(e, false); e.lastSeen = { x: G.pl.x, y: G.pl.y }; break; }
       if (n.src === 'player' && n.r >= 90 && dd < n.r * 0.5) { alertEnemy(e); break; }
       e.aware = Math.max(e.aware, n.src === 'clash' ? 0.7 : 0.35); e.lastHeard = { x: n.x, y: n.y };
-      if (e.state !== 'suspicious') { e.state = 'suspicious'; e.t = 0; }
+      if (e.state !== 'suspicious') { e.state = 'suspicious'; e.t = 0; huh(e); }
     }
   }
   // physics

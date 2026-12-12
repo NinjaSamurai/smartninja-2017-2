@@ -292,7 +292,7 @@ function hurtPlayer(src, mult, o = {}) {
   const [fx, fy] = DV[p.dir], tdx = sxp - p.x, tdy = syp - p.y, td = Math.hypot(tdx, tdy) || 1;
   const frontal = (tdx * fx + tdy * fy) / td > 0.1;
   const atk = (src.atk || 20) * (src.enraged ? 1.15 : 1);
-  let raw = Math.max(1 + atk * 0.15, atk * 2 * mult - pDef()) * R.f(0.9, 1.1) * (G.flags.easy ? 0.6 : 1);
+  let raw = Math.max(1 + atk * 0.15, atk * 2 * mult - pDef()) * R.f(0.9, 1.1) * diffK('dmg');
   if (p.state === 'guard' && frontal && !o.unblockable) {
     if (p.parryOK && p.guardT < 0.2) {
       Snd.sfx('parry', { x: p.x, y: p.y }); G.slowmo = 0.3; G.slowmoT = 0.25; Flash.go('#ffffff', 0.25);
