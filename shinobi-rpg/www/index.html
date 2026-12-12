@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kagenuma: Ashes of the Shinobi</title>
+<meta name="theme-color" content="#000000">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+#world{display:block;position:fixed;left:0;top:0}
+#game{display:block;position:fixed;left:0;top:0;z-index:1}
+#touch{z-index:2;position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;--ts:1;opacity:.75}
+#stickzone{position:absolute;left:0;top:22vh;width:48vw;bottom:0;pointer-events:auto;touch-action:none}
+#dpad{position:absolute;left:3vmin;bottom:4vmin;width:calc(36vmin*var(--ts));height:calc(36vmin*var(--ts));border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(220,200,150,.22);pointer-events:auto;touch-action:none}
+#dpad .knob{position:absolute;left:34%;top:34%;width:32%;height:32%;border-radius:50%;background:rgba(220,200,150,.25)}
+.btn{position:absolute;width:calc(16vmin*var(--ts));height:calc(16vmin*var(--ts));border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(220,200,150,.3);color:rgba(240,225,190,.75);font:bold calc(5.5vmin*var(--ts)) Georgia,serif;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
+.btn.on{background:rgba(220,200,150,.35)}
+#btnA{right:4vmin;bottom:calc(15vmin*var(--ts));width:calc(18vmin*var(--ts));height:calc(18vmin*var(--ts))}
+#btnB{right:calc(24vmin*var(--ts));bottom:4vmin}
+#btnS{right:calc(24vmin*var(--ts));bottom:calc(23vmin*var(--ts))}
+.btn.sm{width:calc(13vmin*var(--ts));height:calc(13vmin*var(--ts));font-size:calc(4.5vmin*var(--ts))}
+#btnT{right:6vmin;bottom:calc(36vmin*var(--ts))}
+#btnW{right:calc(24vmin*var(--ts));bottom:calc(40vmin*var(--ts))}
+#btnN{left:5vmin;bottom:calc(44vmin*var(--ts))}
+#btnM{right:4vmin;top:4vmin;width:calc(11vmin*var(--ts));height:calc(11vmin*var(--ts));font-size:calc(4.5vmin*var(--ts))}
+#dpad.live{background:rgba(255,255,255,.1)}
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+<canvas id="game"></canvas>
+<div id="touch">
+  <div id="stickzone"></div>
+  <div id="dpad"><div class="knob"></div></div>
+  <div class="btn" id="btnA">A</div>
+  <div class="btn" id="btnB">B</div>
+  <div class="btn sm" id="btnS">S</div>
+  <div class="btn sm" id="btnT">T</div>
+  <div class="btn sm" id="btnW">&#9784;</div>
+  <div class="btn sm" id="btnN">&#24525;</div>
+  <div class="btn" id="btnM">&#9776;</div>
+</div>
+<script src="vendor/three.bundle.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/data.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/inventory.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/player.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/companions.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/r3core.js"></script>
+<script src="js/r3world.js"></script>
+<script src="js/r3dyn.js"></script>
+<script src="js/story.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
