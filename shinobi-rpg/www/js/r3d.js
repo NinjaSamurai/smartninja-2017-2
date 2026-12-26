@@ -29001,12 +29001,16 @@ void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); 
       if (!force && this.lastC && this.lastC.distanceToSquared(c) < 0.64) return;
       this.lastC = (this.lastC || new V()).copy(c);
       const s = new Sphere();
-      const L = U.uSunDir.value;
+      const L = U.uSunDir.value, LN = this.lane, lx = LN ? LN[2] - LN[0] : 0, lz = LN ? LN[3] - LN[1] : 0, l2 = lx * lx + lz * lz + 1e-6;
       for (const p of this.sp) {
         let k = 0;
         const a = p.src;
         for (let i = 0; i < p.n; i++) {
           const o = i * 8, sc = a[o + 4];
+          if (LN && !p.tree && p.h * sc > 0.45) {
+            const q = Math.min(1, Math.max(0, ((a[o] - LN[0]) * lx + (a[o + 2] - LN[1]) * lz) / l2));
+            if (Math.hypot(a[o] - LN[0] - lx * q, a[o + 2] - LN[1] - lz * q) < 0.35 + 0.15 * q + p.r * sc * 0.8 + (p.h * sc > 1 ? 0.55 * Math.min(1, q * 3) : 0)) continue;
+          }
           const hh = p.h * sc * 0.5;
           s.center.set(a[o], a[o + 1] + hh, a[o + 2]);
           s.radius = Math.hypot(hh, p.r * sc) + 1;
@@ -30449,7 +30453,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       S4.blob(X2, Z, 0.24, 0.42);
     },
     biwa(S4, q, X2, y2, Z) {
-      S4.pr.add("biwa", X2 - 0.75, y2, Z, { ry: -0.5 });
+      S4.pr.add("bundle", X2 - 0.75, y2, Z - 0.1, { ry: -0.5 });
     },
     cloth(S4, q, X2, y2, Z) {
       S4.pr.add("laundry", X2, y2, Z, { ry: -0.12 });
@@ -30964,8 +30968,15 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     villager2: { m: "man", pal: { 1: "3c4a48", 2: "5a7a70", 3: "b0a890", 4: "2a2a24", 7: "2a2320" } },
     informant: { m: "man", pal: { 1: "3a3844", 2: "62607a", 3: "9a96a4", 4: "8a3a2c" } },
     woman: { m: "woman" },
-    woman2: { m: "woman", pal: { 2: "4c6288", 3: "e0dcd0", 4: "c89c58", 8: "7a3a24", 13: "a03c30" } },
-    innkeep: { m: "woman", pal: { 2: "6e3c62", 3: "ece2d2", 4: "e4cc92", 8: "3a5a4a", 13: "c8a050" } },
+    woman2: { m: "haru", pal: { 2: "4a5c78", 3: "c8c0ac", 4: "7a5a34", 5: "8c8674" } },
+    innkeep: { m: "innkeep" },
+    haru: { m: "haru" },
+    mother: { m: "mother" },
+    miko: { m: "miko" },
+    clerk: { m: "clerk" },
+    hoshi: { m: "hoshi", blind: 1 },
+    kasafoe: { m: "pilgrim", w: "nin", st: "one", pal: { 18: "5a3c22", 19: "3a2414", 16: "c0c4ca" } },
+    gunboy: { m: "youth", w: "gun", st: "gun", pal: { 16: "6a6c74", 17: "8a6c34", 19: "5a3420", 18: "b8a070" } },
     oldwoman: { m: "oldwoman", hunch: 0.62 },
     child: { m: "child" },
     merchant: { m: "merchant" },
@@ -30990,6 +31001,8 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     gensai: { m: "gensai", w: "kat", sh: "kats", st: "two", pal: { 18: "4a0f1a", 17: "b8903e", 19: "2a0810", 16: "d8dce4" } },
     dead: { m: "man" }
   };
+  var SKIRT = { woman: 1, haru: 1, mother: 1, innkeep: 1, miko: 1, clerk: 1, hoshi: 1, merchant: 1, priest: 1, oldwoman: 1, magistrate: 1, pilgrim: 1 };
+  var FORMAL = { woman: 1, oldwoman: 1, haru: 1, mother: 1, innkeep: 1, miko: 1 };
   var DET = [
     // per material: detail scale, normal strength, base roughness multiplier, spec, sheen, sss, metal
     [5, 0.5, 0.62, 0.7, 0, 0.45, 0],
@@ -31190,6 +31203,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
   var pB = new Pose();
   var pC = new Pose();
   var pU = new Pose();
+  var pD = new Pose();
   var q4 = new Float32Array(4);
   var v3 = [0, 0, 0];
   var Actor = class {
@@ -31440,10 +31454,18 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
         r("neck_01", -hu * 0.35);
         r("Head", -hu * 0.4);
       }
-      if ((L.m === "woman" || L.m === "oldwoman") && !act) {
+      if (SKIRT[L.m] && !act && s.idle !== "arms") {
+        this.ab = damp(this.ab || 0, v < 0.3 && s.idle !== "formal" ? 1 : 0, 6, dt2);
+        if (this.ab > 0.01) {
+          const q = (window.__ab || 0.17) * this.ab, F2 = [sin4(this.yaw), 0, cos4(this.yaw)];
+          sk.turn(po, b.upperarm_r, qaxis(F2[0], 0, F2[2], -q));
+          sk.turn(po, b.upperarm_l, qaxis(F2[0], 0, F2[2], q));
+        }
+      }
+      if (FORMAL[L.m] && !act) {
         this.robe = damp(this.robe || 0, s.idle === "formal" && v < 0.3 ? 1 : 0, 6, dt2);
         if (this.robe > 0.01) {
-          const e = this.robe, w2 = window.__rb || [-0.1, 0.22];
+          const e = this.robe, w2 = [-0.1, 0.22];
           sk.turn(po, b.upperarm_r, qaxis(R[0], 0, R[2], w2[0] * e));
           sk.turn(po, b.lowerarm_r, qaxis(0, 1, 0, w2[1] * e));
         }
@@ -31525,7 +31547,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
       d("bo", M.bo + T3 * 0.22 * max4(0, sin4(t2.k * 2.3)), 9);
       d("mo", M.mo + pu, T3 ? 16 : 7);
       d("lu0", M.lu + max4(0, t2.y) * 0.9, 12);
-      f.lu = f.lu0 + (1.02 - f.lu0) * (M.shut ? 0 : bl);
+      f.lu = this.L.blind ? 1 : f.lu0 + (1.02 - f.lu0) * (M.shut ? 0 : bl);
       this.sk.face(h, F, f);
     }
     stancePose(o) {
@@ -31536,7 +31558,17 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     idlePose(s, o, idle) {
       const cl = this.cl, t2 = U.uTime.value + this.rnd;
       if (this.cbt > 0.98 && !idle) return this.stancePose(o);
-      cl.sample(idle || "idle", t2 * (s.idleR || 0.85), o);
+      const id = idle || "idle";
+      if (id !== this.idn) {
+        this.idp = this.idn;
+        this.idn = id;
+        this.idk = this.idp ? 1 : 0;
+      }
+      cl.sample(id, t2 * (s.idleR || 0.85), o);
+      if (this.idk > 2e-3) {
+        this.idk = damp(this.idk, 0, 2.6, 0.016);
+        if (this.idp !== "stance") o.blend(cl.sample(this.idp, t2 * (s.idleR || 0.85), pD), this.idk);
+      }
       if (this.cbt > 0.01 && !s.idle) o.blend(this.stancePose(pC), this.cbt);
       return o;
     }
@@ -31553,6 +31585,18 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     weapon(dt2, s, v, A2) {
       const L = this.L, sk = this.sk, po = this.po, b = this.rig.bi;
       const P3 = this.wP || (this.wP = [0, 0, 0]), Q3 = this.wQ || (this.wQ = new Float32Array(4));
+      this.hoK = damp(this.hoK || 0, s.hold ? 1 : 0, 6, dt2);
+      if (s.hold) this.ho = s.hold;
+      if (this.hoK > 0.01 && this.ho) {
+        const q = new Float32Array(4), g2 = new Float32Array(4), yw = this.yaw, fx = sin4(yw), fz = cos4(yw), kh = this.rig.h / 1.74;
+        for (const [h, t2, m] of [["r", this.ho.r, -1], ["l", this.ho.l, 1]]) {
+          if (!t2) continue;
+          sk.gripWorld(h, P3, g2);
+          qmul(q, 0, qaxis(fz, 0, -fx, t2[3]), 0, g2, 0);
+          if (t2[4]) qmul(q, 0, qaxis(0, 1, 0, t2[4]), 0, q.slice(), 0);
+          sk.armIK(po, h, [s.x + (fz * t2[0] + fx * t2[2]) * kh, s.y + t2[1] * kh, s.z + (-fx * t2[0] + fz * t2[2]) * kh], q, this.hoK, [m * 0.7, -1, -0.3]);
+        }
+      }
       if (!this.wn) {
         this.wk = 0;
         return;
@@ -33239,7 +33283,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     }
     return best ? atan24(best[0] - p.x, best[1] - p.y) : null;
   };
-  var IDLES = { merchant: ["arms", "idle"], villager: ["idle", "arms"], villager2: ["arms", "idle"], informant: ["arms"], woman: ["idle", "formal"], woman2: ["formal", "idle"], innkeep: ["formal"], priest: ["formal"], magistrate: ["formal"], child: ["idle"], oldwoman: ["idle"], monk_npc: ["idle"], gonbei: ["arms", "idle"] };
+  var IDLES = { merchant: ["arms", "idle"], villager: ["idle", "arms"], villager2: ["arms", "idle"], informant: ["arms"], woman: ["idle", "formal"], woman2: ["formal", "idle"], haru: ["idle", "formal"], mother: ["idle"], miko: ["formal"], clerk: ["formal", "idle"], innkeep: ["formal", "idle"], priest: ["formal"], magistrate: ["formal"], child: ["idle"], oldwoman: ["idle"], monk_npc: ["idle"], gonbei: ["arms", "idle"] };
   function talker() {
     for (let i = UI.stack.length - 1; i >= 0; i--) {
       const w = UI.stack[i];
@@ -33251,7 +33295,16 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
   function speaker(D2) {
     const sk = D2 && D2.por;
     let near = null, nd = 1e9;
-    if (sk) {
+    if (D2 && D2.name) {
+      for (const n2 of G.map.npcs) if (n2.as === D2.name && visibleNpc(n2)) {
+        const d = hypot6(n2.px - G.pl.x, n2.py - G.pl.y) - (n2 === G.talkN ? 40 : 0);
+        if (d < nd) {
+          nd = d;
+          near = n2;
+        }
+      }
+    }
+    if (sk && !near) {
       for (const n2 of G.map.npcs) if (visibleNpc(n2) && n2.spr === sk) {
         const d = hypot6(n2.px - G.pl.x, n2.py - G.pl.y);
         if (d < nd) {
@@ -33273,7 +33326,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     }
     return S3.spk = near;
   }
-  var TEMPER = { ren: "calm", yuki: "calm", yuki_mask: "grim", sota: "calm", gonbei: "warm", woman: "warm", innkeep: "warm", oldwoman: "warm", merchant: "warm", child: "warm", priest: "calm", smith: "calm", monk_npc: "calm", gensai: "grim", magistrate: "grim", crow2: "grim", samurai: "grim", ashigaru: "grim", gate_guard: "grim", bandit: "grim", tozo: "anger", hanzaki: "anger" };
+  var TEMPER = { ren: "calm", yuki: "calm", yuki_mask: "grim", sota: "calm", gonbei: "warm", woman: "warm", haru: "sad", mother: "sad", woman2: "sad", miko: "calm", clerk: "calm", hoshi: "warm", gunboy: "sad", innkeep: "warm", oldwoman: "warm", merchant: "warm", child: "warm", priest: "calm", smith: "calm", monk_npc: "calm", gensai: "grim", magistrate: "grim", crow2: "grim", samurai: "grim", ashigaru: "grim", gate_guard: "grim", bandit: "grim", tozo: "anger", hanzaki: "anger" };
   var HARD = { gensai: 1, magistrate: 1, crow: 1, crow2: 1, samurai: 1, oda_officer: 1, ashigaru: 1, gate_guard: 1, gunner: 1, bandit: 1, looter: 1, tozo: 1, ronin: 1, monk: 1, hanzaki: 1 };
   function mood(D2, spr) {
     if (D2.mk === D2.pi && D2.ms === spr) return D2.mood;
@@ -33307,7 +33360,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     const L = GEST[spr] || GEST[""], c = L[(S3.gn + (D2.name || "").length) % L.length];
     if (!c || c === "formal2") return null;
     const d = S3.st.cl.c[c].d, t2 = S3.time - S3.g0;
-    return { k: "g" + c, c, t: ONCE[c] ? min6(d * 0.8, t2 * ONCE[c]) : t2 * 0.9 % d, fade: 0.38, out: 0.45, upper: up, look: 1 };
+    return { k: "g" + c, c, mix: c === "interact" ? ["idle", S3.time * 0.8 % 2, 0.52] : null, t: ONCE[c] ? min6(d * 0.8, t2 * ONCE[c]) : t2 * 0.9 % d, fade: 0.38, out: 0.45, upper: up, look: 1 };
   }
   function planted(a) {
     if (!a._pl) {
@@ -33325,12 +33378,14 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     const ax = (v.sp[0] - c.x) / f, az = (v.sp[2] - c.z) / f, q = (x - c.x) * ax + (z - c.z) * az;
     return q > -0.8 && abs6((x - c.x) * az - (z - c.z) * ax) < q * 0.5 + 0.9;
   };
+  var HOLD = { lute: { p: "biwa", at: [-0.22, 0.52, 0.2], rx: -0.12, rz: -0.8, r: [-0.13, 0.65, 0.3, -1, 0.5], l: [0.27, 1, 0.16, -1.7] }, basket: { p: "basket", at: [0, 0.94, 0.31], r: [-0.25, 0.97, 0.28, -1.25], l: [0.25, 0.97, 0.28, -1.25] } };
+  var HAND = { hoshi: "lute", mother: "basket" };
   function npcs(dt2) {
     const D2 = talker(), near = speaker(D2);
     for (const n2 of G.map.npcs) {
       if (!visibleNpc(n2)) continue;
       const x = n2.px * K3, z = n2.py * K3;
-      if (hypot6(x - S3.f.x, z - S3.f.z) > 30) continue;
+      if (hypot6(x - S3.f.x, z - S3.f.z) > 30 || D2 && n2 !== near && n2.pose !== "dead" && inLens({ x: n2.px, y: n2.py })) continue;
       if (n2.poseIf) n2.pose = n2.poseIf();
       let touch = 0;
       if (n2.touch) {
@@ -33352,12 +33407,14 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
       const dv = DV[n2.dir || "down"];
       s.yaw = yawOf(atan24(dv[1], dv[0]));
       s.turn = 7;
+      const ho = HOLD[n2.hold || HAND[n2.spr]];
+      if (ho && n2.pose !== "dead") s.hold = ho;
       if (n2 === near && D2 && !n2.mv && hypot6(n2.px - G.pl.x, n2.py - G.pl.y) < 60 && n2.pose !== "dead") s.yaw = atan24(G.pl.x - n2.px, G.pl.y - n2.py);
       const look = LOOK[n2.spr] || {};
       s.st = "relax";
       s.out = !look.sh;
-      const lst = IDLES[n2.spr] || ["idle"], h = hash2(n2.x0, n2.y0);
-      s.idle = lst[floor3(h * lst.length)];
+      const lst = IDLES[n2.spr] || ["idle"], h = hash2(n2.x0 + memo(n2).id * 3.7, n2.y0);
+      s.idle = lst[floor3(h * 7 + S3.time / (9 + h * 8)) % lst.length];
       s.idleR = 0.7 + h * 0.3;
       s.mood = n2 === near && D2 ? null : TEMPER[n2.spr];
       if (n2 === near && D2) says(s, D2, n2.spr);
@@ -33381,7 +33438,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
         s.poseP = planted(a);
         if (n2 === near) s.pitch = nodding(D2) * 1.6;
       } else if (n2 === near && D2) {
-        const q = gesture(D2, look.st === "pole" ? "-" : n2.spr, 1);
+        const q = ho ? null : gesture(D2, look.st === "pole" ? "-" : n2.spr, 1);
         if (q && look.st !== "pole") s.act = q;
         s.pitch = nodding(D2);
       }
@@ -33389,6 +33446,10 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
       if (n2.toRen) s.yaw = atan24(G.pl.x - n2.px, G.pl.y - n2.py);
       if (!n2.mv && hypot6(n2.px - G.pl.x, n2.py - G.pl.y) < 62) s.look = atan24(G.pl.x - n2.px, G.pl.y - n2.py);
       a.update(dt2, s);
+      if (s.hold) {
+        const h2 = s.hold, w2 = a.yaw, k = a.rig.h / 1.74, X2 = h2.at[0] * k, Z = h2.at[2] * k;
+        S3.pr.add(h2.p, s.x + cos6(w2) * X2 + sin6(w2) * Z, s.y + h2.at[1] * k, s.z - sin6(w2) * X2 + cos6(w2) * Z, { ry: w2, rx: h2.rx || 0, rz: h2.rz || 0, s: k });
+      }
     }
     const w = S3.cv && S3.cv.door;
     if (w && w.spr !== void 0 && D2 && D2.por && LOOK[D2.por]) {
@@ -33838,6 +33899,10 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
             for (const [da, w] of [[0.6, 0.07], [-0.75, 0.05]]) ps.add({ k: "cut", x, y: hf + 1.05, z: zf + 0.5, vx: 0, vy: 0, vz: 0, dx: cos6(a + da), dy: sin6(a + da) * 0.8, w, L, c: [5, 1.4, 1.5], life: 0.3 });
             break;
           }
+          case "splinter":
+            ps.shard(x, hf + 1, zf, 16, lc("#8a6a44"));
+            ps.puff(x, hf + 0.1, zf, 3, { s: 1.1, a: 0.2, c: S3.dustC });
+            break;
           case "mist":
             for (let i = 0; i < 18; i++) {
               const a = R02(0, 6.28);
@@ -33930,11 +33995,12 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
   }
   var at3 = (n2) => n2 === G.pl ? [ix(n2) * K3, iy(n2) * K3] : n2.px != null ? [n2.px * K3, n2.py * K3] : [n2.x * K3, n2.y * K3];
   var OPPD = { up: "down", down: "up", left: "right", right: "left" };
-  var TINY = { child: 0.62, kuro: 0.42, dog: 0.42 };
+  var TINY = { child: 0.62, gunboy: 0.9, kuro: 0.42, dog: 0.42 };
   var tall = (n2) => {
     const q = TINY[n2.spr] || TINY[n2.kind] || 1;
     return n2.pose === "dead" || n2.spr === "dead" ? 0.3 : n2.pose === "sit" || n2.pose === "kneel" ? 0.62 : n2 === G.pl && n2.pose ? 0.62 : q;
   };
+  var TH = Math.tan(14 / DR);
   function direct(D2, dt2) {
     const V4 = S3.cv;
     if (!D2 || G.inFight) {
@@ -33997,19 +34063,26 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     }
     const fa = l > 0.2 ? atan24(ox - sx, oz - sz) : angYaw(n2), wide = v.wide = first && l > 4.2, sun = U.uSunDir.value, sl = hypot6(sun.x, sun.z) || 1;
     let best = null;
-    for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (const dd of wide ? [min6(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.7 ? [5, 4.2] : tight ? [3.3, 3.7] : D2.think ? [5.4, 4.5] : [6.5, 5.4, 4.5]) {
-      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 13 : tight ? 5 : 8) / DR, q = wide ? 0.5 : l > 0.2 ? min6(tight ? 0.1 : 0.32, (tight ? 0.22 : 0.75) / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : tight && hs >= 0.7 ? 1.16 : 0.74) * hs + (hs < 0.7 ? 0.1 : 0), cx = fx + sin6(yaw) * cos6(p) * dd, cz = fz + cos6(yaw) * cos6(p) * dd, cy = W.hAt(fx, fz) + fy + sin6(p) * dd;
+    for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (const dd of wide ? [min6(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.4 ? [4.6, 4] : hs < 0.7 ? first ? [6.2, 5.4, 4.6] : [3, 3.4, 4] : tight ? [2.5, 2.9, 3.5] : first ? [5.6, 4.8, 4.2] : [3.15, 3.6, 4.3]) {
+      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 12 : tight ? 4 : first ? 8 : 5) / DR, q = wide ? 0.5 : l > 0.2 ? min6(first ? 0.32 : tight ? 0.05 : 0.09, (first ? 0.75 : 0.14) / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : hs < 0.4 ? 1 : first ? hs < 0.7 ? 1.38 : 0.92 : tight ? 1.34 : 1.27) * hs, cx = fx + sin6(yaw) * cos6(p) * dd, cz = fz + cos6(yaw) * cos6(p) * dd, cy = W.hAt(fx, fz) + fy + sin6(p) * dd;
       const a = clearTo(sx, gy + 1.45 * hs, sz, cx, cy, cz);
       if (a < 1) continue;
       const side = sg * (me ? 1 : -1);
-      let sc = -th * 0.01 - (6.5 - min6(6.5, dd)) * 0.12 + 0.42 * (sin6(yaw) * sun.x + cos6(yaw) * sun.z) / sl + (v.side && side === v.side ? 0.5 : 0);
+      let sc = -th * 0.01 - (first ? 6.5 - min6(6.5, dd) : abs6(dd - (tight ? 2.5 : 3.1))) * 0.12 + 0.42 * (sin6(yaw) * sun.x + cos6(yaw) * sun.z) / sl + (v.side && side === v.side ? 0.5 : 0);
       if (old) {
         const q3 = abs6(((yaw * DR - old.y) % 360 + 540) % 360 - 180);
         if (q3 < 26 && !(abs6(old.d - dd) > 2.4)) sc -= 0.7;
       }
-      if (l > 0.2 && !wide) sc -= max6(0, 0.82 - l * sin6(th / DR)) * 0.95;
+      if (l > 0.2 && !wide) sc -= max6(0, (first ? 0.82 : 1.02) - l * sin6(th / DR)) * 0.95;
       if (l > 0.2 && !v.door && clearTo(ox, W.hAt(ox, oz) + 1.2, oz, cx, cy, cz) < 1) sc -= 0.35;
       if (cz > (G.map.h + 2.5) * T2 || cx < -3 || cz < -3 || cx > (G.map.w + 2) * T2) sc -= 0.8;
+      if (l > 0.2 && !wide) {
+        const hx = ox - cx, hy = W.hAt(ox, oz) + 1.72 * tall(o) - cy, hz = oz - cz, f = [-sin6(yaw) * cos6(p), -sin6(p), -cos6(yaw) * cos6(p)], z = hx * f[0] + hy * f[1] + hz * f[2];
+        if (z > 0.3) {
+          const X2 = (hx * cos6(yaw) - hz * sin6(yaw)) / z, Y = (hx * -sin6(yaw) * sin6(p) + hy * cos6(p) + hz * -cos6(yaw) * sin6(p)) / z;
+          if (abs6(X2) < TH * innerWidth / innerHeight + 0.16 / z && Y > TH - 0.03) sc -= first ? 0.55 : 0.3;
+        }
+      }
       if (!best || sc > best.sc) best = { sc, side, d: dd, p: p * DR, y: yaw * DR, x: fx, z: fz, fy, sp: [sx, gy + 1.4 * hs, sz] };
     }
     if (best) {
@@ -34190,6 +34263,8 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     }
     const sn1 = S3.sn1;
     if (S3.sn1) {
+      const c = e.cam.position, dx = sh ? sh.sp[0] - c.x : 0, dz = sh ? sh.sp[2] - c.z : 0, l = hypot6(dx, dz) || 1;
+      W.lane = sh && sh.d < 9 ? [c.x, c.z, c.x + dx * (1 - 0.25 / l), c.z + dz * (1 - 0.25 / l)] : null;
       e.world.cull(e.fr, e.focus, true);
       S3.sn1 = false;
     }

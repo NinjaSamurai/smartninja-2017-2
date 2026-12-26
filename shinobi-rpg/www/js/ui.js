@@ -50,12 +50,12 @@ const toast = (s, c) => Toasts.add(s, c);
 const NAMECOL = { Ren: '#9fbaf0', Gonbei: '#f0dcae', Yuki: '#f09aaa', Tsubaki: '#f09aaa', Sota: '#a0d8f0', Gensai: '#e06060', Hanzaki: '#c0a0a0', 'Masked Woman': '#f09aaa', 'Tōzō': '#ffc684', Sakichi: '#b8e0a0', Mizuno: '#c0c8f0' };
 const PORTRAIT = { Ren: () => renKey(), Gonbei: 'gonbei', Yuki: 'yuki', Tsubaki: 'yuki_mask', 'Masked Woman': 'yuki_mask', Sota: 'sota', Gensai: 'gensai', Hanzaki: 'hanzaki', 'Tōzō': 'tozo',
   Sakichi: 'informant', Mizuno: 'magistrate', Priest: 'priest', 'Wandering Monk': 'monk_npc', Pilgrim: 'monk_npc', Blacksmith: 'smith', 'Old Woman': 'oldwoman', 'Herb Gatherer': 'oldwoman',
-  Woodcutter: 'villager', Refugee: 'woman', Tadashi: 'villager2', Man: 'villager2', Kota: 'child', Child: 'child', 'Crow Assassin': 'crow2', 'Crow Scout': 'crow', Looter: 'looter', Bandit: 'bandit',
-  'Gate Guard': 'gate_guard', Ashigaru: 'ashigaru', Merchant: 'merchant', 'Drunk Rōnin': 'ronin', Prisoner: 'villager', Innkeeper: 'innkeep', Shopkeeper: 'merchant', Townswoman: 'woman2', Kuro: 'kuro' };
+  Woodcutter: 'villager', Refugee: 'haru', Tadashi: 'villager2', Man: 'villager2', Kota: 'child', Child: 'child', 'Crow Assassin': 'crow2', 'Crow Scout': 'crow', Looter: 'looter', Bandit: 'bandit',
+  'Gate Guard': 'gate_guard', Ashigaru: 'ashigaru', Merchant: 'merchant', 'Drunk Rōnin': 'ronin', Prisoner: 'villager', Innkeeper: 'innkeep', Shopkeeper: 'merchant', Townswoman: 'woman', Kuro: 'kuro' };
 class Dialog extends Widget {
   constructor(name, txt, o = {}) {
     super(); this.name = name; this.think = !!o.think; this.t = 0;
-    const pk = name && PORTRAIT[name]; this.por = pk ? (typeof pk === 'function' ? pk() : pk) : null; this.pimg = this.por ? Skin.por[name === 'Ren' ? 'ren' : this.por] : null;
+    const pk = name && PORTRAIT[name]; this.por = pk ? (typeof pk === 'function' ? pk() : pk) : null; { const n = typeof G !== 'undefined' && G.talkN; if (n && n.as === name && Skin.por[n.spr]) this.por = n.spr; } this.pimg = this.por ? Skin.por[name === 'Ren' ? 'ren' : this.por] : null;
     this.italic = this.think || !name; this.sz = OPT.text ? 15 : 13; this.lh = OPT.text ? 19.5 : 17.5; this.wide = Math.min(VW - 48, 500);
     const tw = this.pimg ? this.wide - 104 : this.wide - 40, lines = wrap(txt, tw, this.sz, false, this.italic);
     this.pages = []; for (let i = 0; i < lines.length; i += 3) this.pages.push(lines.slice(i, i + 3));

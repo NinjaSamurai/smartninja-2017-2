@@ -1,7 +1,7 @@
 'use strict';
 /* ===== Skin: ink, paper and the painted icons of the interface ===== */
 const UI_IMG = ['stroke', 'stroke2', 'line', 'ground', 'wash', 'enso', 'seal', 'tile', 'sheet'];
-const PORTRAITS = ['ren', 'gonbei', 'yuki', 'yuki_mask', 'sota', 'gensai', 'hanzaki', 'tozo', 'informant', 'magistrate', 'priest', 'monk_npc', 'smith', 'oldwoman', 'villager', 'woman', 'villager2', 'child', 'crow2', 'crow', 'looter', 'bandit', 'gate_guard', 'ashigaru', 'merchant', 'ronin', 'innkeep', 'woman2', 'kuro'];
+const PORTRAITS = ['ren', 'gonbei', 'yuki', 'yuki_mask', 'sota', 'gensai', 'hanzaki', 'tozo', 'informant', 'magistrate', 'priest', 'monk_npc', 'smith', 'oldwoman', 'villager', 'woman', 'villager2', 'child', 'crow2', 'crow', 'looter', 'bandit', 'gate_guard', 'ashigaru', 'merchant', 'ronin', 'innkeep', 'woman2', 'kuro', 'haru', 'mother', 'miko', 'clerk', 'hoshi', 'gunboy'];
 const INK = '#0d0c10', PAPER = '#e6d8b8', VERM = '#c0372a', VERM2 = '#e0573f', BONE = '#ece2cb', SUBT = '#bdb096', DIMT = '#8b806c', GOLDT = '#dcb56a', KIC = '#86b4c6', GOODT = '#9fc08a', BADT = '#e08a78';
 const Skin = {
   im: {}, por: {}, tc: {},

@@ -256,7 +256,7 @@ function interactTarget() {
   const p = G.pl; if (!G.map || !p) return null; const a = fv(p), b = DV[p.dir];
   // people first: anyone within arm's reach in front of you
   let n = null, nd = 27; for (const q of G.map.npcs || []) if (visibleNpc(q)) { const ex = q.px - p.x, ey = q.py - p.y, d = Math.hypot(ex, ey); if (d < nd && (d < 9 || (ex * a[0] + ey * a[1]) / d > 0.4)) { n = q; nd = d; } }
-  if (n && n.talk) return { label: n.pose === 'dead' || n.spr === 'dead' ? 'Look' : n.spr === 'kuro' || n.spr === 'dog' ? 'Pet' : 'Talk', x: n.px, y: n.py, h: n.spr === 'child' ? 1.15 : n.pose === 'dead' ? .4 : n.pose || n.spr === 'kuro' || n.spr === 'dog' ? 1 : 1.62, go() { face(p, n.px - p.x, n.py - p.y); faceTo(n); run(n.talk); } };
+  if (n && n.talk) return { label: n.pose === 'dead' || n.spr === 'dead' ? 'Look' : n.spr === 'kuro' || n.spr === 'dog' ? 'Pet' : 'Talk', x: n.px, y: n.py, h: n.spr === 'child' ? 1.15 : n.pose === 'dead' ? .4 : n.pose || n.spr === 'kuro' || n.spr === 'dog' ? 1 : 1.62, go() { face(p, n.px - p.x, n.py - p.y); faceTo(n); G.talkN = n; run(n.talk); } };
   return interactAt(p, a) || (a[0] !== b[0] || a[1] !== b[1] ? interactAt(p, b) : null);
 }
 function tryInteract() { const q = interactTarget(); if (q) q.go(); return !!q; }

@@ -83,12 +83,12 @@ class Kit(Char):
         """wide pleated hakama: one lofted skirt-like tube per leg, joined at the seat"""
         B = s.B; ob = s.outer_bvh()
         yT = s.yW + 0.04; yB = lerp(B.j('thigh_l')[1], B.j('foot_l')[1], end); m = 30; n = 84
-        V = []; cz = B.j('pelvis')[2]
+        V = []; cz = B.j('pelvis')[2]; tw = (s.arm < .3) & (np.abs(B.V[:, 1] - s.yW) < .03); w0 = np.abs(B.V[tw, 0]).max() + .012; d0 = np.abs(B.V[tw, 2] - cz - .01).max() + .010      # tied at the waist it hangs from
         for i in range(m):
             t = i / (m - 1); y = lerp(yT, yB, t)
             for k in range(n):
                 a = k / n * TAU; dx, dz = math.sin(a), math.cos(a)
-                w = lerp(0.155, 0.235 + flare, smoothstep(0, 1, t) ** .9); d = lerp(0.12, 0.14 + flare * .85, t ** .8)
+                q = max(0, (t - .10) / .90); w = lerp(min(.155, w0), 0.235 + flare, smoothstep(0, 1, q) ** .9); d = lerp(min(.12, d0), 0.14 + flare * .85, q ** .8)
                 pl = 0.013 * smoothstep(0.02, .3, t) * abs(((a * pleats * 2 / TAU * 2) % 1) - .5) * 2 * (0.6 + .4 * abs(dz))
                 split = 0.055 * smoothstep(.35, 1, t) * math.exp(-(dx / .20) ** 2)     # the leg division front/back
                 V.append((dx * (w + pl), y, cz + 0.01 + dz * (d + pl - split)))
@@ -105,7 +105,7 @@ class Kit(Char):
         hip = smoothstep(yh - .22, yh + .03, V[:, 1]); cf = smoothstep(yk + .06, yk - .16, V[:, 1]) * .92
         cf = np.where(yk + .06 > yk - .16, 1 - smoothstep(yk - .16, yk + .06, V[:, 1]), 0) * .9
         for q, l in (('l', L), ('r', 1 - L)): W[:, bi[f'thigh_{q}']] += l * (1 - hip) * (1 - cf); W[:, bi[f'calf_{q}']] += l * (1 - hip) * cf
-        W[:, bi['pelvis']] += hip; return laplace(W, edges(F), it)
+        W[:, bi['pelvis']] += hip; W = laplace(W, edges(F), it); u = smoothstep(s.yW - .11, s.yW - .035, V[:, 1])[:, None]; return W * (1 - u) + np.asarray(s.bodyW(V)) * u      # under the sash it moves with the sash
     def jacket(s, slot, sleeve=0.9, loose=0.045, hem=0.16, mat='linen', budget=2800, open_=0.055, body=0.012, name='jacket', bend=.35, tint=None, wide=0.0, vdepth=.20, cuffpin=True, sim=True, collar=None, collar_mat='linen', cw=.034, skirt=.05):
         """kosode top: torso + sleeves to `sleeve` (0 shoulder .. 1 wrist), V neck, skirt to waist-hem"""
         B = s.B; y = B.V[:, 1]; yV = s.yN - vdepth * B.H / 1.74; nk = s.yN + 0.028
@@ -145,7 +145,7 @@ class Kit(Char):
                 for k in range(5): F.append((i * 6 + k, i * 6 + k + 1, (i + 1) * 6 + k + 1, (i + 1) * 6 + k))
             W = s.bodyW(np.array(V), 2, F); s.add(V, F, mat, slot, W=W, two=True, name='collar')
     def belt(s, slot, y=None, h=.075, th=.012, mat='linen', knot=None, tilt=.0, budget=None, name='belt', n=36, tint=None):
-        B = s.B; y = y or s.yW; ob = s.torso_bvh(); prof = [(-.5, 0), (-.46, .8), (-.2, 1), (.2, 1), (.46, .8), (.5, 0)]; m = len(prof)
+        B = s.B; y = y or s.yW; ob = s.torso_bvh(); prof = [(-.5, .35), (-.47, .95), (-.2, 1), (.2, 1), (.47, .9), (.5, .2)]; m = len(prof)
         cs = np.array([[0, y + e * h, B.j('spine_01')[2] + .012] for e, _ in prof])
         V, F = s.rings(cs, lambda i, a: prof[i][1] * th + .001, n, ob, tilt=lambda i, a: tilt * math.cos(a), smooth=8, clamp=5)
         W = s.bodyW(V, 3, F); s.add(V, F, mat, slot, W=W, name=name, two=True, tint=tint)

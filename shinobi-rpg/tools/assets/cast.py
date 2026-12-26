@@ -29,6 +29,21 @@ def merchant(c):
     c.skin(); c.brows(7); c.jacket(2, collar=3, sleeve=.88, loose=.045, cuffpin=False, wide=.05, hem=.032, skirt=.004); c.robe(2, .92); c.belt(4, h=.07, th=.014, knot='back'); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.coat(15, .62, .42, .085, .034, 'linen', trim=3, wide=.085, sl_loose=.07); c.pouch(13, .8, size=.05)
 def woman(c):
     c.skin(); c.brows(7, .0042, .08, .615); c.jacket(2, collar=3, sleeve=.84, loose=.055, cuffpin=False, wide=.075, hem=.032, skirt=.004, open_=.045, vdepth=.15); c.robe(2, .97, .02); c.belt(4, h=.064, th=.014, mat='silk', knot='front'); c.tabi(6, 9, straps=8); c.hair(7, .012, front=.86, tie=(math.pi, .33), groove=.0030); c.sagegami(7, 13); c.locks(7, off=.0155, tie_h=.33, n=70, w=.0078); c.crownlocks(7); c.clumps(7, [(c.onscalp(q * 1.05, .74, .006), [(q * .010, -.014, .012), (q * .013, -.045, .010), (q * .013, -.062, .010)], .0078) for q in (-1, 1)], 'side')
+def low_hair(c, gap=1.05, l=.062): c.hair(7, .012, front=.86, tie=(math.pi, .33), groove=.0030); c.sagegami(7, 13); c.locks(7, off=.0155, tie_h=.33, n=70, w=.0078); c.crownlocks(7); c.clumps(7, [(c.onscalp(q * gap, .74, .006), [(q * .010, -.014, .012), (q * .013, -.045 * l / .062, .010), (q * .013, -l, .010)], .0078) for q in (-1, 1)], 'side')
+def haru(c):      # a refugee: sleeves cut short for work, the skirt kilted up, cloth round the shins, a season of road in the hair
+    c.skin(forearm=True, shins=True); c.brows(7, .0045, -.02, .615); c.jacket(2, collar=3, sleeve=.66, loose=.05, cuffpin=False, wide=.045, hem=.032, skirt=.004, open_=.045, vdepth=.15, tint=dirt(.35, .3, 2)); c.robe(2, .80, .024); c.belt(4, h=.054, th=.014, mat='linen', knot='front'); c.wraps(5, .54, .95, tint=dirt(.5, 0, 3)); c.tabi(0, 9, straps=10); low_hair(c, 1.0, .105); c.bangs(7, 6, .045, 5, .006, .6)
+def mother(c):      # on the road with a covered basket: a cloth over the hair, a dark padded kosode
+    c.skin(); c.brows(7, .0046, -.06, .615); c.jacket(2, collar=3, sleeve=.80, loose=.055, cuffpin=False, wide=.06, hem=.032, skirt=.004, open_=.045, vdepth=.14); c.robe(2, .90, .022); c.belt(4, h=.058, th=.014, mat='linen', knot='front'); c.wraps(5, .56, .95); c.tabi(6, 9, straps=10); c.hair(7, .012); c.hood(14, .020, (.05, .80), 1.10, drape=.010, face=False)
+def innkeep(c):      # rounder and older than the others, sleeves tied back, an apron, a cloth round the head
+    c.skin(forearm=True); c.brows(7, .0046, .0, .615); c.jacket(2, collar=3, sleeve=.70, loose=.055, cuffpin=False, wide=.055, hem=.032, skirt=.004, open_=.045, vdepth=.14); c.robe(2, .96, .02); c.belt(4, h=.060, th=.014, mat='linen', knot='front'); c.apron(15, length=.44, w=.22); c.tabi(6, 9, straps=8); low_hair(c); c.band(8, .72, .052, off=.016)
+def miko(c):      # white kosode, red hakama, the hair down the back
+    c.skin(); c.brows(7, .0044, .06, .615); c.hakama(1, .085, .955); c.jacket(2, collar=3, sleeve=.92, loose=.055, cuffpin=False, wide=.085, hem=.030, skirt=.002, open_=.045, vdepth=.14); c.belt(4, h=.05, th=.012, knot='front'); c.tabi(6, 9, straps=8); low_hair(c)
+def youth(c):      # sixteen, in somebody else's armour
+    c.skin(); c.brows(7, .0050, .0); c.pants(1, .062); c.jacket(2, collar=3, sleeve=.88, loose=.060); c.belt(4, h=.05); c.cuirass(11, None, lames=5, off=.024); c.kusazuri(11, 12, 5, .20, 3, .08); c.wraps(5, .52, .95, off=.009); c.wraps(5, .74, .97, 'arm', turns=4, off=.010); c.tabi(6, 9, straps=10); c.hair(7, .010); c.shorthair(7, 40, .050, .011, 6, .8); c.bangs(7, 5, .055, 9, .0075, .8); c.jingasa(11, 13)
+def hoshi(c):      # a biwa priest: shaved, blind, a black robe gone brown at the folds
+    c.skin(); c.brows(7, .0050, -.10); c.jacket(2, collar=3, sleeve=.94, loose=.065, cuffpin=False, wide=.13, hem=.05); c.robe(2, .92, .03); c.belt(4, h=.05, mat='cord', knot='front'); c.tabi(0, 9, straps=8); beads(c)
+def clerk(c):
+    c.skin(); c.brows(7, .0056, .06); c.hakama(1, .075, .93); c.jacket(2, collar=3, sleeve=.88, loose=.050, cuffpin=False, wide=.075, hem=.030, skirt=.002); c.belt(4, h=.045, knot='front'); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.stache(7, .0026, 9, .008, .018)
 def oldwoman(c):
     c.skin(); c.brows(7, .0045, -.05); c.jacket(2, collar=3, sleeve=.80, loose=.05, cuffpin=False, wide=.07, hem=.08); c.robe(2, .92, .01); c.belt(4, h=.11, mat='linen', knot='front'); c.tabi(6, 9, straps=10); c.hair(7, .012); c.hood(14, .022, (.05, .80), 1.18, drape=.012, face=False); c.apron(15, length=.50, w=.22)
 def child(c):
@@ -70,13 +85,20 @@ def gensai(c):
     c.skin(); c.brows(7, .008, .35, thick=1.2); c.hakama(1, .10, .93); c.jacket(2, collar=3, sleeve=.84, loose=.055, mat='silk'); c.belt(4, h=.07, knot='front', mat='silk'); c.cuirass(11, 12, lames=7, off=.015); c.kusazuri(11, 12, 7, .24, 4, .11); c.sode(11, 12, .17, .20, 5); c.plates(11, .62, .95, 'arm', .017, 4); feet(c, True, True); c.coat(15, .04, .66, .115, .044, 'silk', trim=13, sim=False); c.hair(7, .012, front=.87); c.ponytail(7, 8, .86, .30, .028, n=11); c.locks(7); c.beard(7, .055, 16, .006, False); c.stache(7, .0040, 15, .040, .030)
 CAST = {  # mesh: (builder, body, palette)
  'ren': (ren, dict(height=1.74, gender=1, muscle=.62, weight=.42), pal(_1='262b3a', _2='2f3a52', _3='565c6a', _4='4a2420', _5='6e6a62', _6='1d1d22', _8='8c1f1a', _11='22242a')),
- 'yuki': (yuki, dict(height=1.63, gender=0, muscle=.55, weight=.38), pal(_0='d8ad90', _1='2c2030', _2='4a2a44', _3='b8a8ac', _4='9c2430', _5='5c5058', _6='1f1a22', _8='a82430')),
- 'yuki_mask': (yuki_mask, dict(height=1.63, gender=0, muscle=.55, weight=.38), pal(_0='d8ad90', _1='241c28', _2='3a2238', _3='6a5a64', _4='8a8a94', _5='4a4048', _6='1a161c', _8='a82430', _14='2a1a2a', _15='e8e0d2')),
+ 'yuki': (yuki, dict(height=1.63, gender=0, muscle=.55, weight=.38), pal(_0='cfa284', _1='2c2030', _2='4a2a44', _3='b8a8ac', _4='9c2430', _5='5c5058', _6='1f1a22', _8='a82430')),
+ 'yuki_mask': (yuki_mask, dict(height=1.63, gender=0, muscle=.55, weight=.38), pal(_0='cfa284', _1='241c28', _2='3a2238', _3='6a5a64', _4='8a8a94', _5='4a4048', _6='1a161c', _8='a82430', _14='2a1a2a', _15='e8e0d2')),
  'sota': (sota, dict(height=1.70, gender=1, muscle=.50, weight=.38, age=.42), pal(_1='2c3448', _2='46587c', _3='d8d2c4', _4='2a2a34', _5='8a867c', _8='e6dfd0')),
  'gonbei': (gonbei, dict(height=1.62, gender=1, age=.88, muscle=.38, weight=.45), pal(_0='c08f6c', _1='4c463e', _2='75654e', _3='9c9282', _4='3c342c', _5='c8bfae', _7='aaa49a', _8='5c5448')),
  'man': (man, dict(height=1.66, gender=1, muscle=.50, weight=.46), pal(_0='c08e6a', _1='54503f', _2='84704e', _3='a89c84', _4='3c3226', _5='7a7262')),
  'merchant': (merchant, dict(height=1.66, gender=1, age=.62, muscle=.40, weight=.66), pal(_2='5c6c42', _3='d4ccb8', _4='3a2a1c', _6='d8d0c0', _13='8a6a34', _15='3c4630')),
- 'woman': (woman, dict(flat=.85, height=1.57, gender=0, muscle=.42, weight=.44), pal(_0='dab296', _2='9a5048', _3='e2d8c8', _4='c8b06c', _6='e0d8ca', _8='6a2430', _13='b88a3c')),
+ 'woman': (woman, dict(flat=.85, height=1.57, gender=0, muscle=.42, weight=.44), pal(_0='cfa283', _2='8f5346', _3='e2d8c8', _4='c8b06c', _6='e0d8ca', _8='6a2430', _13='b88a3c')),
+ 'haru': (haru, dict(flat=.85, height=1.54, gender=0, muscle=.46, weight=.36), pal(_0='c2946f', _2='5f6350', _3='b4a688', _4='6a4a34', _5='8a7e68', _8='6a2430', _13='8a6a4a')),
+ 'mother': (mother, dict(flat=.85, height=1.53, gender=0, age=.66, muscle=.42, weight=.46), pal(_0='bd8e6c', _2='34405a', _3='a8a08e', _4='6e5638', _5='8f8672', _6='b8ae9a', _7='2a2422', _14='b9b09c')),
+ 'innkeep': (innkeep, dict(flat=.85, height=1.55, gender=0, age=.60, muscle=.45, weight=.62), pal(_0='cb9e7d', _2='6b4636', _3='d8ccb4', _4='4c5a66', _6='d8d0c0', _7='201a18', _8='3c5474', _13='7a5a34', _15='4c5a66')),
+ 'miko': (miko, dict(flat=.85, height=1.56, gender=0, muscle=.42, weight=.42), pal(_0='cfa485', _1='a3261c', _2='ebe6da', _3='f2eee4', _4='ece6da', _6='ece6da', _13='e8e2d4')),
+ 'youth': (youth, dict(height=1.54, gender=1, age=.36, muscle=.42, weight=.36), pal(_0='c99872', _1='3a4560', _2='5a5038', _3='a89c84', _4='3a3028', _5='6a604c', _6='4a4034', _11='34302c', _12='5a4a34', _13='8a6c34')),
+ 'hoshi': (hoshi, dict(height=1.62, gender=1, age=.74, muscle=.38, weight=.44), pal(_0='bd8e6c', _2='2e2a28', _3='b8ac94', _4='7a6a4c', _7='8a8078', _8='3a2014')),
+ 'clerk': (clerk, dict(height=1.62, gender=1, age=.54, muscle=.36, weight=.40), pal(_0='c89a78', _1='3e3a48', _2='5b566a', _3='cfc6b2', _4='2a2630', _6='e0d8ca')),
  'oldwoman': (oldwoman, dict(height=1.48, gender=0, age=.92, muscle=.35, weight=.46), pal(_0='c79a7a', _2='655a52', _3='9a9080', _4='4a4038', _6='c8c0b0', _7='b4aea4', _14='8e8a80', _15='4c5660')),
  'child': (child, dict(height=1.18, gender=.7, age=.26, muscle=.45, weight=.48), pal(_0='d4a482', _2='b07238', _3='dccdb0', _4='4a3a6a', _8='8a2a22')),
  'smith': (smith, dict(height=1.74, gender=1, age=.58, muscle=.88, weight=.56), pal(_0='b57f58', _1='3c3a40', _3='e2dac8', _4='4a4038', _5='7a7060', _15='4a3424')),

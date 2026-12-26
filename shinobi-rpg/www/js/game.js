@@ -118,7 +118,7 @@ function faceTo(n) { face(n, G.pl.x - n.px, G.pl.y - n.py); }
 function updateNpcs(dt) {
   for (const n of G.map.npcs) {
     if (!visibleNpc(n)) continue;
-    if (n.mv) {
+    if (n.mv && (n.mv.res || !G.busy && !UI.stack.length || !n.wander)) {
       const dx = n.mv.x - n.px, dy = n.mv.y - n.py, d = Math.hypot(dx, dy), s = (n.mv.speed || 40) * dt;
       n.af += s / 6;
       if (d <= s) { n.px = n.mv.x; n.py = n.mv.y; const r = n.mv.res; n.mv = null; if (r) r(); } else { n.px += dx / d * s; n.py += dy / d * s; face(n, dx, dy); }

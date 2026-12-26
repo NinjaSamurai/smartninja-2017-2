@@ -171,7 +171,7 @@ class Kit2(Kit):
         B = s.B; yT = s.yW + .05; yB = lerp(B.j('thigh_l')[1], B.j('foot_l')[1], end); m = 28; n = 80; V = []; cz = B.j('pelvis')[2]; tw = (s.arm < .3) & (np.abs(B.V[:, 1] - s.yW) < .03); w0 = np.abs(B.V[tw, 0]).max() + .010; d0 = np.abs(B.V[tw, 2] - cz - .012).max() + .008      # cinched to the waist it hangs from
         for i in range(m):
             t = i / (m - 1); y = lerp(yT, yB, t)
-            for k in range(n): a = k / n * TAU; dx, dz = math.sin(a), math.cos(a); w = lerp(min(w0, .155), .185 + flare, smoothstep(0, .5, t)); d = lerp(min(d0, .125), .145 + flare, smoothstep(0, .5, t)); f = .012 * t * math.sin(a * 9 + 1.3) + .010 * t * math.sin(a * 5); ov = .020 * smoothstep(.55, .75, a / TAU * 2 if a < math.pi else 0) * 0; V.append((dx * (w + f), y, cz + .012 + dz * (d + f)))
+            for k in range(n): a = k / n * TAU; dx, dz = math.sin(a), math.cos(a); w = lerp(min(w0, .155), .185 + flare, smoothstep(.10, .55, t)); d = lerp(min(d0, .125), .145 + flare, smoothstep(.10, .55, t)); f = .012 * t * math.sin(a * 9 + 1.3) + .010 * t * math.sin(a * 5); ov = .020 * smoothstep(.55, .75, a / TAU * 2 if a < math.pi else 0) * 0; V.append((dx * (w + f), y, cz + .012 + dz * (d + f)))
         V = np.array(V); F = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(m - 1) for k in range(n)]; s.pushout(V, .014)
         if sim: o = mkobj('rb', V, F); pin = np.zeros(m * n); pin[:n * 4] = 1; V = cloth(o, s.colliders, pin, frames=20, bending=1.0, tension=18); s.pushout(V, .008); s.colliders.append(o)
         tt = np.repeat(np.linspace(0, 1, m), n); W = s.skirtW(V, F, tt, 60); s.parts.append(Part(V, F, mat, slot, budget, tint or dirt(.7, .02, .3), W, True, name=name, sway=tt ** 2 * .45))

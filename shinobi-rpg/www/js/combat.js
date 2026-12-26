@@ -205,7 +205,7 @@ async function battle(ids, o = {}) {
   (o.replace || []).forEach(id => { const n = npcById(id); if (n) { spots.push([n.px, n.py, n.dir]); n.hidden = true; } });
   const list = ids.map((id, i) => {
     const s = spots[i] || spawnSpot(i, ids.length);
-    const e = spawnEnemy(id, s[0], s[1], { fight: true }); if (i && o.boss) { e.atk *= .72; e.hp = e.maxhp = Math.round(e.maxhp * .75); } // a boss's helpers press, they do not steal the fight
+    const e = spawnEnemy(id, s[0], s[1], { fight: true }); if (o.as) e.spr = o.as; if (i && o.boss) { e.atk *= .72; e.hp = e.maxhp = Math.round(e.maxhp * .75); } // a boss's helpers press, they do not steal the fight
     face(e, G.pl.x - e.x, G.pl.y - e.y); e.state = 'alert'; e.aware = 1; e.t = 0.1; e.cool = 0.6 + i * 0.4;
     return e;
   });

@@ -276,7 +276,7 @@ Object.assign(MAPS.town, {
     { id: 'g1', x: 19, y: 1, spr: 'gate_guard', dir: 'down', talk: async () => { if (has('permit')) await say('Gate Guard', "Papers are in order. Go on, and mind the gunmen in the gorge. Those are Lord Nobukatsu's, over the border from Ise. Nobody will tell you who let them in."); else await say('Gate Guard', "Mountain road's closed. A pass from the magistrate, or turn around."); } },
     { id: 'g2', x: 22, y: 1, spr: 'gate_guard', dir: 'down', talk: () => say('Gate Guard', 'Iga folk keep coming through, every one of them with a sad story. I stopped listening at forty.') },
     { id: 'child', x: 10, y: 7, spr: 'child', dir: 'down', wander: true, talk: () => say('Child', R.pick(["Mother says don't talk to men dressed in black. Are you a shinobi? You're a shinobi.", 'I saw a lady on the roof last night! She jumped all the way to the inn and didn\'t even make a sound!', "I ro ha ni ho he to... 'The colours are bright, but the flowers fall.' Grandmother says I must sing it until I can write it."])) },
-    { id: 'refugee', x: 24, y: 12, spr: 'woman', dir: 'left', talk: () => refugeeTalk() },
+    { id: 'refugee', x: 24, y: 12, spr: 'haru', as: 'Refugee', dir: 'left', talk: () => refugeeTalk() },
     { id: 'husband', x: 25, y: 13, spr: 'villager2', dir: 'up', cond: () => F('husbandHome'), talk: () => say('Tadashi', 'Nine days in that cave, eating moss and talking to a bat. When the wall burst I thought Oda had found me! Thank you, friend.') },
     { id: 'ronin', x: 34, y: 7, spr: 'ronin', dir: 'down', talk: async () => { await say('Drunk Rōnin', 'Seven years I served the Rokkaku. Now Oda hands farmers those cursed teppō and they shoot men like me from a hundred paces.'); await say('Drunk Rōnin', "Free lesson, from a man who learned it the hard way: a gunner needs one breath to aim. Throw smoke in that breath and he'll hit nothing but sky."); } },
     { id: 'merchant', x: 15, y: 13, spr: 'merchant', dir: 'down', talk: async () => { await say('Merchant', 'Crows? Five days back. Black-clad men with a covered cart, through the mountain gate before it even opened.'); await say('Merchant', 'The guards looked at their sandals. That tells you who pays them.'); } },
@@ -284,7 +284,7 @@ Object.assign(MAPS.town, {
     { id: 'kota', x: 9, y: 17, spr: 'child', dir: 'left', cond: () => F('kota'), talk: () => say('Kota', 'Grandma says you found my charm in the bamboo! Were there tanuki? There were definitely tanuki.') },
     { id: 'priest', x: 6, y: 21, spr: 'priest', dir: 'down', talk: () => priestTalk() },
     { id: 'patrol', x: 27, y: 18, spr: 'ashigaru', dir: 'left', wander: true, talk: () => patrolTalk() },
-    { id: 'woman2', x: 31, y: 12, spr: 'woman2', dir: 'down', talk: () => say('Townswoman', "The teahouse? North side of the main street. Sakichi practically lives there. He'll tell you anything — for a price, and then he'll tell someone else what you asked.") },
+    { id: 'woman2', x: 31, y: 12, spr: 'woman', as: 'Townswoman', dir: 'down', talk: () => say('Townswoman', "The teahouse? North side of the main street. Sakichi practically lives there. He'll tell you anything — for a price, and then he'll tell someone else what you asked.") },
   ],
   events: [
     { type: 'door', x: 6, y: 4, run: () => inn(20, 'Innkeeper') },
@@ -515,7 +515,7 @@ Object.assign(MAPS.fortress, {
     { id: 'hg1', x: 13, y: 3, spr: 'samurai', dir: 'down', cond: () => !F('hanzaki') },
     { id: 'hg2', x: 20, y: 3, spr: 'samurai', dir: 'down', cond: () => !F('hanzaki') },
     { id: 'pris1', x: 23, y: 8, spr: 'villager', dir: 'down', cond: () => !F('prisFreed'), talk: () => prisonerTalk() },
-    { id: 'pris2', x: 26, y: 8, spr: 'woman2', dir: 'down', cond: () => !F('prisFreed'), talk: () => prisonerTalk() },
+    { id: 'pris2', x: 26, y: 8, spr: 'woman2', as: 'Prisoner', dir: 'down', cond: () => !F('prisFreed'), talk: () => prisonerTalk() },
   ],
   events: [
     { type: 'step', x: 0, y: 26, w: 34, h: 1, cond: () => !F('heads'), run: () => headsScene() },

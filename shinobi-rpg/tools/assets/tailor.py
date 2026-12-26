@@ -46,7 +46,7 @@ class Char:
         s.B = Body(**kw)
         if flat:       # a kosode is worn bound and flat: the front falls straight from the collarbone to the waist
             V = s.B.V; yt, yw = s.B.j('neck_01')[1] - .075, s.B.j('spine_01')[1] + .03; f = (np.abs(V[:, 0]) < .19) & (V[:, 1] < yt + .02) & (V[:, 1] > yw - .17) & (V[:, 2] > 0); k = np.abs(V[:, 0]) < .025
-            zt, zw = V[f & k & (np.abs(V[:, 1] - yt) < .02), 2].max(), V[f & k & (np.abs(V[:, 1] - yw) < .02), 2].max(); zl = zt + (zw - zt) * np.clip((yt - V[:, 1]) / (yt - yw), 0, 1) + .012 - V[:, 0] ** 2 * 1.4 - .022 * smoothstep(yw + .06, yw - .02, V[:, 1]) + .5 * smoothstep(yw - .10, yw - .17, V[:, 1]); V[f, 2] = np.where(V[f, 2] > zl[f], V[f, 2] + (zl[f] - V[f, 2]) * flat, V[f, 2]); s.B.bvh = bvh_of(V, s.B.F)
+            zt, zw = V[f & k & (np.abs(V[:, 1] - yt) < .02), 2].max(), V[f & k & (np.abs(V[:, 1] - yw) < .02), 2].max(); zl = zt + (zw - zt) * np.clip((yt - V[:, 1]) / (yt - yw), 0, 1) + .012 - V[:, 0] ** 2 * 1.4 - .022 * smoothstep(yw + .06, yw - .02, V[:, 1]) + .5 * smoothstep(yw - .10, yw - .17, V[:, 1]); fill = flat * smoothstep(.150, .095, np.abs(V[:, 0])) * smoothstep(yw - .03, yw + .04, V[:, 1]) * smoothstep(yt + .01, yt - .05, V[:, 1]) * (V[:, 2] > .02); V[f, 2] = np.where(V[f, 2] > zl[f], V[f, 2] + (zl[f] - V[f, 2]) * flat, V[f, 2] + (zl[f] - V[f, 2]) * fill[f]); s.B.bvh = bvh_of(V, s.B.F)
         s.A = skel.weights(); s.parts = []; s.rs = np.random.RandomState(seed); s.bind = skel.bind(s.B)
         s.N = vnormals(s.B.V, s.B.F); s.body_o = mkobj('body', s.B.V, s.B.F); s.body_bvh = s.B.bvh; s.colliders = [s.body_o]
         B = s.B; A = s.A
@@ -132,7 +132,7 @@ class Char:
         D = [(fz * math.cos(k / n * TAU) + fx * math.sin(k / n * TAU)) for k in range(n)]
         for i in range(m):
             for k in range(n): R[i, k] = s.rad(cs[i], D[k], bvh, rmax)
-        if clamp: lim = np.median([np.roll(R, q, 1) for q in range(-clamp, clamp + 1)], 0); R = np.where(R > lim * 1.10, lim, R); R = np.minimum(R, np.median(R, 0, keepdims=True) * 1.06)      # a sleeve that hangs past is not the waist
+        if clamp: lim = np.median([np.roll(R, q, 1) for q in range(-clamp, clamp + 1)], 0); R = np.where(R > lim * 1.10, lim, R); R = np.minimum(R, np.median(R, 0, keepdims=True) * 1.12)      # a sleeve that hangs past is not the waist
         for _ in range(smooth): R = np.maximum(R, (np.roll(R, 1, 1) + np.roll(R, -1, 1)) / 2 * 0.5 + R * 0.5) if _ < 2 else (np.roll(R, 1, 1) + np.roll(R, -1, 1) + 2 * R) / 4
         V = np.array([cs[i] + D[k] * (R[i, k] + prof(i, k / n * TAU)) + (up * tilt(i, k / n * TAU) if tilt else 0) for i in range(m) for k in range(n)])
         F = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(m - 1) for k in range(n)]
