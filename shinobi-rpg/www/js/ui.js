@@ -159,6 +159,20 @@ class Narration extends Widget {
     if (this.ch >= this.lines.join('').length) uiTri(VW / 2, VH - 24 + Math.sin(G.time * 5) * 1.2, 4, 'd', VERM2); ctx.restore();
   }
 }
+// the credits run over the last picture of the valley
+class Credits extends Widget {
+  constructor(rows) { super(); this.rows = rows; this.i = 0; this.t = 0; this.full = 'credits'; }
+  update(dt) { this.t += dt; const last = this.i === this.rows.length - 1; if (this.t > .9 && Input.take('ok') || (!last && this.t > 5.4) || this.t > 14) { if (last) this.finish(); else { this.i++; this.t = 0; } } }
+  draw() {
+    const [head, ...ls] = this.rows[this.i], last = this.i === this.rows.length - 1, a = clamp(Math.min(this.t / .8, last ? 9 : (5.4 - this.t) / .6), 0, 1), x = 30, big = !this.i;
+    ctx.save(); const g = ctx.createLinearGradient(-OX, 0, 250, 0); g.addColorStop(0, 'rgba(8,8,14,.78)'); g.addColorStop(.55, 'rgba(8,8,14,.46)'); g.addColorStop(1, 'rgba(8,8,14,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, 250 + OX, VH + 2 * OY);
+    ctx.globalAlpha = a; let y = big ? 92 : 135 - (ls.length * 17 + 24) / 2;
+    if (big) { inkImg('enso', x - 6, y - 58, 56, 56, VERM, .95); text('影', x + 22, y - 47, { size: 30, fam: 'b', align: 'center', color: BONE }); }
+    text(head, x, y, { size: big ? 34 : 15, fam: 'm', color: big ? '#f6ecd6' : GOLDT, ls: big ? 2 : 1 }); y += big ? 46 : 24; inkStroke('line', x - 4, y - (big ? 3 : 4), big ? 190 : 96, big ? 3.4 : 2.4, VERM, .95 * a, clamp(this.t * 1.4, 0, 1)); y += big ? 8 : 6;
+    for (const l of ls) { text(l, x, y, { size: big ? 14 : 12.5, color: '#efe6d0', ls: .3 }); y += 17; } ctx.restore();
+  }
+}
+const credits = rows => UI.push(new Credits(rows));
 const narrate = (pages, o) => UI.push(new Narration(Array.isArray(pages) ? pages : [pages], o));
 
 /* a letter on washi: paragraphs appear one by one, a full sheet turns to the next */

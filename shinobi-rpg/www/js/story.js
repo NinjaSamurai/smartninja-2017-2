@@ -93,6 +93,8 @@ Object.assign(MAPS.village, {
   touchTiles: { x: () => say(R.pick(['Charred beams, still warm at the heart. The smoke has soaked into everything, even the stones.', 'A rice pot split by the heat. Someone was cooking dinner when they came.', "Ash and broken roof tiles. A child's wooden top lies in the cinders, painted red and blackened."])),
     u: () => say('The village well. They threw a dead dog down it so no one could come back and live here. The crows are thorough.') },
 });
+// first sight of a place: a slow, low camera move while the narrator speaks, then back to the bird's eye
+async function vista(x, y, o, txt) { if (typeof R3 !== 'undefined' && R3.ok) R3.dip = 1; shot(x, y, { p: 6, fy: 4, dof: 0, cut: 1, vista: 1, ...o }); await say(txt); shot(); if (typeof R3 !== 'undefined' && R3.ok) { R3.snap = true; R3.dip = 1; } }
 // framed camera shot for a story beat: focus on tile (x, y); shot() hands the camera back
 function shot(x, y, o) { if (typeof R3 === 'undefined' || !R3.ok) return; R3.camO = x == null ? null : { x: x * 1.6, z: y * 1.6, d: 9, p: 40, fy: .8, k: 1.6, ...o }; if (o && o.cut) R3.snap = true; }
 // Ren acts in a scene: hold a clip at a moment; rise() lets them stand again
@@ -230,7 +232,7 @@ Object.assign(MAPS.town, {
     { x: 20, y: 0, w: 2, to: 'pass', tx: 17, ty: 32, dir: 'up', cond: () => has('permit'),
       blocked: async () => { await say('Gate Guard', "Halt. Nobody goes north to Akame without a travel permit. Lord Oda's orders, not mine. Take it up with Magistrate Mizuno."); } },
   ],
-  onEnter: async () => { if (!F('townSeen')) { setF('townSeen'); setF('ch', 2); await chapter('Chapter II', 'A Town That Sells Everything'); await say("Ueno never sleeps; it only lowers its voice. A hundred cooking fires, merchants shouting prices at each other, and Oda's spearmen on every corner, pretending not to listen."); } },
+  onEnter: async () => { if (!F('townSeen')) { setF('townSeen'); setF('ch', 2); await chapter('Chapter II', 'A Town That Sells Everything'); await vista(20, 10, { d: 30, p: 7, y: 13, fy: 2.6, mv: { y: -9, d: -4 } }, "Ueno never sleeps; it only lowers its voice. A hundred cooking fires, merchants shouting prices at each other, and Oda's spearmen on every corner, pretending not to listen."); } },
   npcs: [
     { id: 'g1', x: 19, y: 1, spr: 'gate_guard', dir: 'down', talk: async () => { if (has('permit')) await say('Gate Guard', "Papers are in order. Go on — and mind the gunmen in the pass. Not all of them answer to us."); else await say('Gate Guard', "North road's closed. Permit from the magistrate, or turn around."); } },
     { id: 'g2', x: 22, y: 1, spr: 'gate_guard', dir: 'down', talk: () => say('Gate Guard', 'Iga folk keep coming through, every one of them with a sad story. I stopped listening at forty.') },
@@ -395,7 +397,7 @@ Object.assign(MAPS.pass, {
     { x: 26, y: 13, to: 'cave', tx: 14, ty: 20, dir: 'up' },
   ],
   chests: { '20,7': { item: 'tonic', n: 1 }, '14,20': { item: 'salve', n: 3 } },
-  onEnter: async () => { if (!F('passSeen')) { setF('passSeen'); setF('ch', 3); await chapter('Chapter III', 'Forty-Eight Waterfalls'); await say('The Akame gorge. Forty-eight waterfalls, the pilgrims say — and every one of them watched by someone.'); } },
+  onEnter: async () => { if (!F('passSeen')) { setF('passSeen'); setF('ch', 3); await chapter('Chapter III', 'Forty-Eight Waterfalls'); await vista(28, 14, { d: 22, p: 9, y: -36, fy: 2.8, mv: { y: 9, d: -4 } }, 'The Akame gorge. Forty-eight waterfalls, the pilgrims say — and every one of them watched by someone.'); } },
   npcs: [
     { id: 'monk', x: 23, y: 24, spr: 'monk_npc', dir: 'left', talk: () => monkTalk() },
     { id: 'as1', x: 20, y: 14, spr: 'crow2', dir: 'down', cond: () => F('ambush') && !F('falls') },
@@ -463,7 +465,7 @@ Object.assign(MAPS.fortress, {
   ],
   chests: { '12,17': { item: 'horoku', n: 2 }, '9,9': { item: 'kiyomitsu', n: 1 }, '24,9': { item: 'tonic', n: 1 }, '30,15': { item: 'iron_sand', n: 1 } },
   puzzles: [{ plates: [[20, 16], [24, 20]], gates: [[32, 17]], flag: 'vaultOpen', msg: 'With a heavy clank, a vault gate grinds open in the courtyard.' }],
-  onEnter: async () => { if (!F('fortSeen')) { setF('fortSeen'); setF('ch', 4); await chapter('Chapter IV', 'The Boy on the Gate'); } },
+  onEnter: async () => { if (!F('fortSeen')) { setF('fortSeen'); setF('ch', 4); await chapter('Chapter IV', 'The Boy on the Gate'); await vista(17, 22, { d: 14, p: -4, y: -5, fy: 4.6, mv: { fy: -1.9, p: 4.6, d: 2 } }, 'Kuroiwa, the black rock. Two walls, one gate, and behind them, high above the pines, the tower the crows fly home to.'); } },
   npcs: [
     { id: 'hanzaki', x: 16, y: 2, spr: 'hanzaki', dir: 'down', cond: () => !F('hanzaki'), talk: () => hanzakiScene() },
     { id: 'hg1', x: 13, y: 3, spr: 'samurai', dir: 'down', cond: () => !F('hanzaki') },
@@ -532,7 +534,7 @@ Object.assign(MAPS.castle, {
   spawnN: 9, noSpawn: [[7, 1, 16, 10], [8, 33, 14, 7]],
   exits: [{ x: 14, y: 39, w: 2, to: 'fortress', tx: 16, ty: 1, dir: 'down' }],
   chests: { '8,28': { item: 'nightsilk', n: 1 }, '5,17': { item: 'tonic', n: 2 }, '24,17': { item: 'karasu_giri', n: 1 } },
-  onEnter: async () => { if (!F('castleSeen')) { setF('castleSeen'); await chapter('Chapter V', "The Crow's Nest"); await say('Karasu-jō squats on its crag like a carrion bird: black walls, black tiles, and not a single lantern lit in welcome.'); } },
+  onEnter: async () => { if (!F('castleSeen')) { setF('castleSeen'); await chapter('Chapter V', "The Crow's Nest"); await vista(14.7, 33, { d: 10.5, p: -6, fy: 4, y: 0, mv: { fy: -1.9, p: 4.6, d: 2 } }, 'Karasu-jō squats on its crag like a carrion bird: black walls, black tiles. The gate stands open, and somebody has lit the lamps, all the way in, as if for a guest.'); } },
   npcs: [
     { id: 'yukimask', x: 15, y: 17, spr: 'yuki_mask', dir: 'down', cond: () => F('yukiAppear') && !F('yukiRevealed') },
     { id: 'gensai', x: 14, y: 3, spr: 'gensai', dir: 'down', cond: () => !F('end') },
@@ -719,7 +721,10 @@ async function epilogue() {
     ? 'Yuki carries word to a hut above Kōka. The old woman listens, nods, and asks only whether her son was alone at the end. "No," Yuki tells her. "His brother held his hand."'
     : 'Yuki carries word to a hut above Kōka. The old woman listens, and asks only whether her son was alone at the end. "No," Yuki tells her — which is almost true.';
   await narrate([akane, "In the autumn of 1581, Oda Nobunaga's armies pour into Iga from every side. The valleys burn, and the old clans are broken.", 'But some families slip away into the mountains and survive, carrying their arts to every corner of Japan.', 'Among them, it is said, are two brothers and a sister who never again let one another fall alone.', 'A camellia falls whole. Never petal by petal.'], { title: '影 沼' });
-  await narrate(['KAGENUMA\nAshes of the Shinobi', 'Story, game, music and models\nmade for this game\n\nSurfaces and plants: Poly Haven\nMovement: Quaternius\nBodies: MakeHuman\nAnimals: OpenGameArt\n(all CC0, given freely)\n\nLetters: Spectral, Shippori Mincho, Yuji Boku', 'Thank you for playing.'], {});
+  G.banner = null; shot(10, 8, { d: 21, p: 3, y: 93, fy: 3.6, dof: 0, cut: 1, vista: 1, mv: { d: 7, y: -7, p: 1.5, s: 46 } });
+  await fadeIn(2.5);
+  await credits([['Kagenuma', 'Ashes of the Shinobi'], ['Made for this game', 'Story, code, music, sound', 'Houses, trees, armour, ink portraits'], ['Given freely (CC0)', 'Surfaces and plants: Poly Haven', 'Movement: Quaternius', 'Bodies: MakeHuman', 'Animals: OpenGameArt'], ['Letters (SIL OFL)', 'Spectral', 'Shippori Mincho', 'Yuji Boku'], ['Thank you for playing.', 'A camellia falls whole.']]);
+  await fadeOut(2.5);
   try { localStorage.setItem('kagenuma_cleared', '1'); } catch (e) {}
   location.reload();
 }
@@ -736,7 +741,10 @@ async function prologue() {
   setF('ch', 1);
   await loadMap('village', 13, 21, 'up');
   G.busy = true;
-  await fadeIn(1.2);
+  shot(14, 15, { d: 13, p: 4, y: 5, fy: 2.1, dof: 0, cut: 1, vista: 1, mv: { d: -3, y: -7, s: 7 } });
+  await fadeIn(1.6);
+  await wait(4.2);
+  shot();
   await say('Ren', '...No.');
   await think('Four nights. I was gone four nights.');
   await say('Stand straight behind a stone and keep walking to push it. You move in eight clean directions, so it is easy to line up.');
@@ -750,7 +758,7 @@ Object.assign(MAPS.grove, {
   puzzles: [{ plates: [[11, 16], [15, 16]], gates: [[12, 14], [13, 14], [14, 14]], flag: 'grovePlates', msg: 'The bamboo gate swings open.' }],
   lanternPuzzle: { order: [[17, 12], [17, 8], [9, 8], [9, 12]], gates: [[9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6], [15, 6], [16, 6], [17, 6]], flag: 'groveLanterns',
     msg: "The shrine's iron bars slide away.", onSolve: async () => { if (qst('shrine') === 1) questStage('shrine', 2); await say('Moonlight seems to pool on the shrine roof. Somewhere far off, a bell rings once, and the insects fall silent to listen.'); } },
-  onEnter: async () => { if (!F('groveSeen')) { setF('groveSeen'); await say('A hidden glade, silent except for insects. Moss-furred lanterns peer through the bamboo. Someone built a shrine here, long ago, and then everyone forgot.'); } },
+  onEnter: async () => { if (!F('groveSeen')) { setF('groveSeen'); await vista(13, 8, { d: 15, p: 10, y: -10, fy: 2, mv: { y: 9, d: -2 } }, 'A hidden glade, silent except for insects. Moss-furred lanterns peer through the bamboo. Someone built a shrine here, long ago, and then everyone forgot.'); } },
   events: [
     { type: 'touch', x: 13, y: 10, run: async () => { await say('Words are carved into the stone stele:'); await say('"She is born in the east, climbs to the heavens, sinks into the west, and sleeps beneath the earth. Light the road she walks."'); await say('Four stone lanterns stand at the corners of the courtyard.'); } },
   ],
@@ -765,7 +773,7 @@ Object.assign(MAPS.cave, {
   exits: [{ x: 14, y: 21, w: 2, to: 'pass', tx: 25, ty: 13, dir: 'left' }],
   chests: { '12,1': { item: 'iron_sand', n: 1 }, '6,14': { item: 'horoku', n: 3 }, '25,18': { gold: 180 } },
   puzzles: [{ plates: [[8, 4]], gates: [[10, 3], [11, 3], [12, 3], [13, 3], [14, 3]], flag: 'cavePlate', msg: 'The iron bars rumble upward.' }],
-  onEnter: async () => { if (!F('caveSeen')) { setF('caveSeen'); await say('The roar of the falls drops to a dull thunder behind you. Cold air, wet stone — and footprints in the mud, fresh ones.'); } },
+  onEnter: async () => { if (!F('caveSeen')) { setF('caveSeen'); await vista(13, 15, { d: 15, p: 16, y: 12, fy: 1.6, haze: 1.6, mv: { y: -12, d: -2 } }, 'The roar of the falls drops to a dull thunder behind you. Cold air, wet stone — and footprints in the mud, fresh ones.'); } },
   npcs: [{ id: 'tadashi', x: 23, y: 16, spr: 'villager2', dir: 'down', cond: () => !F('husbandSaved'), talk: () => husbandScene() }],
   touchTiles: {
     K: () => say(`The rock is riddled with cracks. A hōroku bomb would bring it down. (Choose a bomb from the wheel with ${kn('wheel')}, then press ${kn('tech')}.)`),
