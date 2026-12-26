@@ -29313,12 +29313,15 @@ void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); 
   var QUAL = [
     // Low, Medium, High, Ultra(capture)
     { name: "Low", px: 960 * 540, msaa: 0, sm: 1024, shq: 0, tq: 0, gpx: 56, grass: 40, bloom: 4, rays: 0, ao: 0, parts: 0.5 },
-    { name: "Medium", px: 1280 * 720, msaa: 4, sm: 2048, shq: 1, tq: 0, gpx: 88, grass: 90, bloom: 5, rays: 10, ao: 0, parts: 0.8 },
-    { name: "High", px: 1920 * 1080, msaa: 4, sm: 2048, shq: 1, tq: 1, gpx: 128, grass: 170, bloom: 6, rays: 14, ao: 1, parts: 1 },
-    { name: "Ultra", px: "ontouchstart" in window ? 2560 * 1440 : 3840 * 2160, msaa: 4, sm: 4096, shq: 1, tq: 1, gpx: 152, grass: 240, bloom: 6, rays: 24, ao: 1, parts: 1 }
+    { name: "Medium", px: 1280 * 720, taa: 1, msaa: 4, sm: 2048, shq: 1, tq: 0, gpx: 88, grass: 90, bloom: 5, rays: 10, ao: 0, parts: 0.8 },
+    { name: "High", px: 1920 * 1080, taa: 1, msaa: 4, sm: 2048, shq: 1, tq: 1, gpx: 128, grass: 170, bloom: 6, rays: 14, ao: 1, parts: 1 },
+    { name: "Ultra", px: "ontouchstart" in window ? 2560 * 1440 : 3840 * 2160, taa: 1, msaa: 4, sm: 4096, shq: 1, tq: 1, gpx: 152, grass: 240, bloom: 6, rays: 24, ao: 1, parts: 1 }
   ];
   var FSV = `precision highp float; in vec3 position; out vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
   var fsm = (f, u2, o = {}) => new RawShaderMaterial(Object.assign({ glslVersion: GLSL3, vertexShader: FSV, fragmentShader: "precision highp float; precision highp sampler2D; precision highp sampler2DShadow; in vec2 vU; out vec4 oCol;\n" + f, uniforms: u2, depthTest: false, depthWrite: false }, o));
+  var JIT = 0.7;
+  var KEEP = 0.88;
+  var TT = window.TT = window.TT || {};
   var Engine = class {
     constructor(canvas, q, base = "assets3d/") {
       this.base = base;
@@ -29440,7 +29443,7 @@ void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); 
       if (this.world && this.world.pk) this.world.build(this.world.pk);
     }
     free(all) {
-      for (const k of ["rt", "rtShaft", "rtShaft2", "rtAO", "rtAO2", "rtD", "rtD2"].concat(all ? ["shRT", "shA", "shB"] : [])) {
+      for (const k of ["rt", "hA", "hB", "rtShaft", "rtShaft2", "rtAO", "rtAO2", "rtD", "rtD2"].concat(all ? ["shRT", "shA", "shB"] : [])) {
         if (this[k]) {
           this[k].depthTexture && this[k].depthTexture.dispose();
           this[k].dispose();
@@ -29472,6 +29475,11 @@ void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); 
         a = Math.max(2, a >> 1);
         b = Math.max(2, b >> 1);
         this.bl.push(new WebGLRenderTarget(a, b, o));
+      }
+      this.hOk = 0;
+      if (this.Q.taa) {
+        this.hA = new WebGLRenderTarget(W, H, o);
+        this.hB = new WebGLRenderTarget(W, H, o);
       }
       if (this.Q.rays) {
         this.rtShaft = new WebGLRenderTarget(W >> 2, H >> 2, o);
@@ -29628,6 +29636,15 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
       void main(){ vec3 p=wp(vU); vec3 a=wp(vU+vec2(px.x,0.))-p,a2=p-wp(vU-vec2(px.x,0.)),b=wp(vU+vec2(0.,px.y))-p,b2=p-wp(vU-vec2(0.,px.y)); if(dot(a2,a2)<dot(a,a)) a=a2; if(dot(b2,b2)<dot(b,b)) b=b2; vec3 n=normalize(cross(a,b)); float r0=.55; float D=distance(p,uCam); float rs=r0/(D*.5)*1.; float j=ign(gl_FragCoord.xy)*6.283; float o=0.; for(int i=0;i<10;i++){ float f=(float(i)+.5)/10.; float an=j+f*6.283*2.4; vec2 u=vU+vec2(cos(an),sin(an)*px.y/px.x)*rs*sqrt(f)*.5; vec3 v=wp(u)-p; float dd=dot(v,v); o+=max(0.,dot(v,n)/sqrt(dd+1e-4)-.12)*smoothstep(r0*r0*2.6,0.,dd); } o=1.-min(1.,o/10.*1.9); oCol=vec4(o,fract(D),0.,1.); }`, { d, inv, vp: { value: new Matrix4() }, uCam: U.uCam, px: { value: new Vector2() } });
       this.mCoc = fsm(`uniform sampler2D t,d; uniform float n,f,foc,amt; void main(){ float z=texture(d,vU).r; float l=n*f/(f-z*(f-n)); float c=clamp((l-foc)/foc*amt,-1.,1.); vec3 k=min(texture(t,vU).rgb,vec3(12.)); oCol=vec4(k,c); }`, { t: tx, d, n: { value: 1 }, f: { value: 10 }, foc: { value: 10 }, amt: { value: 1 } });
       this.mBok = fsm(`uniform sampler2D t; uniform vec2 px; void main(){ vec4 a=texture(t,vU); float c0=a.a, k0=abs(c0), W=max(k0,.02), sp=0.; vec3 q=a.rgb*W; for(int i=1;i<30;i++){ float r=sqrt(float(i)/30.)*5.6; float an=float(i)*2.39996; vec4 s=texture(t,vU+vec2(cos(an),sin(an))*r*px); float ks=abs(s.a), bh=smoothstep(.0,.07,s.a-c0), w=mix(ks,min(ks,k0),bh); q+=s.rgb*w; W+=w; sp+=(1.-bh)*max(0.,-s.a); } float A=max(k0,sp/29.); oCol=vec4(q/W*A,A); }`, { t: tx, px: { value: new Vector2() } });
+      this.uT = { t: tx, h: { value: null }, d, inv: { value: new Matrix4() }, vp0: { value: new Matrix4() }, px: { value: new Vector2() }, jit: { value: new Vector2() }, k: { value: 0 } };
+      this.mTaa = fsm(`uniform sampler2D t,h,d; uniform mat4 inv,vp0; uniform vec2 px,jit; uniform float k;
+      vec3 en(vec3 c){ c=clamp(c,vec3(0.),vec3(200.)); c=c/(1.+max(c.r,max(c.g,c.b))); return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25))); } vec3 de(vec3 y){ vec3 c=vec3(y.x+y.y-y.z,y.x+y.z,y.x-y.y-y.z); c=max(c,0.); return c/max(1.-max(c.r,max(c.g,c.b)),.004); }
+      vec3 hist(vec2 u){ vec2 p=u/px, c=floor(p-.5)+.5, f=p-c; vec2 w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f); vec2 w=w1+w2, q=(c+w2/w)*px, a=(c-1.)*px, b=(c+2.)*px; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y; return max((texture(h,vec2(q.x,a.y)).rgb*(w.x*w0.y)+texture(h,vec2(a.x,q.y)).rgb*(w0.x*w.y)+texture(h,q).rgb*(w.x*w.y)+texture(h,vec2(b.x,q.y)).rgb*(w3.x*w.y)+texture(h,vec2(q.x,b.y)).rgb*(w.x*w3.y))/s,0.); }
+      void main(){ ivec2 I=ivec2(gl_FragCoord.xy), M=textureSize(t,0)-1; vec4 c0=texelFetch(t,I,0); vec3 m1=vec3(0.),m2=m1,a=m1; float W=0.,mk=c0.a;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 s=texelFetch(t,clamp(I+ivec2(x,y),ivec2(0),M),0); vec3 e=en(s.rgb); m1+=e; m2+=e*e; vec2 o=vec2(x,y)-jit; float w=exp(-FW*dot(o,o)); a+=e*w; W+=w; mk=max(mk,s.a); }
+        a/=W; m1/=9.; vec3 sd=sqrt(max(m2/9.-m1*m1,0.)); float z=texelFetch(d,I,0).r; z=min(z,min(min(texelFetch(d,clamp(I+ivec2(1,1),ivec2(0),M),0).r,texelFetch(d,clamp(I-ivec2(1,1),ivec2(0),M),0).r),min(texelFetch(d,clamp(I+ivec2(1,-1),ivec2(0),M),0).r,texelFetch(d,clamp(I+ivec2(-1,1),ivec2(0),M),0).r)));
+        vec4 q=inv*vec4(vU*2.-1.,z*2.-1.,1.); q=vp0*vec4(q.xyz/q.w,1.); vec2 u=q.xy/q.w*.5+.5; float mv=length((u-vU)/px); float dyn=smoothstep(T0,T0+.3,mk)*mix(.35,1.,smoothstep(.1,.6,mv)); float b=k; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) b=0.; 
+        if(b<=0.){ oCol=vec4(de(a),c0.a); return; } vec3 e=en(hist(u)); if(!(e.x>=0.&&e.x<=1.)) e=a; vec3 g=sd*GAM+.002; vec3 v=(e-m1)/g; float n=max(abs(v.x),max(abs(v.y),abs(v.z))); if(n>1.) e=m1+(e-m1)/n; b*=1.-dyn; oCol=vec4(de(mix(a,e,b)),c0.a); }`, this.uT, { defines: { FW: (TT.f || 7).toFixed(2), T0: (TT.t || 1.5).toFixed(2), GAM: (TT.g || 1.15).toFixed(2) } });
       const F = this.uF = { t: { value: null }, b: { value: null }, sh: { value: null }, ao: { value: null }, dof: { value: null }, d, px: { value: new Vector2(1 / this.W, 1 / this.H) }, uTime: U.uTime, uSunCol: U.uSunCol, k: { value: new Vector4() }, g: { value: new Vector4() }, tint: { value: p.tint }, stint: { value: p.shadowTint }, k2: { value: new Vector4() }, k3: { value: new Vector4() }, n: { value: 1 }, f: { value: 10 }, foc: { value: new Vector2(10, 0) }, uHeroS: U.uHeroS, uNear: U.uNear };
       this.mFin = fsm(`uniform sampler2D t,b,sh,ao,dof,d; uniform vec2 px; uniform float uTime,n,f; uniform vec2 foc; uniform vec3 uSunCol,tint,stint; uniform vec4 k,g,k2,k3,uHeroS; uniform float uNear;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; vec3 a=x*(x+.0245786)-.000090537,c=x*(.983729*x+.4329510)+.238081; return clamp(B*(a/c),0.,1.); }
@@ -29714,10 +29731,54 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
         this.skyM.material.uniforms.uInv.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).invert();
       }
       if (this.skyS) this.skyS.visible = sky;
-      r.render(this.root, this.cam);
+      {
+        const T2 = this.taa = Q3.taa && !this.noT, c = this.cam, P3 = c.projectionMatrix.elements;
+        this.vp = this.vp || new Matrix4();
+        this.vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+        if (T2) {
+          const n2 = this.jn = ((this.jn || 0) + 1) % 8, hal = (i, b) => {
+            let f2 = 1, r2 = 0;
+            for (i++; i > 0; i = Math.floor(i / b)) {
+              f2 /= b;
+              r2 += f2 * (i % b);
+            }
+            return r2 - 0.5;
+          };
+          const jx = hal(n2, 2) * (window.TT.j ?? JIT), jy = hal(n2, 3) * (window.TT.j ?? JIT);
+          this.uT.jit.value.set(jx, jy);
+          P3[8] -= jx * 2 / this.W;
+          P3[9] -= jy * 2 / this.H;
+        }
+        r.render(this.root, c);
+        if (T2) {
+          P3[8] += this.uT.jit.value.x * 2 / this.W;
+          P3[9] += this.uT.jit.value.y * 2 / this.H;
+        }
+      }
       this.drop(this.rt, 1);
       const inv = this.mShaft.uniforms.inv.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).invert();
-      const src = this.rt.texture;
+      let src = this.rt.texture;
+      if (this.taa) {
+        const u2 = this.uT, cut = !this.vp0 || this.cut || this.focus.distanceToSquared(this.f0) > 4 || Math.abs(this.d0 - this.dist) > 3;
+        this.cut = false;
+        if (!this.vp0) {
+          this.vp0 = new Matrix4();
+          this.f0 = new V2();
+        }
+        u2.t.value = src;
+        u2.h.value = this.hA.texture;
+        u2.inv.value.copy(inv);
+        u2.vp0.value.copy(this.vp0);
+        u2.px.value.set(1 / this.W, 1 / this.H);
+        u2.k.value = cut || !this.hOk ? 0 : window.TT.k ?? KEEP;
+        this.pass(this.mTaa, this.hB);
+        [this.hA, this.hB] = [this.hB, this.hA];
+        src = this.hA.texture;
+        this.hOk = 1;
+        this.vp0.copy(this.vp);
+        this.f0.copy(this.focus);
+        this.d0 = this.dist;
+      }
       if (Q3.rays) {
         const useR = p.rays > 1e-3;
         if (useR) {
@@ -29788,7 +29849,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
       f.k.value.set(p.expo, p.bloom / this.bl.length * 2.2, p.vig, 0);
       f.g.value.set(p.sat, p.contrast, p.grain, p.fade);
       f.k2.value.set(p.hurt, p.sneak, p.pause, p.rays * 0.03 * (this.haze == null ? 1 : this.haze));
-      f.k3.value.set(p.dof > 0.01 ? 1 : 0, p.white, p.sharpen, 0.85);
+      f.k3.value.set(p.dof > 0.01 ? 1 : 0, p.white, p.sharpen * (this.taa ? 1.4 : 1), 0.85);
       this.pass(this.mFin, null);
     }
   };
@@ -30327,7 +30388,7 @@ void main(){ vec3 N=normalize(vN); int m=vM; if(!gl_FrontFacing&&m!=11) N=-N; fl
   Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.); { float mx=max(col.r,max(col.g,col.b)); if(mx>.9) col*=(.9+1.3*(1.-exp(-(mx-.9)/1.3)))/mx; } // glints stay below what MSAA can smooth
   float rim=pow(1.-max(dot(n,v),0.),3.)*sat(n.y*.6+.55); col+=uRimC.rgb*rim*uRimC.w*(.25+alb)*vC.a; col+=(alb+.012)*(uSky*.5+uHor*.35+uSunCol*.035)*uRimC.w*.42*sat(.3+.7*dot(n,v))*vC.a; // figures carry a little light of their own, so they never sink into the shade
 float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.35,.62)*uFx.x*nv*nv*(.25+nv); } if(uFx.z>0.) col+=vec3(1.7,.13,.05)*uFx.z*(.035+nv*nv*nv*1.15); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
-  oCol=vec4(fog(col,vP),min(1.,uFx.y)); }`;
+  oCol=vec4(fog(col,vP),uFx.y<.98?uFx.y:2.); }`;
   function detailArray(tex) {
     const im = tex.image, n2 = 12, S4 = im.width;
     const c = document.createElement("canvas");
@@ -31386,6 +31447,7 @@ void main(){ int s=int(vS.x+.5); float r=length(vU); vec4 c=vec4(0.); float a=vC
       this.m.blending = CustomBlending;
       this.m.blendSrc = OneFactor;
       this.m.blendDst = OneMinusSrcAlphaFactor;
+      this.m.blendSrcAlpha = this.m.blendDstAlpha = OneFactor;
       this.m.blendEquation = AddEquation;
       this.o = new Mesh(g2, this.m);
       this.o.frustumCulled = false;
@@ -31461,6 +31523,8 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       this.m.blending = CustomBlending;
       this.m.blendSrc = OneFactor;
       this.m.blendDst = OneMinusSrcAlphaFactor;
+      this.m.blendSrcAlpha = ZeroFactor;
+      this.m.blendDstAlpha = OneFactor;
       this.o = new Mesh(g2, this.m);
       this.o.frustumCulled = false;
       this.o.matrixAutoUpdate = false;
@@ -32008,7 +32072,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
   };
   var rvV = `uniform float uScat; in vec3 position; in vec3 normal; in vec4 aA; in vec4 aB; out vec3 vN; out vec3 vP; void main(){ float t=uTime*aB.x+aB.y; vec2 c=aA.xz; float R=aA.w*(1.+uScat*2.6); vec3 ctr=vec3(c.x+cos(t)*R,aA.y+sin(t*1.7+aB.y)*1.1,c.y+sin(t)*R); float s=sign(aB.x); vec3 f=vec3(-sin(t)*s,0.,cos(t)*s); vec3 l=vec3(f.z,0.,-f.x); float gl=max(uScat,smoothstep(-.2,.35,sin(uTime*.7+aB.z*5.))); float fl=sin(uTime*(8.5+aB.z*1.5)+aB.z*9.)*gl; vec3 p=position; float ax=abs(p.x); p.y+=fl*ax*ax*1.25+(1.-gl)*ax*.12; p.z-=abs(fl)*ax*.10; p.y+=-fl*.03; float bk=.38*s; vec3 q=vec3(p.x*cos(bk)-p.y*sin(bk),p.x*sin(bk)+p.y*cos(bk),p.z); vP=ctr+l*q.x+vec3(0.,1.,0.)*q.y+f*q.z; vN=l*normal.x+vec3(0.,normal.y,0.)+f*normal.z; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-  var rvF = `in vec3 vN; in vec3 vP; void main(){ Surf s=surf(); s.alb=vec3(.012,.012,.016); s.n=normalize(vN); if(!gl_FrontFacing) s.n=-s.n; s.gn=s.n; s.rough=.38; s.spec=1.; vec3 v=normalize(uCam-vP); oCol=vec4(fog(shade(s,vP,v,1.),vP),1.); }`;
+  var rvF = `in vec3 vN; in vec3 vP; void main(){ Surf s=surf(); s.alb=vec3(.012,.012,.016); s.n=normalize(vN); if(!gl_FrontFacing) s.n=-s.n; s.gn=s.n; s.rough=.38; s.spec=1.; vec3 v=normalize(uCam-vP); oCol=vec4(fog(shade(s,vP,v,1.),vP),2.); }`;
   var g_l = (b) => b.g.l1;
   var Ravens = class {
     constructor(S4, list) {
