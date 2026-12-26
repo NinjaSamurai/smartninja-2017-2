@@ -30477,7 +30477,10 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       DRAW.glint(S4, q, X2, y2 + (q.h || 0), Z, r);
     },
     offer(S4, q, X2, y2, Z) {
-      S4.pr.add("offer", X2, y2, Z);
+      S4.pr.add("offer", X2, y2, Z, { ry: PI2 });
+    },
+    shrine(S4, q, X2, y2, Z) {
+      S4.pr.add("shrine", X2, y2, Z, { ry: PI2 });
     },
     jizo(S4, q, X2, y2, Z) {
       S4.pr.add("jizo", X2, y2, Z);
@@ -33360,7 +33363,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     const L = GEST[spr] || GEST[""], c = L[(S3.gn + (D2.name || "").length) % L.length];
     if (!c || c === "formal2") return null;
     const d = S3.st.cl.c[c].d, t2 = S3.time - S3.g0;
-    return { k: "g" + c, c, mix: c === "interact" ? ["idle", S3.time * 0.8 % 2, 0.52] : null, t: ONCE[c] ? min6(d * 0.8, t2 * ONCE[c]) : t2 * 0.9 % d, fade: 0.38, out: 0.45, upper: up, look: 1 };
+    return { k: "g" + c, c, mix: c === "interact" ? ["idle", S3.time * 0.8 % 2, 0.52] : c === "talk" ? ["idle", S3.time * 0.8 % 2, 0.3] : null, t: ONCE[c] ? min6(d * 0.8, t2 * ONCE[c]) : t2 * 0.9 % d, fade: 0.38, out: 0.45, upper: up, look: 1 };
   }
   function planted(a) {
     if (!a._pl) {

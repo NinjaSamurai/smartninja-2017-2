@@ -12,7 +12,7 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 const renKey = () => 'ren_' + (P.eq && P.eq.weapon || 'worn_blade');
 
 /* ----- tile categories ----- */
-const SOLID_TILES = 'TPhvb~#cHRDxgjrmWtloCkIpuw"UXOVKL';
+const SOLID_TILES = 'TPhvb~#cHRDxgjrmWtloCkIpuw"UXOVKL%';
 const isSolidTile = ch => SOLID_TILES.indexOf(ch) >= 0;
 const SOFT = '.,az~fp';
 const OBJS = 'TPhvbrgjltoCkIu"UXOVKLQ';

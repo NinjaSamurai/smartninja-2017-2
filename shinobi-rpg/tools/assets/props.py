@@ -215,4 +215,29 @@ g.grid(bk, 96, 9, 'flat', flip=True, tint=(.42, .30, .15), rough=.85); g.grid(la
 g.tube([(math.cos(a) * .205 * 1.25, .13, math.sin(a) * .205) for a in np.linspace(0, 2 * math.pi, 40)], .010, 6, 'flat', tint=(.36, .25, .12)) if hasattr(g, 'tube') else [g.beam((math.cos(a) * .256, .13, math.sin(a) * .205), (math.cos(a + .165) * .256, .13, math.sin(a + .165) * .205), .018, .018, 'flat', tint=(.36, .25, .12)) for a in np.arange(0, 6.283, .1571)]
 def cl(u, v): a = u * 2 * math.pi; r = v; h = .135 + .060 * (1 - r ** 2.2) + .012 * np.sin(a * 5 + 1) * r + .010 * np.sin(a * 3) * r; return np.stack([np.cos(a) * r * .262, np.where(r > .93, h - .035, h), np.sin(a) * r * .212], -1)
 g.grid(cl, 48, 14, 'linen', flip=True, tint=(.62, .58, .50)); out('basket', g)
+g = G(230)     # the face of the shrine: a lattice door between posts, a bell on a plaited cord. Front is +z
+WD = (.80, .66, .52); DK = (.44, .33, .25)
+for x in (-3.3, -1.25, 1.25, 3.3): g.box((x, 1.28, .06), (.20, 2.56, .20), 'cedar', .018, tint=WD); g.stone((x, .03, .10), .20, (1, .5, 1))
+g.box((0, 2.50, .07), (7.1, .22, .17), 'cedar', .018, tint=WD); g.box((0, 2.16, .05), (6.7, .11, .12), 'cedar', .012, tint=WD); g.box((0, .20, .06), (6.7, .16, .16), 'cedar', .014, tint=WD); g.box((0, .06, .24), (2.9, .13, .40), 'rock', .03, tint=(.8, .8, .8))
+g.box((0, 1.20, .0), (2.36, 1.90, .02), 'flat', .002, tint=(.018, .015, .013), rough=.9)
+for m in (-1, 1):     # two leaves of square lattice
+    cx = m * .575; [g.box((cx + q * .545, 1.20, .055), (.06, 1.86, .055), 'cedar', .006, tint=DK) for q in (-1, 1)]; [g.box((cx, yy, .055), (1.13, .07 if yy != .62 else .09, .055), 'cedar', .006, tint=DK) for yy in (.31, .62, 2.09)]; g.box((cx, .465, .045), (1.05, .26, .02), 'cedar', .004, tint=DK)
+    for k in range(9): g.box((cx - .436 + k * .109, 1.355, .048), (.024, 1.42, .024), 'cedar', .003, tint=DK)
+    for k in range(12): g.box((cx, .72 + k * .115, .058), (1.05, .022, .020), 'cedar', .003, tint=DK)
+    g.lathe([(0, 0), (.030, .004), (.034, .012), (.012, .018)], (m * .07, 1.12, .085), 12, 'flat', tint=(.20, .19, .16), rough=.4, metal=.8)
+    bx = m * 2.275     # side bays: boards below, slats above
+    g.box((bx, .68, -.005), (1.9, .86, .02), 'flat', .002, tint=(.05, .04, .032), rough=.9)
+    for k in range(7): g.box((bx - .80 + k * .266, .68, .02), (.255, .82, .03), 'cedar', .005, tint=(.50, .41, .33))
+    g.box((bx, 1.13, .05), (1.86, .10, .10), 'cedar', .01, tint=WD); g.box((bx, 1.65, -.01), (1.84, .96, .02), 'flat', .002, tint=(.03, .026, .022), rough=.9)
+    for k in range(15): g.box((bx - .84 + k * .12, 1.65, .045), (.045, .94, .035), 'cedar', .004, tint=DK)
+rp = [(x, 2.33 - .16 * (1 - (x / 1.3) ** 2) + 0, .20) for x in np.linspace(-1.3, 1.3, 27)]     # the straw rope over the door, thick in the middle
+for a, b in zip(rp[:-1], rp[1:]): r = .028 + .030 * (1 - ((a[0] + b[0]) / 2.6) ** 2); g.cyl(a, b, r, r, 8, 'thatch', caps=False, tint=(1.25, 1.1, .75))
+for k, x in enumerate((-.72, -.24, .24, .72)):
+    y = 2.33 - .16 * (1 - (x / 1.3) ** 2) - .05
+    for j, dx in enumerate((0, .045, .0, .045)): g.box((x + dx - .02, y - .065 - j * .085, .215 + .004 * j), (.075, .095, .003), 'flat', .0008, tint=(.86, .84, .78), rough=.9)
+BR = dict(lay='flat', tint=(.42, .33, .15), rough=.38, metal=.8); g.lathe([(0, .0), (.05, .004), (.092, .05), (.10, .10), (.085, .155), (.03, .185), (0, .19)], (.0, 2.24, .62), 18, **BR); g.cyl((0, 2.43, .62), (0, 2.62, .62), .012, n=6, **BR); g.beam((0, 2.60, .0), (0, 2.60, .72), .09, .11, 'cedar', tint=WD)
+for k in range(46):     # the cord: three strands of undyed and red cloth
+    y0 = 2.22 - k * .030
+    for j in range(3): a0, a1 = k * .42 + j * 2.094, (k + 1) * .42 + j * 2.094; sw = lambda q: .02 * math.sin(q * .05); g.cyl((math.cos(a0) * .020 + sw(k), y0, .62 + math.sin(a0) * .020), (math.cos(a1) * .020 + sw(k + 1), y0 - .032, .62 + math.sin(a1) * .020), .019, .019, 6, 'flat', caps=False, tint=((.50, .09, .07), (.72, .68, .58), (.72, .68, .58))[j], rough=.95)
+g.lathe([(0, 0), (.055, .004), (.050, .10), (.032, .15), (0, .155)], (.02, .72, .62), 10, 'flat', tint=(.50, .09, .07), rough=.95); out('shrine', g, False)
 pk.write(f'{O}/props.kgp'); print('\n', os.path.getsize(f'{O}/props.kgp') // 1024, 'KB')

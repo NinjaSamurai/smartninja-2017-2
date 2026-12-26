@@ -207,4 +207,4 @@ def bake(mid, rows, out):
     import arch; ex = arch.dress(b)
     b.ao(ex); b.write(out); print(round(time.time() - t, 1), 's'); return b
 if __name__ == '__main__':
-    M_ = json.load(open(sys.argv[1])); [bake(i, M_[i]['rows'], sys.argv[2]) for i in (sys.argv[3:] or TH)]
+    M_ = json.load(open(sys.argv[1])); [bake(i, [r.replace('%', 'z') for r in M_[i]['rows']], sys.argv[2]) for i in (sys.argv[3:] or TH)]
