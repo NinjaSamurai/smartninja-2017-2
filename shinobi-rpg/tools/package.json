@@ -1,7 +1,12 @@
 {
   "name": "kagenuma-tools",
   "private": true,
-  "description": "Build tooling for Kagenuma: bundles three.js and post-processing addons into www/vendor for offline use",
-  "scripts": { "build-vendor": "node build-vendor.mjs" },
-  "devDependencies": { "three": "0.187.0", "esbuild": "0.28.2" }
+  "description": "Build tooling for Kagenuma: bundles src3d/ and three.js into www/js/r3d.js",
+  "scripts": {
+    "build": "node build3d.mjs"
+  },
+  "devDependencies": {
+    "three": "0.187.0",
+    "esbuild": "0.28.2"
+  }
 }

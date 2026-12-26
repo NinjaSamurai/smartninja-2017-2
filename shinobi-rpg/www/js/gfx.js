@@ -1,24 +1,15 @@
 'use strict';
-/* ===== 16-bit style procedural graphics =====
-   Sprites are drawn as flat "materials" on a pixel grid, then auto-shaded
-   (top/left light rim, bottom/right shadow rim) and outlined, giving the
-   3-tone SNES look. Terrain is rendered per pixel with organic blended edges. */
+/* ===== what the tiles mean, screen-space particles, text =====
+   The world itself is drawn in 3D by r3d.js (sources in src3d/); this file keeps the tile tables the game logic
+   needs, the weather motes of the 2D layer and the text helpers. */
 
 /* ----- noise ----- */
 const rgb = h => hexRGB(h);
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-/* ----- pixel grid ----- */
-
-/* ----- character materials ----- */
-
-/* ----- humanoid frames (40x40, feet anchor at 20,36; design coords offset 4,7) ----- */
-
-/* ----- animals (side view) ----- */
+/* ----- the portrait of Ren depends on the sword he wears ----- */
 
 const renKey = () => 'ren_' + (P.eq && P.eq.weapon || 'worn_blade');
-
-/* ----- object sprites (y-sorted map props) ----- */
 
 /* ----- tile categories ----- */
 const SOLID_TILES = 'TPhvb~#cHRDxgjrmWtloCkIpuw"UXOVKL';
@@ -28,12 +19,6 @@ const OBJS = 'TPhvbrgjltoCkIu"UXOVKLQ';
 const BREAKABLE = '"UX';
 const BASE_TILES = OBJS + '_';
 const OPAQUE = 'TPhbc#HRDmWwK';
-
-/* ----- prerendered map ground + static layer ----- */
-
-/* ----- animated overlays (water, waterfalls, embers) ----- */
-
-/* ----- effect sprites ----- */
 
 /* ----- particles (screen space) ----- */
 const Parts = {
@@ -70,8 +55,6 @@ const Parts = {
     }
   },
 };
-
-/* ----- lighting ----- */
 
 /* ----- text & windows ----- */
 function rrect(x, y, w, h, r) {

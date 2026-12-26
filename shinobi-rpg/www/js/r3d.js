@@ -31834,10 +31834,11 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       this.q = s.q != null ? s.q : touch ? 1 : 2;
       this.lens = s.lens != null ? s.lens : 1;
       this.auto = s.auto !== false;
+      this.man = !!s.man;
     },
     saveSettings() {
       try {
-        localStorage.setItem(KEY, JSON.stringify({ q: this.q, lens: this.lens, auto: this.auto }));
+        localStorage.setItem(KEY, JSON.stringify({ q: this.q, lens: this.lens, auto: this.auto, man: this.man }));
       } catch (e) {
       }
     },
@@ -31902,8 +31903,9 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       this.mem = /* @__PURE__ */ new WeakMap();
       this.dying = [];
     },
-    setQuality(q) {
+    setQuality(q, auto) {
       this.q = clamp(q, 0, 3);
+      this.man = !auto;
       this.saveSettings();
       if (!this.ready) return;
       const e = this.e;
@@ -33111,6 +33113,10 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       this.an = 0;
       this.avg = 1 / 60;
       this.snapCull = 1;
+    } else if (this.avg > 0.031 && this.e.scale <= 0.62 && this.q > 0 && !this.man && G.mode === "map" && !G.inFight && !G.busy && !UI.stack.length) {
+      this.an = -300;
+      this.avg = 1 / 60;
+      this.setQuality(this.q - 1, true);
     }
   };
   installOverlay(S3);

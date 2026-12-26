@@ -1,4 +1,4 @@
-package com.kagenuma.shinobi;
+package com.kagenuma.shinobi3d;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -8,13 +8,27 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** Fullscreen offline WebView host for the game bundled in assets/www. */
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Fullscreen offline WebView host for the game bundled in assets/www.
+ * The files are answered from the APK under a private https origin, so that fetch(), WebAssembly and workers behave
+ * as they do on a real site. Nothing ever leaves the phone: the app has no internet permission.
+ */
 public class MainActivity extends Activity {
+    private static final String ORIGIN = "https://kagenuma.invalid/";
     private WebView web;
 
     @Override
@@ -38,18 +52,59 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new Assets());
         web.setWebChromeClient(new WebChromeClient());
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         setContentView(web);
         hideSystemUi();
-        if (state != null) web.restoreState(state);
-        else web.loadUrl("file:///android_asset/www/index.html");
+        web.loadUrl(ORIGIN + "index.html");
+    }
+
+    /** Serves assets/www to the page. */
+    private final class Assets extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            if (!url.startsWith(ORIGIN)) return null;   // blob: and data: stay with the browser
+            String path = request.getUrl().getPath();
+            path = path == null ? "" : path.replaceAll("^/+", "");
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            try {
+                InputStream in = getAssets().open("www/" + path);
+                return new WebResourceResponse(mime(path), text(path) ? "utf-8" : null, 200, "OK", headers, in);
+            } catch (IOException e) {
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
+            }
+        }
+
+        /** If the phone kills the graphics process for memory, start the page again instead of closing the app (Android 8+). */
+        @SuppressWarnings("unused")
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            recreate();
+            return true;
+        }
+    }
+
+    private static boolean text(String p) {
+        return p.endsWith(".html") || p.endsWith(".js") || p.endsWith(".css") || p.endsWith(".json");
+    }
+
+    private static String mime(String p) {
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "text/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".webp")) return "image/webp";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        return "application/octet-stream";
     }
 
     private void hideSystemUi() {
@@ -65,12 +120,6 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemUi();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        web.saveState(out);
     }
 
     @Override
