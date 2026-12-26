@@ -1,6 +1,6 @@
 // skinned characters: looks, material, animation controller, weapons, cloth ribbons, blade trails
 import * as THREE from 'three';
-import { mat, depthMat, U } from './glsl.js';
+import { mat, depthMat, Sil, U } from './glsl.js';
 import { WU } from './world.js';
 import { Clips, Rig, Skel, Pose, GRIP, NB, NM, sm, damp, wrap, qmul, qrot, qaxis, qaim, footSpeeds } from './anim.js';
 const { sin, cos, abs, min, max, PI, hypot, exp, atan2 } = Math;
@@ -41,14 +41,18 @@ void main(){
 #else
   vec3 p=position,n=normal; vL=vec3(color.rg*2.,0.); vBN=vec3(0.,0.,1.); vC=vec4(uRib*color.b,color.a); vM=int(uRibM);
 #endif
-  vP=p; vN=n; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  vP=p; vN=n; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+#ifdef SIL
+  vec4 sq=projectionMatrix*viewMatrix*vec4(p+normalize(uCam-p)*1.15,1.); gl_Position.z=sq.z/sq.w*gl_Position.w;
+#endif
+}`;
 const arrF = (n, i) => `float[12](${DET.map(d => d[i].toFixed(3)).join(',')})`;
 export const charF = `uniform sampler2DArray uDet; uniform vec4 uFx; uniform vec4 uRimC; in vec3 vP; in vec3 vN; in vec3 vL; in vec3 vBN; in vec4 vC; flat in int vM;
 const float DS[12]=${arrF('s', 0)}; const float DN[12]=${arrF('n', 1)}; const float DR[12]=${arrF('r', 2)}; const float DK[12]=${arrF('k', 3)}; const float DH[12]=${arrF('h', 4)}; const float DT[12]=${arrF('t', 5)}; const float DM[12]=${arrF('m', 6)};
 void main(){ vec3 N=normalize(vN); int m=vM; if(!gl_FrontFacing&&m!=11) N=-N; float L=float(m), S=DS[m]; vec3 w=pow(abs(vBN),vec3(4.)); w/=w.x+w.y+w.z+1e-4; vec4 a=texture(uDet,vec3(vL.zy*S,L)),b=texture(uDet,vec3(vL.xz*S,L)),c=texture(uDet,vec3(vL.xy*S,L)); vec4 d=a*w.x+b*w.y+c*w.z;
   vec3 dx=dFdx(vP),dy=dFdy(vP); float px=length(dx)+length(dy); float fade=smoothstep(.030,.004,px); vec2 t=(d.rg*2.-1.)*DN[m]*(.35+.65*fade); vec3 T=normalize(cross(N,abs(N.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))); vec3 n=normalize(N+T*t.x+cross(N,T)*t.y);
   vec3 alb=vC.rgb*mix(.92,d.b*1.9,.55); float big=texture(uNoise,vL.xy*.9+vL.zx*.37).g; if(m==1||m==2||m==3||m==10) alb*=.84+.34*big;
-  Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.);
+  Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.); { float mx=max(col.r,max(col.g,col.b)); if(mx>.9) col*=(.9+1.3*(1.-exp(-(mx-.9)/1.3)))/mx; } // glints stay below what MSAA can smooth
   float rim=pow(1.-max(dot(n,v),0.),3.)*sat(n.y*.6+.55); col+=uRimC.rgb*rim*uRimC.w*(.25+alb)*vC.a; 
 float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09),uFx.x)+vec3(1.7,1.45,1.15)*uFx.x*nv*nv*.9; if(uFx.z>0.) col+=vec3(1.7,.13,.05)*uFx.z*(.035+nv*nv*nv*1.15); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
   oCol=vec4(fog(col,vP),min(1.,uFx.y)); }`;
@@ -86,11 +90,12 @@ export class Actor {
     this.st = st; this.key = key; const L = this.L = LOOK[key] || LOOK.villager; const cl = this.cl = st.cl; this.rig = st.rig(L.m); this.sk = new Skel(this.rig); this.po = new Pose(); this.snap = new Pose(); this.fade = 1; this.fadeD = .2; this.akey = null; this.ph = Math.random(); this.yaw = 0; this.sp = 0; this.x = null; this.lag = new THREE.Vector4(0, 0, 0, 1); this.lv = [0, 0, 0]; this.lean = [0, 0]; this.look = 0; this.up = 0; this.ikL = 0; this.hit = [0, 0, 0]; this.sw = 0; this.kp = null; this.vis = true; this.rnd = Math.random() * 10; this.trail = null; this.wipe = 0;
     const pal = BASEPAL.slice(); const mp = st.pk.meta.pal && st.pk.meta.pal[L.m]; if (mp) mp.forEach((h, i) => pal[i] = h); for (const k in L.pal || {}) pal[k] = L.pal[k]; this.palU = { value: pal.map(h => new THREE.Vector3(...lin('#' + h))) };
     this.u = { uB: { value: this.sk.m }, uPal: this.palU, uLag: { value: this.lag }, uFx: { value: new THREE.Vector4(0, 1, 0, L.ghost ? .55 : 0) }, uRimC: { value: new THREE.Vector4(.8, .9, 1, .5) } };
-    [this.m, this.md] = st.mats(this.u); this.objs = []; this.mesh(st.geo(L.m)); if (L.w) this.setWeapon(L.w, L.sh); if (L.scarf) this.scarf = new Ribbon(st, L.scarf, .17, .92 * (L.sl || 1), 15, 1, L.sl ? 1 : 2);
+    [this.m, this.md] = st.mats(this.u); this.objs = []; const bo = this.mesh(st.geo(L.m)); this.sil = new Sil(st.e, bo[1].geometry, charV, Object.assign({}, this.u, { uHgt: WU.uHgt })); if (L.w) this.setWeapon(L.w, L.sh); if (L.scarf) this.scarf = new Ribbon(st, L.scarf, .17, .92 * (L.sl || 1), 15, 1, L.sl ? 1 : 2);
   }
   mesh(g) { const e = this.st.e, a = new THREE.Mesh(g, this.m), d = new THREE.Mesh(g.l2 || g, this.md); if (g.l1) a._lod = [g, g.l1]; for (const o of [a, d]) { o.matrixAutoUpdate = false; o.frustumCulled = false; } e.extra.add(a); e.extraSh.add(d); this.objs.push([a, d]); return [a, d]; }
   setWeapon(w, sh, pal) { if (this.wn === w && this.shn === sh && this.wp === pal) return; for (const o of [this.wo, this.so]) if (o) { this.st.e.extra.remove(o[0]); this.st.e.extraSh.remove(o[1]); this.objs.splice(this.objs.indexOf(o), 1); } this.wn = w; this.shn = sh; this.wp = pal; this.wo = w ? this.mesh(this.st.geo('w_' + w)) : null; if (sh) { const g = this.st.geo('w_' + sh); if (!g._sh) { const j = g.attributes.aJ; for (let i = 0; i < j.count; i++) j.setX(i, 33); g._sh = 1; } this.so = this.mesh(g); } else this.so = null; if (pal) for (const k in pal) this.palU.value[k].set(...lin(pal[k])); }
-  dispose() { for (const [a, d] of this.objs) { this.st.e.extra.remove(a); this.st.e.extraSh.remove(d); } this.m.dispose(); this.md.dispose(); if (this.scarf) this.scarf.dispose(); if (this.trail) this.trail.dispose(); if (this.chain) this.chain.dispose(); }
+  silh(r, g, b, k) { this.sil.set(r, g, b, this.u.uFx.value.y > .5 ? k : 0); }
+  dispose() { this.sil.dispose(); for (const [a, d] of this.objs) { this.st.e.extra.remove(a); this.st.e.extraSh.remove(d); } this.m.dispose(); this.md.dispose(); if (this.scarf) this.scarf.dispose(); if (this.trail) this.trail.dispose(); if (this.chain) this.chain.dispose(); }
   kick(dx, dz, k = 1) { this.hit[0] += dx * k; this.hit[1] += dz * k; }
   // s: {x,y,z,yaw,sp,mvx,mvz, act:{k,c,t|u,cut,fade,upper,ik}, st:'relax|combat|sneak', out(weapon drawn), guard, aim, flash, alpha, tele, look, idle, slow}
   update(dt, s) {

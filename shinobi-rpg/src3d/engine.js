@@ -17,7 +17,7 @@ export class Engine {
     this.base = base; this.q = q; this.Q = QUAL[q]; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = false; r.debug.checkShaderErrors = !!window.KG_DEV;
     this.cam = new THREE.PerspectiveCamera(28, 16 / 9, 2, 140); this.focus = new V(); this.ndcTmp = new V(); this.fr = new THREE.Frustum(); this.scam = new THREE.OrthographicCamera(-20, 20, 20, -20, 1, 90); this.tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), null); this.tri.frustumCulled = false; this.fscene = new THREE.Scene(); this.fscene.add(this.tri); this.fcam = new THREE.Camera(); this.scale = 1;
     this.pp = { bloom: .55, bloomThr: 1.1, expo: 1, sat: 1, contrast: 1, tint: new V(1, 1, 1), shadowTint: new V(0, 0, 0), vig: .35, grain: .5, rays: 1, dof: 0, dofFocus: 25, hurt: 0, sneak: 0, pause: 0, fade: 0, sharpen: .35, white: 0 };
-    this.hook = []; this.extra = new THREE.Scene(); this.extra.matrixWorldAutoUpdate = false; this.extraSh = new THREE.Scene(); this.extraSh.matrixWorldAutoUpdate = false; this.fxs = new THREE.Scene(); this.fxs.matrixWorldAutoUpdate = false;
+    this.hook = []; this.sil = new THREE.Scene(); this.sil.matrixWorldAutoUpdate = false; this.extra = new THREE.Scene(); this.extra.matrixWorldAutoUpdate = false; this.extraSh = new THREE.Scene(); this.extraSh.matrixWorldAutoUpdate = false; this.fxs = new THREE.Scene(); this.fxs.matrixWorldAutoUpdate = false;
   }
   async load(on = () => {}) {
     const kt = this.kt = new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(this.r); kt.setWorkerLimit(3); let n = 0; const tot = 62, tick = () => on(++n / tot);
@@ -62,7 +62,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
     this.mFin = fsm(`uniform sampler2D t,b,sh,ao,dof,d; uniform vec2 px; uniform float uTime,n,f; uniform vec3 uSunCol,tint,stint; uniform vec4 k,g,k2,k3,uHeroS; uniform float uNear;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; vec3 a=x*(x+.0245786)-.000090537,c=x*(.983729*x+.4329510)+.238081; return clamp(B*(a/c),0.,1.); }
       float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
-      void main(){ vec2 u=vU; vec4 c4=texture(t,u); vec3 c=c4.rgb; float mk=0.; if(uNear>3.05||length((u-uHeroS.xy)*vec2(px.y/px.x,1.))<uHeroS.z*1.4){ float m=1.; vec3 q=vec3(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 w=texture(t,u+px*vec2(x,y)); m=min(m,w.a); q+=min(w.rgb,vec3(12.)); } if(m<.99){ c=q/9.; mk=1.; } } vec3 c0=c; 
+      void main(){ vec2 u=vU; vec4 c4=texture(t,u); vec3 c=c4.rgb; float mk=0.; if(uNear>3.05||length((u-uHeroS.xy)*vec2(px.y/px.x,1.))<uHeroS.z*1.4){ float m=1.; vec3 q=vec3(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 w=texture(t,u+px*vec2(x,y)); m=min(m,w.a); q+=min(w.rgb,vec3(12.)); } if(m<.06){ c=q/9.; mk=1.; } } vec3 c0=c; 
         #ifdef AO
         c*=mix(vec3(1.),pow(vec3(texture(ao,u).r),vec3(1.05,1.12,1.2)),k3.w);
         #endif
@@ -73,14 +73,14 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
         #endif
         c+=texture(b,u).rgb*k.y; c*=k.x; vec2 v=u-.5; float vg=smoothstep(.95,.25,length(v*vec2(1.05,1.15))); c*=mix(1.-k.z,1.,vg);
         c*=tint; c=aces(c*.92); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,g.x); c=mix(vec3(.46),c,g.y); c+=stint*(1.-l)*(1.-l); 
-        if(k2.x>0.){ float r=length(v*vec2(1.,1.15)); c=mix(c,vec3(.36,.0,.01)*(.4+l),k2.x*smoothstep(.22,.72,r)); c=mix(c,vec3(l),k2.x*.35);} if(k2.y>0.){ float r=length(v*vec2(1.,1.2)); c=mix(c,c*vec3(.62,.74,.92),k2.y*.55); c*=1.-k2.y*.45*smoothstep(.25,.75,r);} if(k2.z>0.){ c=mix(c,vec3(l)*vec3(.34,.33,.32),k2.z*.85);} 
+        if(k2.x>0.){ float r=length(v*vec2(1.,1.15)); float e_=smoothstep(.40,.86,r+(texture(b,u*.9).g-.2)*.05); c=mix(c,vec3(.24,.0,.008)*(.35+l),k2.x*e_*.92); c=mix(c,vec3(l),k2.x*.22);} if(k2.y>0.){ float r=length(v*vec2(1.,1.2)); c=mix(c,c*vec3(.62,.74,.92),k2.y*.55); c*=1.-k2.y*.45*smoothstep(.25,.75,r);} if(k2.z>0.){ c=mix(c,vec3(l)*vec3(.34,.33,.32),k2.z*.85);} 
         c+=(h12(gl_FragCoord.xy+fract(uTime)*vec2(191.,73.))-.5)*g.z*.035*(1.-l*.6); c=mix(c,vec3(0.),g.w); c=mix(c,vec3(1.),k3.y); oCol=vec4(clamp(c,0.,1.),1.); }`, F, { defines: Object.assign({}, this.Q.rays ? { RAYS: 1 } : {}, this.Q.ao ? { AO: 1 } : {}) });
   }
   pass(m, rt) { this.tri.material = m; this.r.setRenderTarget(rt); this.r.render(this.fscene, this.fcam); }
   render(dt) {
     const r = this.r, w = this.world, p = this.pp, Q = this.Q; r.info.reset(); U.uTime.value += dt; this.fitShadow(); w.cull(this.fr, this.focus, false);
     r.setRenderTarget(this.shRT); r.setClearColor(0xffffff, 1); r.clear(true, true, false); r.render(w.sh, this.scam); r.render(this.extraSh, this.scam);
-    const fc = U.uFogCol.value; r.setRenderTarget(this.rt); r.setClearColor(new THREE.Color(fc.r, fc.g, fc.b), 1); r.clear(true, true, false); r.render(this.extra, this.cam); r.render(w.scene, this.cam); r.render(this.fxs, this.cam);
+    const fc = U.uFogCol.value; r.setRenderTarget(this.rt); r.setClearColor(new THREE.Color(fc.r, fc.g, fc.b), 1); r.clear(true, true, false); r.render(this.extra, this.cam); r.render(w.scene, this.cam); r.render(this.sil, this.cam); r.render(this.fxs, this.cam);
     const inv = this.mShaft.uniforms.inv.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).invert(); const src = this.rt.texture;
     if (Q.rays) { const useR = p.rays > .001; if (useR) { this.mShaft.uniforms.yr.value.set(this.focus.y - 1.2, this.focus.y + 8); this.pass(this.mShaft, this.rtShaft); const b = this.mBlur.uniforms; b.t.value = this.rtShaft.texture; b.px.value.set(1 / this.rtShaft.width, 0); this.pass(this.mBlur, this.rtShaft2); b.t.value = this.rtShaft2.texture; b.px.value.set(0, 1 / this.rtShaft.height); this.pass(this.mBlur, this.rtShaft); } }
     if (Q.ao) { const a = this.mAO.uniforms; a.inv.value.copy(inv); a.px.value.set(1 / this.W, 1 / this.H); this.pass(this.mAO, this.rtAO); const b = this.mBlur.uniforms; b.t.value = this.rtAO.texture; b.px.value.set(.8 / this.rtAO.width, 0); this.pass(this.mBlur, this.rtAO2); b.t.value = this.rtAO2.texture; b.px.value.set(0, .8 / this.rtAO.height); this.pass(this.mBlur, this.rtAO); }

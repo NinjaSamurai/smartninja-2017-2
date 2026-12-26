@@ -70,6 +70,15 @@ export function mat(o) {
   const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: HEAD_V + o.v, fragmentShader: '#define SHQ ' + (o.shq == null ? 1 : o.shq) + '\n' + (o.defs || '') + HEAD_F + o.f, side: o.side == null ? THREE.FrontSide : o.side, transparent: !!o.transparent, depthWrite: o.depthWrite == null ? true : o.depthWrite, blending: o.blending == null ? THREE.NormalBlending : o.blending, depthTest: o.depthTest == null ? true : o.depthTest });
   if (o.a2c) m.alphaToCoverage = true; if (o.premul) m.premultipliedAlpha = true; if (o.poly) { m.polygonOffset = true; m.polygonOffsetFactor = o.poly; m.polygonOffsetUnits = o.poly; } return m;
 }
+// figures hidden by roofs and crowns: drawn where something stands a metre or more in front of them. MAX blending keeps overlapping limbs flat.
+export function silMat(v, u, col, lo) {
+  return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: Object.assign({}, U, u, { uSil: col }), vertexShader: '#define SIL 1\n' + HEAD_V + v, fragmentShader: 'precision highp float; uniform vec4 uSil; uniform vec3 uCam; in vec3 vP; in vec3 vN; out vec4 oCol; void main(){ ' + (lo ? 'vec3 t=uSil.rgb/max(max(uSil.r,uSil.g),uSil.b); oCol=vec4(mix(vec3(1.6),t*.27+.035,min(1.,uSil.w*1.25)),1.);' : 'float nv=abs(dot(normalize(vN),normalize(uCam-vP))); oCol=vec4(uSil.rgb*uSil.w*(.36+.65*(1.-nv)*(1.-nv)),0.);') + ' }', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, blending: THREE.CustomBlending, blendEquation: lo ? THREE.MinEquation : THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+}
+export class Sil { // two draws: MIN tints what covers the figure, MAX lifts its rim
+  constructor(e, g, v, u) { this.e = e; this.c = { value: new THREE.Vector4(0, 0, 0, 0) }; this.o = [1, 0].map(lo => { const m = new THREE.Mesh(g, silMat(v, u, this.c, lo)); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 1 - lo; m.visible = false; e.sil.add(m); return m; }); }
+  set(r, g, b, k) { this.c.value.set(r, g, b, k); this.o[0].visible = this.o[1].visible = k > .02; }
+  dispose() { for (const o of this.o) { this.e.sil.remove(o); o.material.dispose(); } }
+}
 // depth-only material for the sun shadow map
 export function depthMat(o) {
   return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: Object.assign({}, U, o.u || {}), vertexShader: '#define DEPTH 1\n' + HEAD_V + o.v, fragmentShader: '#define DEPTH 1\nprecision highp float; precision highp sampler2D; precision highp sampler2DArray; out vec4 oCol;\n' + (o.f || 'void main(){oCol=vec4(1.);}'), side: o.side == null ? THREE.FrontSide : o.side });

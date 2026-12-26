@@ -28488,6 +28488,35 @@ vec3 nmap(vec3 n,vec3 p,vec2 uv,vec2 t){ vec3 q0=dFdx(p),q1=dFdy(p); vec2 s0=dFd
     }
     return m;
   }
+  function silMat(v, u2, col, lo) {
+    return new RawShaderMaterial({ glslVersion: GLSL3, uniforms: Object.assign({}, U, u2, { uSil: col }), vertexShader: "#define SIL 1\n" + HEAD_V + v, fragmentShader: "precision highp float; uniform vec4 uSil; uniform vec3 uCam; in vec3 vP; in vec3 vN; out vec4 oCol; void main(){ " + (lo ? "vec3 t=uSil.rgb/max(max(uSil.r,uSil.g),uSil.b); oCol=vec4(mix(vec3(1.6),t*.27+.035,min(1.,uSil.w*1.25)),1.);" : "float nv=abs(dot(normalize(vN),normalize(uCam-vP))); oCol=vec4(uSil.rgb*uSil.w*(.36+.65*(1.-nv)*(1.-nv)),0.);") + " }", side: DoubleSide, transparent: true, depthWrite: false, depthFunc: GreaterDepth, blending: CustomBlending, blendEquation: lo ? MinEquation : MaxEquation, blendSrc: OneFactor, blendDst: OneFactor });
+  }
+  var Sil = class {
+    // two draws: MIN tints what covers the figure, MAX lifts its rim
+    constructor(e, g2, v, u2) {
+      this.e = e;
+      this.c = { value: new Vector4(0, 0, 0, 0) };
+      this.o = [1, 0].map((lo) => {
+        const m = new Mesh(g2, silMat(v, u2, this.c, lo));
+        m.matrixAutoUpdate = false;
+        m.frustumCulled = false;
+        m.renderOrder = 1 - lo;
+        m.visible = false;
+        e.sil.add(m);
+        return m;
+      });
+    }
+    set(r, g2, b, k) {
+      this.c.value.set(r, g2, b, k);
+      this.o[0].visible = this.o[1].visible = k > 0.02;
+    }
+    dispose() {
+      for (const o of this.o) {
+        this.e.sil.remove(o);
+        o.material.dispose();
+      }
+    }
+  };
   function depthMat(o) {
     return new RawShaderMaterial({ glslVersion: GLSL3, uniforms: Object.assign({}, U, o.u || {}), vertexShader: "#define DEPTH 1\n" + HEAD_V + o.v, fragmentShader: "#define DEPTH 1\nprecision highp float; precision highp sampler2D; precision highp sampler2DArray; out vec4 oCol;\n" + (o.f || "void main(){oCol=vec4(1.);}"), side: o.side == null ? FrontSide : o.side });
   }
@@ -29071,6 +29100,8 @@ void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); 
       this.scale = 1;
       this.pp = { bloom: 0.55, bloomThr: 1.1, expo: 1, sat: 1, contrast: 1, tint: new V2(1, 1, 1), shadowTint: new V2(0, 0, 0), vig: 0.35, grain: 0.5, rays: 1, dof: 0, dofFocus: 25, hurt: 0, sneak: 0, pause: 0, fade: 0, sharpen: 0.35, white: 0 };
       this.hook = [];
+      this.sil = new Scene();
+      this.sil.matrixWorldAutoUpdate = false;
       this.extra = new Scene();
       this.extra.matrixWorldAutoUpdate = false;
       this.extraSh = new Scene();
@@ -29282,7 +29313,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
       this.mFin = fsm(`uniform sampler2D t,b,sh,ao,dof,d; uniform vec2 px; uniform float uTime,n,f; uniform vec3 uSunCol,tint,stint; uniform vec4 k,g,k2,k3,uHeroS; uniform float uNear;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; vec3 a=x*(x+.0245786)-.000090537,c=x*(.983729*x+.4329510)+.238081; return clamp(B*(a/c),0.,1.); }
       float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
-      void main(){ vec2 u=vU; vec4 c4=texture(t,u); vec3 c=c4.rgb; float mk=0.; if(uNear>3.05||length((u-uHeroS.xy)*vec2(px.y/px.x,1.))<uHeroS.z*1.4){ float m=1.; vec3 q=vec3(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 w=texture(t,u+px*vec2(x,y)); m=min(m,w.a); q+=min(w.rgb,vec3(12.)); } if(m<.99){ c=q/9.; mk=1.; } } vec3 c0=c; 
+      void main(){ vec2 u=vU; vec4 c4=texture(t,u); vec3 c=c4.rgb; float mk=0.; if(uNear>3.05||length((u-uHeroS.xy)*vec2(px.y/px.x,1.))<uHeroS.z*1.4){ float m=1.; vec3 q=vec3(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 w=texture(t,u+px*vec2(x,y)); m=min(m,w.a); q+=min(w.rgb,vec3(12.)); } if(m<.06){ c=q/9.; mk=1.; } } vec3 c0=c; 
         #ifdef AO
         c*=mix(vec3(1.),pow(vec3(texture(ao,u).r),vec3(1.05,1.12,1.2)),k3.w);
         #endif
@@ -29293,7 +29324,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
         #endif
         c+=texture(b,u).rgb*k.y; c*=k.x; vec2 v=u-.5; float vg=smoothstep(.95,.25,length(v*vec2(1.05,1.15))); c*=mix(1.-k.z,1.,vg);
         c*=tint; c=aces(c*.92); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,g.x); c=mix(vec3(.46),c,g.y); c+=stint*(1.-l)*(1.-l); 
-        if(k2.x>0.){ float r=length(v*vec2(1.,1.15)); c=mix(c,vec3(.36,.0,.01)*(.4+l),k2.x*smoothstep(.22,.72,r)); c=mix(c,vec3(l),k2.x*.35);} if(k2.y>0.){ float r=length(v*vec2(1.,1.2)); c=mix(c,c*vec3(.62,.74,.92),k2.y*.55); c*=1.-k2.y*.45*smoothstep(.25,.75,r);} if(k2.z>0.){ c=mix(c,vec3(l)*vec3(.34,.33,.32),k2.z*.85);} 
+        if(k2.x>0.){ float r=length(v*vec2(1.,1.15)); float e_=smoothstep(.40,.86,r+(texture(b,u*.9).g-.2)*.05); c=mix(c,vec3(.24,.0,.008)*(.35+l),k2.x*e_*.92); c=mix(c,vec3(l),k2.x*.22);} if(k2.y>0.){ float r=length(v*vec2(1.,1.2)); c=mix(c,c*vec3(.62,.74,.92),k2.y*.55); c*=1.-k2.y*.45*smoothstep(.25,.75,r);} if(k2.z>0.){ c=mix(c,vec3(l)*vec3(.34,.33,.32),k2.z*.85);} 
         c+=(h12(gl_FragCoord.xy+fract(uTime)*vec2(191.,73.))-.5)*g.z*.035*(1.-l*.6); c=mix(c,vec3(0.),g.w); c=mix(c,vec3(1.),k3.y); oCol=vec4(clamp(c,0.,1.),1.); }`, F, { defines: Object.assign({}, this.Q.rays ? { RAYS: 1 } : {}, this.Q.ao ? { AO: 1 } : {}) });
     }
     pass(m, rt) {
@@ -29318,6 +29349,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
       r.clear(true, true, false);
       r.render(this.extra, this.cam);
       r.render(w.scene, this.cam);
+      r.render(this.sil, this.cam);
       r.render(this.fxs, this.cam);
       const inv = this.mShaft.uniforms.inv.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).invert();
       const src = this.rt.texture;
@@ -29903,14 +29935,18 @@ void main(){
 #else
   vec3 p=position,n=normal; vL=vec3(color.rg*2.,0.); vBN=vec3(0.,0.,1.); vC=vec4(uRib*color.b,color.a); vM=int(uRibM);
 #endif
-  vP=p; vN=n; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  vP=p; vN=n; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+#ifdef SIL
+  vec4 sq=projectionMatrix*viewMatrix*vec4(p+normalize(uCam-p)*1.15,1.); gl_Position.z=sq.z/sq.w*gl_Position.w;
+#endif
+}`;
   var arrF = (n2, i) => `float[12](${DET.map((d) => d[i].toFixed(3)).join(",")})`;
   var charF = `uniform sampler2DArray uDet; uniform vec4 uFx; uniform vec4 uRimC; in vec3 vP; in vec3 vN; in vec3 vL; in vec3 vBN; in vec4 vC; flat in int vM;
 const float DS[12]=${arrF("s", 0)}; const float DN[12]=${arrF("n", 1)}; const float DR[12]=${arrF("r", 2)}; const float DK[12]=${arrF("k", 3)}; const float DH[12]=${arrF("h", 4)}; const float DT[12]=${arrF("t", 5)}; const float DM[12]=${arrF("m", 6)};
 void main(){ vec3 N=normalize(vN); int m=vM; if(!gl_FrontFacing&&m!=11) N=-N; float L=float(m), S=DS[m]; vec3 w=pow(abs(vBN),vec3(4.)); w/=w.x+w.y+w.z+1e-4; vec4 a=texture(uDet,vec3(vL.zy*S,L)),b=texture(uDet,vec3(vL.xz*S,L)),c=texture(uDet,vec3(vL.xy*S,L)); vec4 d=a*w.x+b*w.y+c*w.z;
   vec3 dx=dFdx(vP),dy=dFdy(vP); float px=length(dx)+length(dy); float fade=smoothstep(.030,.004,px); vec2 t=(d.rg*2.-1.)*DN[m]*(.35+.65*fade); vec3 T=normalize(cross(N,abs(N.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))); vec3 n=normalize(N+T*t.x+cross(N,T)*t.y);
   vec3 alb=vC.rgb*mix(.92,d.b*1.9,.55); float big=texture(uNoise,vL.xy*.9+vL.zx*.37).g; if(m==1||m==2||m==3||m==10) alb*=.84+.34*big;
-  Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.);
+  Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.); { float mx=max(col.r,max(col.g,col.b)); if(mx>.9) col*=(.9+1.3*(1.-exp(-(mx-.9)/1.3)))/mx; } // glints stay below what MSAA can smooth
   float rim=pow(1.-max(dot(n,v),0.),3.)*sat(n.y*.6+.55); col+=uRimC.rgb*rim*uRimC.w*(.25+alb)*vC.a; 
 float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09),uFx.x)+vec3(1.7,1.45,1.15)*uFx.x*nv*nv*.9; if(uFx.z>0.) col+=vec3(1.7,.13,.05)*uFx.z*(.035+nv*nv*nv*1.15); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
   oCol=vec4(fog(col,vP),min(1.,uFx.y)); }`;
@@ -30060,7 +30096,8 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09)
       this.u = { uB: { value: this.sk.m }, uPal: this.palU, uLag: { value: this.lag }, uFx: { value: new Vector4(0, 1, 0, L.ghost ? 0.55 : 0) }, uRimC: { value: new Vector4(0.8, 0.9, 1, 0.5) } };
       [this.m, this.md] = st.mats(this.u);
       this.objs = [];
-      this.mesh(st.geo(L.m));
+      const bo = this.mesh(st.geo(L.m));
+      this.sil = new Sil(st.e, bo[1].geometry, charV, Object.assign({}, this.u, { uHgt: WU.uHgt }));
       if (L.w) this.setWeapon(L.w, L.sh);
       if (L.scarf) this.scarf = new Ribbon(st, L.scarf, 0.17, 0.92 * (L.sl || 1), 15, 1, L.sl ? 1 : 2);
     }
@@ -30098,7 +30135,11 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09)
       } else this.so = null;
       if (pal) for (const k in pal) this.palU.value[k].set(...lin(pal[k]));
     }
+    silh(r, g2, b, k) {
+      this.sil.set(r, g2, b, this.u.uFx.value.y > 0.5 ? k : 0);
+    }
     dispose() {
+      this.sil.dispose();
       for (const [a, d] of this.objs) {
         this.st.e.extra.remove(a);
         this.st.e.extraSh.remove(d);
@@ -31075,9 +31116,9 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       dz /= l;
       for (let i = 0; i < n2; i++) {
         const s = rf(1, 5);
-        this.add({ k: "drop", x, y: y2 + rf(-0.15, 0.15), z, vx: dx * s + rf(-1.1, 1.1), vy: rf(0.4, 3.2), vz: dz * s + rf(-1.1, 1.1), g: 12, w: rf(0.012, 0.042), c: [0.3, 0.012, 0.012], life: 1.4, land: i % 3 === 0 });
+        this.add({ k: "drop", x, y: y2 + rf(-0.15, 0.15), z, vx: dx * s + rf(-1.1, 1.1), vy: rf(0.4, 3.2), vz: dz * s + rf(-1.1, 1.1), g: 12, w: rf(0.012, 0.042), c: [0.105, 4e-3, 5e-3], life: 1.4, land: i % 3 === 0 });
       }
-      for (let i = 0; i < n2 / 5; i++) this.add({ k: "smoke", x, y: y2, z, vx: dx * rf(0.4, 1.6), vy: rf(0.1, 0.6), vz: dz * rf(0.4, 1.6), dr: 3, w: rf(0.1, 0.2), gr: 1.6, c: [0.42, 0.02, 0.02], a: 0.45, life: rf(0.25, 0.45) });
+      for (let i = 0; i < n2 / 5; i++) this.add({ k: "smoke", x, y: y2, z, vx: dx * rf(0.4, 1.6), vy: rf(0.1, 0.6), vz: dz * rf(0.4, 1.6), dr: 3, w: rf(0.1, 0.2), gr: 1.6, c: [0.13, 6e-3, 7e-3], a: 0.38, life: rf(0.25, 0.45) });
     }
     puff(x, y2, z, n2, o = {}) {
       for (let i = 0; i < n2; i++) {
@@ -31334,6 +31375,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       }
       S4.e.extra.add(this.a);
       S4.e.extraSh.add(this.d);
+      this.sil = new Sil(S4.e, g2.l2 || g2, charV, this.u);
       this.ph = Math.random();
       this.yaw = null;
       this.sp = 0;
@@ -31354,8 +31396,12 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         return r;
       });
     }
+    silh(r, g2, b, k) {
+      this.sil.set(r, g2, b, this.u.uFx.value.y > 0.5 ? k : 0);
+    }
     dispose() {
       const e = this.S.e;
+      this.sil.dispose();
       e.extra.remove(this.a);
       e.extraSh.remove(this.d);
       this.mt.dispose();
@@ -32161,10 +32207,14 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
   }
   function foes(dt2) {
+    const by = S3.eById || (S3.eById = /* @__PURE__ */ new Map());
+    by.clear();
     for (const e of G.ents) {
       const X2 = e.x * K2, Z = e.y * K2;
       if (hypot5(X2 - S3.f.x, Z - S3.f.z) > 34) continue;
-      const m = memo(e), wind = e.state === "wind", u2 = wind ? min5(1, e.t / e.windT) : e.state === "act" ? 1 + min5(1, e.t / max5(0.1, e.actT)) : e.state === "rec" ? 2 + min5(1, e.t / min5(0.6, e.recT)) : 0;
+      const m = memo(e), wind = e.state === "wind";
+      by.set("e" + m.id, e);
+      const u2 = wind ? min5(1, e.t / e.windT) : e.state === "act" ? 1 + min5(1, e.t / max5(0.1, e.actT)) : e.state === "rec" ? 2 + min5(1, e.t / min5(0.6, e.recT)) : 0;
       if (wind && m.ps !== "wind") {
         m.n++;
         m.gl = 0;
@@ -32748,6 +32798,19 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       ps.update(adt);
     }
     ps.draw(this.pr);
+    {
+      const q = (talker() || this.camO ? 0 : 1) / this.e.pp.expo, set = (id, a) => {
+        if (!a.silh) return;
+        if (id[0] === "e") {
+          const e2 = this.eById && this.eById.get(id), on2 = e2 && !e2.dead && e2.state !== "dead";
+          a.silh(0.5, 0.1, 0.07, on2 ? q * (inCombat(e2) ? 1 : 0.7) : 0);
+        } else if (id === "ren") a.silh(0.2, 0.3, 0.52, q * 0.8);
+        else if (id[0] === "p" || id === "kuro") a.silh(0.42, 0.34, 0.2, q * 0.8);
+        else a.silh(0.34, 0.32, 0.28, q * 0.55);
+      };
+      for (const [id, a] of this.st.act) set(id, a);
+      if (this.beasts) for (const [id, b] of this.beasts) set(id, b);
+    }
     this.st.sweep();
     if (this.beasts) {
       for (const [id, b] of this.beasts) if (b.seen !== this.fr) {

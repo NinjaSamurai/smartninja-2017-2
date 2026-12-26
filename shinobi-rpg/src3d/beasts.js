@@ -1,6 +1,6 @@
 // four-legged animals with procedural gaits (walk, trot, gallop), and ambient ravens
 import * as THREE from 'three';
-import { mat, depthMat, U } from './glsl.js';
+import { mat, depthMat, Sil, U } from './glsl.js';
 import { WU } from './world.js';
 import { charV, charF } from './actors.js';
 import { NM, sm, damp, wrap, qmul, qrot, qaxis, qfromto } from './anim.js';
@@ -10,10 +10,11 @@ const TUNE = { wolf: { curl: -.25, tail: .15 }, dog: { curl: .5, tail: .3 }, kur
 export class Beast {
   constructor(S, key) {
     this.S = S; this.key = key; const pk = S.e.beasts, g = this.g = pk.geo(key); if (!g._i) { for (const k of ['aJ', 'aM']) g.attributes[k].gpuType = THREE.IntType; g._i = 1; } const B = this.B = g.userData.rig; this.n = B.length; this.ix = {}; B.forEach((b, i) => this.ix[b.r] = i); this.q = Array.from({ length: this.n }, () => new Float32Array([0, 0, 0, 1])); this.p = B.map(b => b.h.slice()); this.m = new Float32Array(NM * 12); this.T = TUNE[key]; this.H = g.userData.height;
-    const pal = pk.meta.pal[key].slice(); while (pal.length < 20) pal.push('000000'); this.u = { uB: { value: this.m }, uPal: { value: pal.map(lin) }, uLag: { value: new THREE.Vector4(0, 0, 0, 1) }, uFx: { value: new THREE.Vector4(0, 1, 0, 0) }, uRimC: { value: new THREE.Vector4(.8, .9, 1, .8) }, uDet: { value: S.st.det }, uHgt: WU.uHgt }; const shq = S.e.Q.shq; this.mt = mat({ v: charV, f: charF, u: this.u, shq, side: THREE.DoubleSide }); this.md = depthMat({ v: charV, u: this.u, side: THREE.DoubleSide }); this.a = new THREE.Mesh(g.l1 || g, this.mt); this.d = new THREE.Mesh(g.l2 || g, this.md); for (const o of [this.a, this.d]) { o.frustumCulled = false; o.matrixAutoUpdate = false; } S.e.extra.add(this.a); S.e.extraSh.add(this.d);
+    const pal = pk.meta.pal[key].slice(); while (pal.length < 20) pal.push('000000'); this.u = { uB: { value: this.m }, uPal: { value: pal.map(lin) }, uLag: { value: new THREE.Vector4(0, 0, 0, 1) }, uFx: { value: new THREE.Vector4(0, 1, 0, 0) }, uRimC: { value: new THREE.Vector4(.8, .9, 1, .8) }, uDet: { value: S.st.det }, uHgt: WU.uHgt }; const shq = S.e.Q.shq; this.mt = mat({ v: charV, f: charF, u: this.u, shq, side: THREE.DoubleSide }); this.md = depthMat({ v: charV, u: this.u, side: THREE.DoubleSide }); this.a = new THREE.Mesh(g.l1 || g, this.mt); this.d = new THREE.Mesh(g.l2 || g, this.md); for (const o of [this.a, this.d]) { o.frustumCulled = false; o.matrixAutoUpdate = false; } S.e.extra.add(this.a); S.e.extraSh.add(this.d); this.sil = new Sil(S.e, g.l2 || g, charV, this.u);
     this.ph = Math.random(); this.yaw = null; this.sp = 0; this.dk = 0; this.sit = 0; this.lk = 0; this.vy = 0; this.pit = 0; this.rnd = Math.random() * 9; const b = this.ix; this.legs = ['fl', 'fr', 'hl', 'hr'].map(k => { const c = [0, 1, 2, 3, 4].map(i => b[k + i]).filter(i => i != null); const paw = b[k + 4]; const chain = [b[k + 1], b[k + 2], b[k + 3]]; const toe = paw != null ? B[paw].h : B[chain[2]].t; const r = { k, front: k[0] === 'f', root: b[k + 0], ch: chain, paw, toe, L: [len(sub(B[chain[1]].h, B[chain[0]].h)), len(sub(B[chain[2]].h, B[chain[1]].h)), len(sub(toe, B[chain[2]].h))] }; r.reach = r.L[0] + r.L[1] + r.L[2]; return r; });
   }
-  dispose() { const e = this.S.e; e.extra.remove(this.a); e.extraSh.remove(this.d); this.mt.dispose(); this.md.dispose(); }
+  silh(r, g, b, k) { this.sil.set(r, g, b, this.u.uFx.value.y > .5 ? k : 0); }
+  dispose() { const e = this.S.e; this.sil.dispose(); e.extra.remove(this.a); e.extraSh.remove(this.d); this.mt.dispose(); this.md.dispose(); }
   set(i, q, p) { this.q[i].set(q); this.p[i][0] = p[0]; this.p[i][1] = p[1]; this.p[i][2] = p[2]; }
   child(i, dq) { const B = this.B, par = B[i].p, o = rot(this.q[par], sub(B[i].h, B[par].h)); this.set(i, dq ? mulq(this.q[par], dq) : this.q[par], add(this.p[par], o)); }
   update(dt, s) {
