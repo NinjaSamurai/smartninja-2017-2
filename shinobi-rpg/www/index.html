@@ -14,24 +14,31 @@
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 #world{display:block;position:fixed;left:0;top:0}
 #game{display:block;position:fixed;left:0;top:0;z-index:1}
-#touch{z-index:2;position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;--ts:1;opacity:.75}
+#touch{z-index:2;position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;--ts:1;opacity:.75;font-family:KBrush,KMincho,serif;color:#ece2cb}
 #stickzone{position:absolute;left:0;top:22vh;width:48vw;bottom:0;pointer-events:auto;touch-action:none}
-#dpad{position:absolute;left:3vmin;bottom:4vmin;width:calc(36vmin*var(--ts));height:calc(36vmin*var(--ts));border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(220,200,150,.22);pointer-events:auto;touch-action:none}
-#dpad .knob{position:absolute;left:34%;top:34%;width:32%;height:32%;border-radius:50%;background:rgba(220,200,150,.25)}
-.btn{position:absolute;width:calc(16vmin*var(--ts));height:calc(16vmin*var(--ts));border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(220,200,150,.3);color:rgba(240,225,190,.75);font:bold calc(5.5vmin*var(--ts)) Georgia,serif;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
-.btn.on{background:rgba(220,200,150,.35)}
-#btnA{right:4vmin;bottom:calc(15vmin*var(--ts));width:calc(18vmin*var(--ts));height:calc(18vmin*var(--ts))}
-#btnB{right:calc(24vmin*var(--ts));bottom:4vmin}
-#btnS{right:calc(24vmin*var(--ts));bottom:calc(23vmin*var(--ts))}
-.btn.sm{width:calc(13vmin*var(--ts));height:calc(13vmin*var(--ts));font-size:calc(4.5vmin*var(--ts))}
-#btnT{right:6vmin;bottom:calc(36vmin*var(--ts))}
-#btnW{right:calc(24vmin*var(--ts));bottom:calc(40vmin*var(--ts))}
+#dpad{position:absolute;left:4vmin;bottom:5vmin;width:calc(36vmin*var(--ts));height:calc(36vmin*var(--ts));border-radius:50%;background:radial-gradient(circle,rgba(12,10,13,.10) 40%,rgba(12,10,13,.42) 66%,rgba(12,10,13,0) 71%);pointer-events:auto;touch-action:none}
+#dpad:before{content:"";position:absolute;inset:3%;background:url(assets3d/ui/enso.webp) center/100% 100% no-repeat;opacity:.42;filter:invert(1) sepia(.5) brightness(.9)}
+#dpad .mk{position:absolute;inset:0;width:100%;height:100%;opacity:.5}
+#dpad .knob{position:absolute;left:32%;top:32%;width:36%;height:36%;border-radius:50%;background:radial-gradient(circle at 42% 36%,rgba(236,226,203,.62),rgba(190,172,136,.40) 62%,rgba(120,100,76,.30));box-shadow:0 .4vmin 1.6vmin rgba(0,0,0,.45)}
+#dpad.live .knob{background:radial-gradient(circle at 42% 36%,rgba(246,238,218,.9),rgba(205,186,148,.62) 62%,rgba(130,108,80,.45))}
+.btn{position:absolute;width:calc(16vmin*var(--ts));height:calc(16vmin*var(--ts));display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;font-size:calc(7.6vmin*var(--ts));line-height:1;text-shadow:0 .3vmin .8vmin rgba(0,0,0,.7);transition:transform .08s}
+.btn:before{content:"";position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(circle,rgba(14,11,14,.66) 52%,rgba(14,11,14,.40) 62%,rgba(14,11,14,0) 71%);z-index:-1}
+.btn:after{content:"";position:absolute;inset:0;background:url(assets3d/ui/enso.webp) center/100% 100% no-repeat;opacity:.42;filter:invert(1) sepia(.5) brightness(.95);z-index:-1}
+.btn i{position:absolute;right:6%;bottom:4%;font:700 calc(3.3vmin*var(--ts)) KText,serif;color:#dcb56a;font-style:normal;text-shadow:0 0 .8vmin #000,0 0 .4vmin #000}
+.btn.on{transform:scale(.92)}.btn.on:before{background:radial-gradient(circle,rgba(168,46,36,.85) 50%,rgba(168,46,36,.45) 62%,rgba(168,46,36,0) 71%)}
+.btn svg{width:46%;height:46%;filter:drop-shadow(0 .3vmin .5vmin rgba(0,0,0,.6))}
+#btnA{right:4vmin;bottom:calc(14vmin*var(--ts));width:calc(20vmin*var(--ts));height:calc(20vmin*var(--ts));font-size:calc(10vmin*var(--ts))}
+#btnB{right:calc(26vmin*var(--ts));bottom:4vmin}
+#btnS{right:calc(26vmin*var(--ts));bottom:calc(23vmin*var(--ts))}
+.btn.sm{width:calc(13vmin*var(--ts));height:calc(13vmin*var(--ts));font-size:calc(6vmin*var(--ts))}
+#btnT{right:6.5vmin;bottom:calc(37vmin*var(--ts))}
+#btnW{right:calc(23vmin*var(--ts));bottom:calc(39vmin*var(--ts))}
 #btnN{left:5vmin;bottom:calc(44vmin*var(--ts))}
-#btnM{right:4vmin;top:4vmin;width:calc(11vmin*var(--ts));height:calc(11vmin*var(--ts));font-size:calc(4.5vmin*var(--ts))}
-#dpad.live{background:rgba(255,255,255,.1)}
-#load{position:fixed;inset:0;z-index:5;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#c9b890;font:italic 15px Georgia,serif;transition:opacity .8s}
+#btnM{right:3.5vmin;top:3.5vmin;width:calc(11vmin*var(--ts));height:calc(11vmin*var(--ts))}
+#touch .btn,#dpad{transition:opacity .2s,transform .08s}#touch.menu .btn,#touch.menu #dpad{opacity:0;pointer-events:none}
+#load{position:fixed;inset:0;z-index:5;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#c9b890;font:italic 15px KText,Georgia,serif;transition:opacity .8s}
 #load.off{opacity:0;pointer-events:none}
-#load b{font:400 64px 'Yuji Syuku',serif;color:#b3322a;letter-spacing:.2em;margin:0 0 26px .2em}
+#load b{font:400 72px KBrush,KMincho,serif;color:#b3322a;letter-spacing:.2em;margin:0 0 26px .2em}
 #ldtrack{width:min(300px,50vw);height:2px;background:#26221c}#ldbar{height:100%;width:0;background:#c9a45c;transition:width .2s}
 #ldmsg{margin-top:16px;opacity:.7;max-width:70vw;text-align:center}
 </style>
@@ -42,14 +49,14 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 <canvas id="game"></canvas>
 <div id="touch">
   <div id="stickzone"></div>
-  <div id="dpad"><div class="knob"></div></div>
-  <div class="btn" id="btnA">A</div>
-  <div class="btn" id="btnB">B</div>
-  <div class="btn sm" id="btnS">S</div>
-  <div class="btn sm" id="btnT">T</div>
-  <div class="btn sm" id="btnW">&#9784;</div>
-  <div class="btn sm" id="btnN">&#24525;</div>
-  <div class="btn" id="btnM">&#9776;</div>
+  <div id="dpad"><svg class="mk" viewBox="0 0 100 100" fill="#ece2cb"><path d="M50 8l4.2 6.2q-4.2-1.7-8.4 0zM92 50l-6.2 4.2q1.7-4.2 0-8.4zM50 92l-4.2-6.2q4.2 1.7 8.4 0zM8 50l6.2-4.2q-1.7 4.2 0 8.4z"/><g opacity=".55"><circle cx="79.5" cy="20.500" r="1.300"/><circle cx="79.500" cy="79.500" r="1.300"/><circle cx="20.500" cy="79.500" r="1.300"/><circle cx="20.500" cy="20.500" r="1.300"/></g></svg><div class="knob"></div></div>
+  <div class="btn" id="btnA">斬<i>A</i></div>
+  <div class="btn" id="btnB">避<i>B</i></div>
+  <div class="btn sm" id="btnS"><svg viewBox="0 0 48 48" fill="#ece2cb"><path fill-rule="evenodd" d="M24 1q2 12 7 16 6 4 16 7-11 2-16 7-4 5-7 16-2-11-7-16-5-5-16-7 11-3 16-7 5-5 7-16zm0 19.500a3.500 3.500 0 1 0 .01 0z"/></svg><i>S</i></div>
+  <div class="btn sm" id="btnT"><span>術</span><i>T</i></div>
+  <div class="btn sm" id="btnW">輪</div>
+  <div class="btn sm" id="btnN">忍</div>
+  <div class="btn" id="btnM"><svg viewBox="0 0 48 48" fill="none" stroke="#ece2cb" stroke-width="4.200" stroke-linecap="round"><path d="M8 13q15-3 32-1M8 24q17-2 31 0M9 35q14-2 30 1"/></svg></div>
 </div>
 <script src="js/r3d.js"></script>
 <script src="js/core.js"></script>

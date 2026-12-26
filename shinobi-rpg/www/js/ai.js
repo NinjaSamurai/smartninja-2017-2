@@ -49,7 +49,7 @@ function visibility() {
   const p = G.pl;
   if (p.smokeT > 0 || p.state === 'dead') return 0;
   let v = lightAt(p.x, p.y - 6);
-  if (p.sneak) v *= 0.55;
+  if (p.sneak) v *= tileAt(Math.floor(p.x / 16), Math.floor((p.y - 2) / 16)) === '"' ? 0.18 : 0.55; // tall grass closes over a crouching man
   if (Math.hypot(p.vx, p.vy) < 5) v *= 0.8;
   return v;
 }

@@ -20,7 +20,7 @@ function banner(s, col) { bannerMsgs.push({ s, col, t: 0 }); if (bannerMsgs.leng
 /* ---------- techniques ---------- */
 function useTech(p) {
   const id = P.active;
-  if (!id) { toast('No technique set — press W to open the technique wheel.'); return; }
+  if (!id) { toast('No art is ready. Open the wheel with ' + kn('wheel') + '.'); return; }
   if (TOOLS[id]) { useTool(p, id); return; }
   if (ITEMS[id] && ITEMS[id].type === 'use' && !SKILLS[id]) {
     const [ok, msg] = consumeItem(id, p);

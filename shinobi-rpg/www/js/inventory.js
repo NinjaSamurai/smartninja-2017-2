@@ -182,9 +182,9 @@ class PauseScreen extends Widget {
       if (e.n > 1) text(String(e.n), x + S - 4, y + S - 12, { size: 10, bold: true, align: 'right', color: '#2a1a16', shadow: false });
       if (e.k !== 'shuriken' && e.id === P.active && e.has) {
         const pk = this.pulse && this.pulse.id === e.id ? 1 + Math.sin(this.pulse.t * 20) * 0.5 * (1 - this.pulse.t * 2) : 1;
-        ctx.save(); ctx.translate(x + 6, y + 6); ctx.scale(pk, pk); uiBadge('T', -5, -5); ctx.restore();
+        ctx.save(); ctx.translate(x + 6, y + 6); ctx.scale(pk, pk); uiBadge(kn('tech'), -5, -5); ctx.restore();
       }
-      if (e.k === 'shuriken') uiBadge('S', x + 1, y + 1, '#2c4a7a');
+      if (e.k === 'shuriken') uiBadge(kn('shuriken'), x + 1, y + 1, '#2c4a7a');
       this.hit(x, y, S, S, second => { if (this.c.items === i && second) this.actItem(i); else { this.c.items = i; Snd.sfx('cursor'); } });
       if (sel) this.target(x, y, S, S);
     }
@@ -199,7 +199,7 @@ class PauseScreen extends Widget {
     text(e.info, bx + 47, by + 3 + Math.min(2, nl.length) * 13.5, { size: 10, color: e.k === 'skill' || e.k === 'shuriken' ? UIC.ki : UIC.gold2 });
     ctx.fillStyle = 'rgba(230,214,180,.25)'; ctx.fillRect(rx + 8, by + 46, rw - 16, 1);
     wrap(e.desc, rw - 18, 10).slice(0, 6).forEach((l, j) => text(l, rx + 9, by + 51 + j * 11.5, { size: 10, color: UIC.sub }));
-    const hint = !e.has ? '' : e.k === 'shuriken' ? '' : e.k === 'use' ? 'A  use / set to T' : e.id === 'breath' ? 'A  set / meditate' : 'A / T  set to T';
+    const tp = Input.touch && !Input.padOn, hint = !e.has ? '' : e.k === 'shuriken' ? '' : (tp ? 'tap again:  ' : kn('ok') + '  ') + (e.k === 'use' ? 'use or keep ready' : e.id === 'breath' ? 'meditate or keep ready' : 'keep ready');
     if (hint) text(hint, rx + rw - 8, gy0 + ph - 13, { size: 9.2, align: 'right', color: UIC.dim });
     // lower row: equipment + status (like the gear / life area of the classic pause screen)
     const ly = gy0 + ph + 12, lh = VH - ly - 8;
@@ -284,7 +284,7 @@ class PauseScreen extends Widget {
     const dy = y0 + 48 + rows.length * 12 + 4;
     ctx.fillStyle = 'rgba(230,214,180,.25)'; ctx.fillRect(rx + 8, dy, rw - 16, 1);
     wrap(id ? ITEMS[id].desc : 'Go without a charm.', rw - 18, 9.2).slice(0, Math.floor((y0 + h - dy - 22) / 10)).forEach((l, j) => text(l, rx + 9, dy + 5 + j * 10, { size: 9.2, color: UIC.sub }));
-    text(P.eq[s] === id ? 'Equipped' : 'A  equip', rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: P.eq[s] === id ? UIC.gold : UIC.dim });
+    text(P.eq[s] === id ? 'Equipped' : (Input.touch && !Input.padOn ? 'tap again to equip' : kn('ok') + '  equip'), rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: P.eq[s] === id ? UIC.gold : UIC.dim });
   }
 
   /* ----- treasures ----- */
@@ -313,7 +313,7 @@ class PauseScreen extends Widget {
     uiPanel(rx, y0, rw, ph, null);
     text(h ? it.name : '???', rx + 10, y0 + 10, { size: 11, bold: true, color: h ? UIC.txt : UIC.dim });
     wrap(h ? it.desc : 'Something important is still out there.', rw - 20, 10).slice(0, 6).forEach((l, j) => text(l, rx + 10, y0 + 28 + j * 11.5, { size: 10, color: UIC.sub }));
-    if (h && it.read) text('A  read', rx + rw - 9, y0 + ph - 14, { size: 9.2, align: 'right', color: UIC.gold });
+    if (h && it.read) text((Input.touch && !Input.padOn ? 'tap again to read' : kn('ok') + '  read'), rx + rw - 9, y0 + ph - 14, { size: 9.2, align: 'right', color: UIC.gold });
     // keepsakes: seals of progress
     const ly = y0 + ph + 12, lh = VH - ly - 8;
     uiPanel(x0, ly, VW - 20, lh, 'Side quests', '縁');
@@ -374,7 +374,7 @@ class PauseScreen extends Widget {
       this.hit(rx + 8, y - 4, rw - 16, 40, second => { if (this.c.train === j && second) this.trainAt(j); else { this.c.train = j; Snd.sfx('cursor'); } });
       if (sel) this.target(rx + 8, y - 4, rw - 16, 40);
     });
-    if (P.pts) text('A  train', rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: UIC.gold });
+    if (P.pts) text((Input.touch && !Input.padOn ? 'tap again to train' : kn('ok') + '  train'), rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: UIC.gold });
   }
 
   /* ----- journal ----- */

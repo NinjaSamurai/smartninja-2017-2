@@ -38,9 +38,9 @@ function journalNotes() {
   if (F('kuroJoined')) n.push("Kuro, Father's dog, came out of the fire and follows me now.");
   if (F('yukiRevealed')) n.push('Tsubaki was Yuki. A Kōga woman named Akane pulled her from the river — a woman who knew Father long before Mother.');
   if (F('end')) n.push('Gensai was Father\'s first son. Gonbei lifted the bar on the gate. Both things are true, and I still have to live with them.');
-  n.push('Tip: Each level grants 2 training points — spend them in the pause menu, Training tab.');
-  n.push('Tip: Pray at Jizō statues to rest and record your journey.');
-  if (F('sakichi')) n.push('Tip: Matchlock gunners need a breath to aim. Smoke or blinding powder spoils the shot.');
+  n.push('Each level grants 2 training points — spend them in the pause menu, Training tab.');
+  n.push('Pray at Jizō statues to rest and record your journey.');
+  if (F('sakichi')) n.push('Matchlock gunners need a breath to aim. Smoke or blinding powder spoils the shot.');
   return n;
 }
 async function readDoc(id) {
@@ -101,7 +101,7 @@ async function lootersScene() {
   await say('Bandit', '...Company.');
   await say('Ren', 'That house belongs to Kagenuma Isshin.');
   await say('Looter', "Belonged. Fire doesn't read the name on the gate. Neither do I.");
-  await say('Tip: A (Z / Space) strikes — tap it for a three-cut combo. B (X) with a direction dodge-rolls; hold B to guard. An enemy flashing red is about to swing: roll, or time your guard for a parry.');
+  await say(`${kn('ok')} strikes; three taps make a combo. ${kn('cancel')} with a direction rolls, and holding it guards. An enemy that glints is about to swing: roll, or raise your guard at the last moment to parry.`);
   await battle(['looter', 'looter'], { replace: ['looter1', 'looter2'], intro: 'The looters draw their knives!' });
   setF('looters');
   await think("Scavengers. Whoever did this didn't stay to steal.");
@@ -136,7 +136,7 @@ async function gonbeiTalk() {
     await say('Ren', 'Rest, Gonbei. I am going to bring Sota home.');
     await say('Gonbei', '...Yes. Bring him home.');
     await say('He says it like a man setting down something heavy he has carried a long way.');
-    await say('Tip: Face people and things and press A to talk or look closer. ☰ (Esc / Tab) opens the pause menu: items, gear, map and more.');
+    await say(`Face people and things and press ${kn('ok')} to talk or look closer. ${kn('menu')} opens your satchel: items, gear, map and more.`);
     return;
   }
   const c = await ask('Gonbei', F('blade') ? 'Go, young master. I will keep the graves. Will you rest a while first?' : 'The shrine room was at the heart of the house. Look there.', ['Rest here', 'Talk', 'Leave']);
@@ -160,8 +160,8 @@ async function homeSearch() {
   const c = await ask(null, 'Read the letter now?', ['Read', 'Later']);
   if (c === 0) await readDoc('letter');
   await think('Kuroda Gensai. ...What did you refuse him, Father?');
-  await say('Tip: Equip the blade and the beads in the pause menu — Gear tab. They are far better than what you carry.');
-  await say('Tip: Enemies who have not noticed you take double damage — triple from behind. Patience is a weapon.');
+  await say('Put on the blade and the beads in your satchel, under Gear. They are far better than what you carry.');
+  await say('An enemy who has not noticed you takes double harm, and triple from behind. Patience is a weapon.');
 }
 
 /* ---------------- FOREST ---------------- */
@@ -204,7 +204,7 @@ async function tozoScene() {
   await battle(['bandit', 'bandit'], { replace: ['tb1', 'tb2'], intro: "Tōzō's men rush you!" });
   await say('Tōzō', "Useless. Fine — I'll do it myself.");
   await battle(['tozo'], { boss: true, replace: ['tozo'], intro: 'Onibi Tōzō hefts his great nodachi!' });
-  await say('Tip: Big foes leap at you. A red ring marks where they will land — be somewhere else.');
+  await say('Big foes leap. A red ring marks where they will land. Be somewhere else.');
   await say('Tōzō', "Wait — wait. The crows took a cart north. Kuroiwa, past Akame Falls. A boy in the back, trussed like a deer. That's all I know. That's all, I swear—");
   await say('Tōzō', '...should have stayed... a charcoal burner...');
   setF('tozo');
@@ -721,7 +721,7 @@ async function prologue() {
   await fadeIn(1.2);
   await say('Ren', '...No.');
   await think('Four nights. I was gone four nights.');
-  await say('Tip: Movement locks to eight clean directions — perfect for lining up and pushing stones. Arrow keys / WASD, the on-screen stick, or a gamepad.');
+  await say('Stand straight behind a stone and keep walking to push it. You move in eight clean directions, so it is easy to line up.');
 }
 
 /* ---------------- MOON SHRINE GROVE ---------------- */
@@ -750,7 +750,7 @@ Object.assign(MAPS.cave, {
   onEnter: async () => { if (!F('caveSeen')) { setF('caveSeen'); await say('The roar of the falls drops to a dull thunder behind you. Cold air, wet stone — and footprints in the mud, fresh ones.'); } },
   npcs: [{ id: 'tadashi', x: 23, y: 16, spr: 'villager2', dir: 'down', cond: () => !F('husbandSaved'), talk: () => husbandScene() }],
   touchTiles: {
-    K: () => say('The rock is riddled with cracks. A hōroku bomb would bring it down. (Set a bomb on your T slot from the technique wheel — R, or ☸ on screen — then press T.)'),
+    K: () => say(`The rock is riddled with cracks. A hōroku bomb would bring it down. (Choose a bomb from the wheel with ${kn('wheel')}, then press ${kn('tech')}.)`),
     O: () => say('A boulder. It looks like it could be pushed, if you line up with it.'),
   },
 });
@@ -777,7 +777,7 @@ async function kuroScene(chasing) {
   setF('kuroJoined'); Snd.sfx('bark');
   G.party = G.party || []; G.party.push(mkCompanion('kuro', G.pl.x + 10, G.pl.y + 6));
   toast('Kuro joined you!', '#d8c890');
-  await say("Tip: Kuro bites and pins enemies, growls to mark foes you haven't spotted (▼), and sniffs out buried treasure — when he sits and barks, stand beside him and press A.");
+  await say(`Kuro bites and pins enemies, growls at foes you have not spotted, and sniffs out buried things. When he sits and barks, stand beside him and press ${kn('ok')}.`);
 }
 async function dreamScene() {
   Music.play('camp');

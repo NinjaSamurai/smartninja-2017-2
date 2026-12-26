@@ -308,11 +308,23 @@ class TechWheel extends Widget {
     });
     const o = this.opts[this.i]; text(o.name, cx, cy - 17, { size: 15, fam: 'm', align: 'center', color: '#f4e9cf' });
     wrap(o.desc, 128, 9.5).slice(0, 4).forEach((l, j) => text(l, cx, cy + 3 + j * 11, { size: 9.5, align: 'center', color: SUBT }));
-    text('Stick / arrows to pick   ·   A to set   ·   B to close', cx, VH - 15, { size: 9.5, align: 'center', color: DIMT }); ctx.restore();
+    text(Input.touch && !Input.padOn ? 'Tap an art to keep it ready   ·   tap outside to close' : 'Arrows or stick to pick   ·   ' + (Input.padOn ? 'A to set   ·   B to close' : 'Z to set   ·   X to close'), cx, VH - 15, { size: 9.5, align: 'center', color: DIMT }); ctx.restore();
   }
 }
 cv.addEventListener('pointerdown', e => {
   const top = UI.top(); if (!(top instanceof TechWheel)) return;
   const d = window.devicePixelRatio || 1, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
   top.tap(lx, ly);
+});
+// a tap turns the page, or picks the line under the finger
+cv.addEventListener('pointerdown', e => {
+  const top = UI.top(); if (!top || top.passive || top instanceof TechWheel || top instanceof PauseScreen) return;
+  const d = window.devicePixelRatio || 1, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE, hit = a => { Input.pr[a] = true; };
+  if (top instanceof ListMenu) {
+    const r = Math.floor((ly - top.y - 7 - (top.o.title ? 18 : 0)) / top.lh), i = top.scroll + r;
+    if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) { if (top.i !== i) { top.i = i; Snd.sfx('cursor'); if (top.o.onMove) top.o.onMove(i); } hit('ok'); }
+    else if (top.o.cancel !== false && (lx < top.x - 12 || lx > top.x + top.w + 12)) hit('cancel');
+    return;
+  }
+  hit(top instanceof HowTo && lx < VW * .22 ? 'left' : 'ok');
 });

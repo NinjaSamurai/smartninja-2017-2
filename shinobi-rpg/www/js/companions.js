@@ -72,7 +72,7 @@ function updateCompanions(dt) {
       if (goal) {
         const d = Math.hypot(goal.x - c.x, goal.y - c.y);
         if (d > 4) { const v = steerVec(c, goal.x, goal.y, false); dvx = v[0] * c.speed * 0.7; dvy = v[1] * c.speed * 0.7; face(c, v[0], v[1]); }
-        else { G.digFound = goal.dig; c.dir = 'down'; if (!c.barked || c.barked !== goal.dig) { c.barked = goal.dig; Snd.sfx('bark', { x: c.x, y: c.y }); banner('Kuro has found something! (Stand where he is digging and press A)', '#d8c890'); } }
+        else { G.digFound = goal.dig; c.dir = 'down'; if (!c.barked || c.barked !== goal.dig) { c.barked = goal.dig; Snd.sfx('bark', { x: c.x, y: c.y }); banner('Kuro is digging. Go and look.', '#d8c890'); } }
       } else {
         const tr = G.trail, tgt = tr.length > c.lag ? tr[tr.length - c.lag] : null;
         const pd = Math.hypot(p.x - c.x, p.y - c.y);

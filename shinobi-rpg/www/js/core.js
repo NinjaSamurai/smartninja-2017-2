@@ -99,6 +99,10 @@ function pollGamepad() {
   }
 }
 
+// what the button for an action is called on the device in hand
+const KEYN = { ok: 'Z', cancel: 'X', shuriken: 'C', tech: 'V', wheel: 'R', menu: 'Esc' }, PADN = { ok: 'A', cancel: 'B', shuriken: 'X', tech: 'Y', wheel: 'LB', menu: 'Start' };
+const kn = a => Input.padOn ? PADN[a] : Input.touch ? ({ ok: 'A', cancel: 'B', shuriken: 'S', tech: 'T', wheel: '輪', menu: '☰' })[a] : KEYN[a];
+
 function applyTouchOpt() {
   const t = document.getElementById('touch'); if (!t) return;
   t.style.setProperty('--ts', [0.82, 1, 1.2][OPT.tsize] || 1); t.style.opacity = [0.45, 0.75, 1][OPT.topac] || 0.75;
@@ -131,7 +135,7 @@ function applyTouchOpt() {
   const up = e => { if (e.pointerId === pid) { pid = null; setDir(null); Input.analog = false; Input.ax = Input.ay = 0; knob.style.transform = ''; dpad.classList.remove('live'); goHome(); } };
   dpad.addEventListener('pointerup', up); dpad.addEventListener('pointercancel', up);
   // menus and dialogs get their taps back while open
-  setInterval(() => { if (zone) zone.style.pointerEvents = (typeof UI !== 'undefined' && UI.stack.length && !G.inFight) || G.mode !== 'map' ? 'none' : 'auto'; }, 120);
+  setInterval(() => { const top = typeof UI !== 'undefined' && !G.inFight && UI.stack.length ? UI.stack[UI.stack.length - 1] : null; t.classList.toggle('menu', !!top || G.mode !== 'map'); if (zone) zone.style.pointerEvents = (typeof UI !== 'undefined' && UI.stack.length && !G.inFight) || G.mode !== 'map' ? 'none' : 'auto'; }, 120);
   applyTouchOpt();
   for (const [id, a] of [['btnA', 'ok'], ['btnB', 'cancel'], ['btnS', 'shuriken'], ['btnT', 'tech'], ['btnW', 'wheel'], ['btnN', 'sneak'], ['btnM', 'menu']]) {
     const b = document.getElementById(id); if (!b) continue;
