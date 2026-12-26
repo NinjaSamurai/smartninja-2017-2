@@ -124,6 +124,17 @@ def pinepad(seed, base=(512, 980)):
                 for k in range(46):
                     an = a + r.normal(0, 1.25); l = R * r.uniform(.7, 1.08); sx, cy2 = math.sin(an), -math.cos(an); cd.line((cx, cy), (cx + sx * l, cy + cy2 * l), 3.4, 1.0, np.clip(c * r.uniform(.8, 1.25), 0, 1), .75)
     return cd
+def pinetuft(seed):
+    """a few needle starbursts seen from above, centred: the caps of a pine cloud"""
+    r = np.random.RandomState(seed); cd = Card(); P = [np.array(c) for c in ((.25, .32, .16), (.27, .335, .165), (.235, .305, .16), (.285, .345, .17))]
+    C = [(512 + math.cos(a) * d, 512 + math.sin(a) * d, z) for a, d, z in [(i * 1.05 + r.normal(0, .2), r.uniform(250, 330), 0) for i in range(6)] + [(i * 2.09 + .5 + r.normal(0, .2), r.uniform(110, 170), 1) for i in range(3)] + [(0, 20, 2)]]
+    for cx, cy, z in C:
+        dk = (1.02, 1.08, 1.13)[z]; R = r.uniform(170, 215); c0 = P[r.randint(4)] * dk; cd.shade(np.clip(cv2.GaussianBlur(cd.a, (0, 0), 10), 0, 1), .10, 8)
+        for ring, (n, l0, l1, k0) in enumerate(((120, .78, 1.05, 1.12), (90, .50, .80, 1.04), (50, .22, .5, .98))):
+            for k in range(n):
+                an = r.uniform(0, TAU); l = R * r.uniform(l0, l1); sx, sy = math.sin(an), -math.cos(an); w = r.uniform(5.5, 8.5); cv = r.normal(0, .10); o = R * .05; mid = (cx + sx * l * .55, cy + sy * l * .55); e = (cx + math.sin(an + cv) * l, cy - math.cos(an + cv) * l); q = np.clip(c0 * k0 * r.uniform(.8, 1.25), 0, 1); cd.line((cx + sx * o, cy + sy * o), mid, w, w * .85, q, .8); cd.line(mid, e, w * .85, 1.5, np.clip(q * 1.18, 0, 1), .8)
+        for k in range(9): an = r.uniform(0, TAU); cd.poly(np.array([[cx + math.cos(t) * 9 + math.cos(an) * 7, cy + math.sin(t) * 9 + math.sin(an) * 7] for t in np.linspace(0, TAU, 7)]), (.38, .27, .15), (0, 0, 1))
+    return cd
 def fern(sp, seed):
     r = np.random.RandomState(seed); cd = Card()
     for i in range(1): cd.stamp(sp, 512, 1005, 0, 1, (1, 1, 1), 0)
@@ -159,7 +170,7 @@ def build(out):
     red = P('#8e2618', '#a2331c', '#751c16', '#b0431f', '#942a14'); gold = P('#b8702a', '#a8542a', '#c08a3a', '#9c4a24')
     cells = [
         lambda: conifer(3, fir, (1.0, 1.10, .80)), lambda: conifer(8, fir, (.95, 1.08, .78), .5), lambda: conifer(21, fir, (1.12, 1.15, .78), .2, width=.40), lambda: pinepad(4),
-        lambda: pinepad(11), lambda: spray(5, 'momiji', red, (46, 70), pal2=gold, dens=.42), lambda: spray(9, 'momiji', gold + red[:2], (46, 70), pal2=red, dens=.42), lambda: blossoms(3),
+        lambda: pinetuft(11), lambda: spray(5, 'momiji', red, (46, 70), pal2=gold, dens=.42), lambda: spray(9, 'momiji', gold + red[:2], (46, 70), pal2=red, dens=.42), lambda: blossoms(3),
         lambda: blossoms(14), lambda: spray(2, 'ovate', P('#7d6428', '#947434', '#66622c', '#9a663a', '#6f6c34'), (36, 52), pal2=P('#a07c3c', '#7a4a28'), dens=.7), lambda: spray(6, 'ovate', P('#3e5228', '#495f2c', '#566a34', '#354823'), (30, 44), dens=1.0, W=.34), lambda: spray(7, 'lance', P('#5d7434', '#6a803c', '#4f662e', '#83904a'), (95, 150), stems=2, spread=.6, dens=.30, W=.085, tilt=.7, off=8, wood=(.42, .45, .2)),
         lambda: spray(15, 'lance', P('#677d3a', '#566e32', '#87914c', '#4a602c'), (90, 145), stems=3, spread=.5, dens=.26, W=.085, tilt=.7, off=8, wood=(.42, .45, .2)), lambda: ferncard(0), lambda: susuki(4), lambda: lily(2)]
     global CELLS; CELLS = cells

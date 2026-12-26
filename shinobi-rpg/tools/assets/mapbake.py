@@ -136,8 +136,13 @@ class Baker:
         # undergrowth on the forest edge and inside
         if th['grass'] > 0:
             ed = np.clip(1 - np.abs(s.wood - .5) * 2, 0, 1)
-            for x, z in s.poisson('TPb.f"', .85, 10, allow=lambda x, z: r.rand() < .10 + .75 * s.smp(ed, x, z) and s.smp(s.path_, x, z) < .15 and s.smp(s.ws, x, z) < .1):
-                q = r.rand(); s.put('fern%d' % r.randint(2) if q < .5 else 'shrub%d' % r.randint(2) if q < .78 else 'rs%d' % r.randint(7), x, z, sc=r.uniform(.7, 1.25) * (.55 if q >= .78 else 1))
+            lone = .035 if s.id in ('town', 'village', 'spring') else .07      # clearings stay mostly open; stones gather along the wood's edge in families
+            for x, z in s.poisson('TPb.f"', .85, 10, allow=lambda x, z: r.rand() < lone + .78 * s.smp(ed, x, z) and s.smp(s.path_, x, z) < .15 and s.smp(s.ws, x, z) < .1):
+                q = r.rand(); ek = s.smp(ed, x, z)
+                if q >= .80 and ek > .3:
+                    k_ = r.uniform(.4, .8); s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .08, sc=k_)
+                    for _ in range(r.randint(1, 4)): a_ = r.uniform(0, math.tau); s.put('rs%d' % r.randint(7), x + math.cos(a_) * k_ * r.uniform(.55, .95), z + math.sin(a_) * k_ * r.uniform(.5, .8), y=s.hat(x, z) - .04, sc=k_ * r.uniform(.22, .5))
+                else: s.put('fern%d' % r.randint(2) if q < .5 else 'shrub%d' % r.randint(2), x, z, sc=r.uniform(.7, 1.25))
             for x, z in s.poisson('TPb', 1.1, 8): s.put('fern%d' % r.randint(2), x, z, sc=r.uniform(.7, 1.3))
         if s.id != 'cave':      # gravel and stones kicked to the side of the road
             for x, z in s.poisson(',.az', .42, 12, allow=lambda x, z: r.rand() < .55 * math.exp(-((s.smp(s.path_, x, z) - .45) / .22) ** 2) + .03): s.put('rs%d' % r.randint(7), x, z, sc=float(np.clip(r.lognormal(-2.3, .45), .05, .3)), tint=r.uniform(.2, .8))

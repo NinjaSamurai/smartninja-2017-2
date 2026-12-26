@@ -57,9 +57,11 @@ def pine(pk, name, seed, H=6.5, R=.2, bend=1.1, pads=9):
         t = .38 + .60 * i / (pads - 1); a = q + i * 2.4 + r.normal(0, .3); o = V3(math.cos(a), 0, math.sin(a)); ln = (1.75 - .95 * (t - .38) / .6) * r.uniform(.8, 1.2) * H / 6.5; p = at(t)
         if i == pads - 1: ln = .1
         e = p + o * ln + V3(0, .12 + .2 * r.rand(), 0); b.tube(bez(p, p + o * ln * .5 + V3(0, -.05, 0), e, 5), np.linspace(R * .34, .02, 5), 5, .5, (.55, .5)); w = (1.15 - .3 * t) * r.uniform(.9, 1.15) * H / 6.5; c = e - V3(0, .55, 0); k = 7; a1 = r.uniform(0, TAU)
-        for lay, (hh, sc, tl) in enumerate(((0, 1.0, .12), (.13, .72, .38))):
-            for j in range(k - lay * 2): aa = a1 + j / (k - lay * 2) * TAU + r.normal(0, .15); oo = V3(math.cos(aa), 0, math.sin(aa)); b.card(e + V3(0, hh, 0) - oo * .08, nz(oo + V3(0, tl, 0)), V3(0, 1, 0), w * sc * r.uniform(.9, 1.15), int(r.choice([3, 4])), c, .22, 1.0, 2, (.72, 1), (.1, .5), nmix=.5)
-        for j in range(3): aa = a1 + j * 2.1; oo = V3(math.cos(aa), 0, math.sin(aa)); b.card(e - V3(0, .06, 0), nz(oo - V3(0, .12, 0)), V3(0, 1, 0), w * .8, 3, c, .2, 1.0, 1, (.25, .45), (.1, .5), nmix=.2)
+        for j in range(6): aa = a1 + j / 6 * TAU + r.normal(0, .15); oo = V3(math.cos(aa), 0, math.sin(aa)); b.card(e - oo * .05, nz(oo + V3(0, .04, 0)), V3(0, 1, 0), w * .92, 3, c, .16, 1.0, 1, (.34, .62), (.1, .5), nmix=.35)
+        el = (1., r.uniform(.68, .9)); ro = r.uniform(0, TAU); N_ = int(15 + 5 * w); hgt = .30 * w        # needle tufts over a flattened, irregular dome
+        for j in range(N_):
+            rr = math.sqrt((j + .5) / N_); aa = j * 2.39996 + r.normal(0, .25); u, v = rr * math.cos(aa) * el[0], rr * math.sin(aa) * el[1]; x, z = u * math.cos(ro) - v * math.sin(ro), u * math.sin(ro) + v * math.cos(ro); lob = 1 + .16 * math.sin(aa * 3 + ro)
+            q_ = e + V3(x * w * .92 * lob, hgt * (1 - rr * rr) + r.normal(0, .03), z * w * .92 * lob); nn = nz(V3(x * .85, 1.05, z * .85) + r.normal(0, .16, 3)); d = nz(np.cross(nn, nz(r.normal(0, 1, 3)))); sz = r.uniform(.62, .86) * (.72 + .28 * w); b.card(q_ - d * sz / 2, d, nn, sz, 4, e - V3(0, .8, 0), 0, 1.0, 1, (.80 + .20 * (1 - rr * rr),) * 2, (.35, .35), nmix=.45, wide=.5)
     b.out(pk, name, 10, (.85, .62, .52), h=H, r=2.2 * H / 6.5)
 def broad(pk, name, seed, cells, H=5.6, R=.17, spread=2.1, layers=(3, 6), size=1.05, bark=10, tint=(.8, .74, .7), up=.55, flat=.55, leafn=11, trunk=.32, lay='sphere'):
     """forked broadleaf (momiji / sakura / autumn oak): 3 generations of limbs, boughs on the last"""

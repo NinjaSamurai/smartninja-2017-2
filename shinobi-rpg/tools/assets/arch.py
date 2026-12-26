@@ -74,10 +74,16 @@ class Dress:
         elif kind == 'shrine':
             n_ = 10
             for sg in (-1, 1):
-                F = g.slope(rw, rd / 2, ye, ye + ris, sg, .55, .30); g.grid(lambda u, v: F(u * 2 - 1, v), 16, 14, 'bark', flip=sg > 0, tint=lambda u, v: np.array([.62, .50, .40]) * (.85 + .2 * np.sin(v * 60)[..., None] ** 2) * (1 - .5 * np.clip(np.sin(u * 9) * np.sin(v * 7 + u * 4), 0, 1)[..., None]) + np.array([.20, .27, .10]) * (.5 * np.clip(np.sin(u * 9) * np.sin(v * 7 + u * 4), 0, 1)[..., None]), uv=lambda u, v: (v * rd * .3, u * rw * .5))
+                F = g.slope(rw, rd / 2, ye, ye + ris, sg, .55, .30); cr = 34      # hiwada: thin courses of cypress bark, each lifting a little, greened by moss
+                for q_ in range(cr):
+                    v0, v1 = q_ / cr, (q_ + 1.12) / cr; j_ = g.r.uniform(.84, 1.12); ph = g.r.uniform(0, 9)
+                    def G(u, v, v0=v0, v1=v1, ph=ph): P = F(u * 2 - 1, np.clip(v0 + (v1 - v0) * v + .0035 * np.sin(u * 60 + ph) * v, 0, 1)); P[..., 1] += .034 * v + .004; return P
+                    def tn(u, v, v0=v0, j_=j_, ph=ph): m_ = np.clip(1.25 * np.sin(u * 8 + 1 + v0 * 2) * np.sin(v0 * 6 + u * 5) + .35 * v0 + .22 * np.sin(u * 31 + ph) - .12, 0, .8)[..., None]; k_ = (.80 + .26 * v)[..., None] * (1 + .10 * np.sin(u * 47 + ph)[..., None]); return (np.array([.40, .47, .50]) * (1 - m_) + np.array([.20, .34, .15]) * m_) * k_ * j_
+                    g.grid(G, 22, 1, 'bark', flip=sg > 0, tint=tn, uv=lambda u, v, v0=v0, ph=ph: (u * rw * .42 + ph, v0 * rd * .35 + v * .06))
+                    g.grid(lambda u, v, v1=v1, ph=ph: F(u * 2 - 1, np.clip(np.full_like(u, v1) + .0035 * np.sin(u * 60 + ph), 0, 1)) + np.stack([0 * u, .038 - .04 * v, 0 * u], -1), 22, 1, 'bark', flip=sg > 0, tint=(.16, .18, .19), uv=lambda u, v: (u * rw * .42, v * .03))
                 for k in range(4): g.grid(lambda u, v, k=k: F(u * 2 - 1, np.ones_like(u) * (1 - k * .008)) - np.stack([0 * u, .055 * k + .05 * v, 0 * u], -1), 16, 1, 'cedar', flip=sg > 0, tint=np.array((.85, .7, .55)) * (1 - .08 * k))
                 for sx in (-1, 1): g.grid(lambda u, v: F(np.full_like(u, sx), u) + np.stack([0 * u + sx * .02, -.26 * v, 0 * u], -1), 10, 1, 'cedar', flip=(sx * sg) < 0, tint=(.8, .65, .5))
-            yr = ye + ris; g.box((0, yr + .10, 0), (rw + .2, .22, .44), 'cedar', tint=(.8, .7, .6), grain=0); g.box((0, yr + .24, 0), (rw + .5, .07, .56), 'flat', tint=(.20, .30, .26), rough=.5, grain=0)
+            yr = ye + ris; g.box((0, yr + .10, 0), (rw + .2, .22, .44), 'cedar', tint=(.8, .7, .6), grain=0); g.box((0, yr + .24, 0), (rw + .5, .07, .56), 'flat', tint=(.055, .085, .072), rough=.62, grain=0); [g.cyl((-(rw + .5) / 2, yr + .275, m * .20), ((rw + .5) / 2, yr + .275, m * .20), .028, n=6, lay='flat', tint=(.06, .09, .078), rough=.6) for m in (-1, 1)]
             for i in range(5): X = (-.5 + (i + .5) / 5) * rw * .82; g.cyl((X, yr + .40, -.42), (X, yr + .40, .42), .12, .10, 10, 'cedar', tint=(1, .85, .7)); [g.cyl((X, yr + .40, m * .42), (X, yr + .40, m * .455), .105, n=10, lay='flat', tint=(1.1, .72, .22), rough=.3, metal=.9) for m in (-1, 1)]
             for sx in (-1, 1): [g.beam((sx * (rw / 2 - .05), yr - .3, -m * .5), (sx * (rw / 2 + .12), yr + 1.05, m * .62), .16, .09, 'cedar', tint=(.95, .8, .65)) for m in (-1, 1)]
             g.gable(rw, rd, ye, ye + ris, 'plaster', curve=.55)
