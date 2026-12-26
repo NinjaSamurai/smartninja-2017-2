@@ -32815,6 +32815,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         const q3 = abs5(((yaw * DR - old.y) % 360 + 540) % 360 - 180);
         if (q3 < 26 && !(abs5(old.d - dd) > 2.4)) sc -= 0.7;
       }
+      if (l > 0.2 && !wide) sc -= max5(0, 0.82 - l * sin5(th / DR)) * 0.95;
       if (l > 0.2 && !v.door && clearTo(ox, W.hAt(ox, oz) + 1.2, oz, cx, cy, cz) < 1) sc -= 0.35;
       if (cz > (G.map.h + 2.5) * T || cx < -3 || cz < -3 || cx > (G.map.w + 2) * T) sc -= 0.8;
       if (!best || sc > best.sc) best = { sc, side, d: dd, p: p * DR, y: yaw * DR, x: fx, z: fz, fy, sp: [sx, gy + 1.4 * hs, sz] };
@@ -33058,6 +33059,15 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     ps.D.end();
     const LL = this.LL;
     if (this.liftL) LL.push(this.liftL);
+    {
+      const c = this.cv && this.cv.shot, D2 = c && talker();
+      if (D2 && c.sp && !this.camO) {
+        const n3 = this.e.uNight.value > 0.5 || G.map.dark > 0.3, y2 = (c.y + c.side * 38) / DR, r = 2.5;
+        this.keyK = (this.keyK || 0) + (1 - (this.keyK || 0)) * min5(1, dt2 * 5);
+        const q = this.keyK * (n3 ? 1 : 0.42);
+        LL.push({ id: "key", x: c.sp[0] + sin5(y2) * r, y: c.sp[1] + 1.1, z: c.sp[2] + cos5(y2) * r, r: 5.2, c: n3 ? [2.5 * q, 2.5 * q, 3 * q] : [2.6 * q, 2.2 * q, 1.7 * q], f: 0, pri: -20 });
+      } else this.keyK = 0;
+    }
     {
       const hk = this.env.hero == null ? 0.35 : this.env.hero;
       if (G.map.dark <= 0.3 && hk > 0) LL.push({ id: "hero", x: this.hs.x + 0.5, y: this.hs.y + 2.7, z: this.hs.z + 1.3, r: 6, c: [1.25 * hk, 1.15 * hk, 1.05 * hk], f: 0, pri: -20 });

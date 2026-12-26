@@ -47,7 +47,7 @@ const Toasts = {
 const toast = (s, c) => Toasts.add(s, c);
 
 /* ----- Dialogue ----- */
-const NAMECOL = { Ren: '#9fbaf0', Gonbei: '#d8c090', Yuki: '#f09aaa', Tsubaki: '#f09aaa', Sota: '#a0d8f0', Gensai: '#e06060', Hanzaki: '#c0a0a0', 'Masked Woman': '#f09aaa', 'Tōzō': '#e0a060', Sakichi: '#b8e0a0', Mizuno: '#c0c8f0' };
+const NAMECOL = { Ren: '#9fbaf0', Gonbei: '#f0dcae', Yuki: '#f09aaa', Tsubaki: '#f09aaa', Sota: '#a0d8f0', Gensai: '#e06060', Hanzaki: '#c0a0a0', 'Masked Woman': '#f09aaa', 'Tōzō': '#ffc684', Sakichi: '#b8e0a0', Mizuno: '#c0c8f0' };
 const PORTRAIT = { Ren: () => renKey(), Gonbei: 'gonbei', Yuki: 'yuki', Tsubaki: 'yuki_mask', 'Masked Woman': 'yuki_mask', Sota: 'sota', Gensai: 'gensai', Hanzaki: 'hanzaki', 'Tōzō': 'tozo',
   Sakichi: 'informant', Mizuno: 'magistrate', Priest: 'priest', 'Wandering Monk': 'monk_npc', Pilgrim: 'monk_npc', Blacksmith: 'smith', 'Old Woman': 'oldwoman', 'Herb Gatherer': 'oldwoman',
   Woodcutter: 'villager', Refugee: 'woman', Tadashi: 'villager2', Man: 'villager2', Kota: 'child', Child: 'child', 'Crow Assassin': 'crow2', 'Crow Scout': 'crow', Looter: 'looter', Bandit: 'bandit',
@@ -77,7 +77,7 @@ class Dialog extends Widget {
   draw() {
     const k = this.cont ? 1 : easeOut(this.t / .24), kp = this.same ? 1 : easeOut(this.t / .28), h = 84, y = VH - h, x0 = (VW - this.wide) / 2;
     ctx.save(); ctx.globalAlpha *= k;
-    inkImg('ground', -OX / SCALE - 2, y - 34 + (1 - k) * 14, VW + 2 * OX / SCALE + 4, h + 44, INK, .93);
+    inkImg('ground', -OX / SCALE - 2, y - 44 + (1 - k) * 14, VW + 2 * OX / SCALE + 4, h + 56, INK, .95); if (this.name) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(8,7,10,.62)'); g.addColorStop(.5, 'rgba(8,7,10,.34)'); g.addColorStop(1, 'rgba(8,7,10,0)'); ctx.save(); ctx.translate(x0 + 48, y + 9); ctx.scale(118, 24); ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore(); }
     let tx = x0 + 20; const n = this.pages[this.pi].length, ty0 = y + (this.name ? 21 : 13 + (3 - n) * 4);
     if (this.pimg) {
       const pw = 86, ph = pw * 7 / 6, px = x0 - 6, py = VH - ph - 7; ctx.save(); ctx.globalAlpha *= kp * (this.think ? .78 : 1); ctx.translate(px + pw / 2, py + ph / 2 + (1 - kp) * 8); ctx.rotate(-.022);
