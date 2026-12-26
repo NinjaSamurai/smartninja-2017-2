@@ -116,21 +116,21 @@ class ListMenu extends Widget {
   }
   draw() {
     const { x, y, w, h } = this, lh = this.lh; this.t0 = this.t0 || G.time; const k = easeOut((G.time - this.t0) / .16); ctx.save(); ctx.globalAlpha *= k;
-    if (!this.o.bare) drawWin(x, y, w, h);
+    const op = ONPAPER; if (!this.o.bare) { ONPAPER = true; washi(x, y, w, h); }
     let yy = y + 7;
     if (this.o.title) { text(this.o.title, x + 12, yy - 1, { size: 12, fam: 'm', color: GOLDT, ls: .5 }); yy += 18; }
     for (let r = 0; r < this.rows; r++) {
       const q = this.scroll + r, it = this.items[q]; if (!it) break; const on = q === this.i, sel = on && UI.top() === this, ctr = this.o.bare;
-      if (on) { if (this.li !== this.i) { this.li = this.i; this.lt = G.time; } const f = clamp((G.time - this.lt) * 7, .3, 1); ctr ? inkStroke('stroke', x + w * .06, yy - 3.5, w * 1.0, lh + 3, sel ? VERM : '#5a2a24', .88, f) : inkStroke('stroke2', x + 4, yy - 2.4, w - 2, lh + 1.6, sel ? '#8e2b22' : '#4a2a26', .92, f); }
+      if (on) { if (this.li !== this.i) { this.li = this.i; this.lt = G.time; } const f = clamp((G.time - this.lt) * 7, .3, 1); ctr ? inkStroke('stroke', x + w * .06, yy - 3.5, w * 1.0, lh + 3, sel ? VERM : '#5a2a24', .88, f) : rowStroke(x, yy - 2.4, w, lh + 1.6, sel ? '#9c2c1e' : '#7a5a48', .95, f); }
       let lx = x + 13; if (it.icon) { ctx.drawImage(it.icon, lx - 5, yy - 1.5, lh + .5, lh + .5); lx += lh + .5; }
       const c = it.disabled ? '#77706a' : (it.color || (on ? '#fff3d8' : BONE));
       if (ctr) text(it.label + (it.right != null ? '  ·  ' + it.right : ''), x + w / 2, yy + .5, { size: 13, align: 'center', color: c, ls: .4 });
-      else { text(it.label, lx, yy + 1, { size: 11.5, color: c }); if (it.right != null) text(String(it.right), x + w - 11, yy + 1, { size: 11.5, align: 'right', color: it.disabled ? '#77706a' : GOLDT }); }
+      else { text(it.label, lx, yy + 1, { size: 11.5, color: c, raw: on }); if (it.right != null) text(String(it.right), x + w - 11, yy + 1, { size: 11.5, align: 'right', color: on ? '#ffe2a6' : it.disabled ? '#77706a' : GOLDT, raw: on }); }
       yy += lh;
     }
     if (this.scroll > 0) uiTri(x + w - 9, y + 7, 3, 'u'); if (this.scroll + this.rows < this.items.length) uiTri(x + w - 9, y + h - 7, 3, 'd');
-    if (this.o.desc) { const it = this.items[this.i]; if (it && it.desc) { drawWin(12, 216, VW - 24, 46); wrap(it.desc, VW - 54, 11.5).slice(0, 2).forEach((l, i) => text(l, 26, 222.5 + i * 16, { size: 11.5 })); } }
-    if (this.o.draw) this.o.draw(this); ctx.restore();
+    if (this.o.desc) { const it = this.items[this.i]; if (it && it.desc) { ONPAPER = true; washi(12, 216, VW - 24, 46); wrap(it.desc, VW - 54, 11.5).slice(0, 2).forEach((l, i) => text(l, 26, 222.5 + i * 16, { size: 11.5 })); } }
+    ONPAPER = op; if (this.o.draw) this.o.draw(this); ctx.restore();
   }
 }
 const menu = (items, o) => UI.push(new ListMenu(items, o));

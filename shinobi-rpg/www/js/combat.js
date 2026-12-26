@@ -12,7 +12,11 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /* ---------- small helpers ---------- */
 function fxAdd(type, o) { G.fx.push(Object.assign({ type, t: 0, life: 0.3 }, o)); }
-function num(x, y, s, col, big) { G.fx.push({ type: 'num', x: x + R.f(-4, 4), y, s: String(s), col, big, t: 0, life: 0.9 }); }
+/* numbers fly off to the side the blow went; those that come at once take turns in lanes, so that they never cover each other or the sign over the head */
+function num(x, y, s, col, big) {
+  const p = G.pl, lane = new Set(); for (const f of G.fx) if (f.type === 'num' && f.t < .55 && Math.abs(f.x - x) < 30 && Math.abs(f.y - y) < 30) lane.add(f.lane); let l = 0; while (lane.has(l)) l++;
+  const side = p && Math.abs(x - p.x) > 3 ? Math.sign(x - p.x) : (G.numSide = -(G.numSide || 1)); G.fx.push({ type: 'num', x, y, s: String(s), col, big, lane: l, side: l % 2 ? -side : side, t: 0, life: 0.9 });
+}
 function puff(x, y, n = 8, col) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = R.f(10, 40); G.fx.push({ type: 'puff', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 10, r: R.f(2, 5), col: col || '#c8c8d0', t: 0, life: R.f(0.4, 0.8) }); } }
 const bannerMsgs = [];
 function banner(s, col) { bannerMsgs.push({ s, col, t: 0 }); if (bannerMsgs.length > 3) bannerMsgs.shift(); }

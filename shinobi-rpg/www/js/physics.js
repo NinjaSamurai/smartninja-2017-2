@@ -62,6 +62,11 @@ function separateActors(list) {
       a.x -= dx / d * push * ka; a.y -= dy / d * push * ka; b.x += dx / d * push * kb; b.y += dy / d * push * kb;
       resolveTiles(a); resolveTiles(b);
     }
+    // room for the blades: whoever is not striking right now drifts out of the next man's space
+    else if (d > .01 && d < 21) {
+      const fa = a.state === 'combat' && !a.boss, fb = b.state === 'combat' && !b.boss, foe = a.state !== undefined && b.state !== undefined, want = (fa && fb ? 21 : 15) - d; if (!foe || want <= 0 || !fa && !fb) continue;
+      const q = Math.min(.55, want * .09); if (fa) { a.x -= dx / d * q; a.y -= dy / d * q; resolveTiles(a); } if (fb) { b.x += dx / d * q; b.y += dy / d * q; resolveTiles(b); }
+    }
   }
 }
 function losClear(a, b) {

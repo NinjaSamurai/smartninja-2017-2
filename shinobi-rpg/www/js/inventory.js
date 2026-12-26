@@ -19,20 +19,21 @@ const SKILL_HUE = { breath: '#3f7a50', smoke: '#5c5f6c', blind: '#96702a', iai: 
 const UIC = { gold: '#c9ae74', gold2: '#ecd19a', dim: '#857a67', sub: '#c2b69c', txt: '#efe6d0', red: '#a3322a', ki: '#8fbccd', good: '#a4c68e', bad: '#e08a78' };
 
 /* ---------- drawing helpers ---------- */
+const RULE = 'rgba(58,40,26,.34)', RULE2 = 'rgba(58,40,26,.16)';
 function uiPanel(x, y, w, h, title, kanji) {
-  ctx.save(); const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(12,11,15,.80)'); g.addColorStop(1, 'rgba(9,8,11,.88)'); ctx.shadowColor = 'rgba(7,6,9,.9)'; ctx.shadowBlur = 3.4 * SCALE; ctx.fillStyle = g; rrect(x + 1, y + 1, w - 2, h - 2, 1.4); ctx.fill(); ctx.restore();
-  ctx.fillStyle = 'rgba(230,214,180,.16)'; ctx.fillRect(x + 6, y + h - 2.4, w - 12, .5);
-  if (title) {
-    inkSeal(kanji ? kanji[0] : null, x + 11, y + 1, 15, '#9c2f24'); text(title, x + 22, y - 5.4, { size: 11, fam: 'm', color: '#ecd9ac', ls: .4 }); ctx.font = font(11, 0, 0, 'm'); const tw = ctx.measureText(title).width + title.length * .4;
-    ctx.fillStyle = 'rgba(230,214,180,.22)'; if (w > tw + 40) ctx.fillRect(x + 28 + tw, y + 1.6, w - tw - 34, .5);
-  } else { ctx.fillStyle = 'rgba(230,214,180,.16)'; ctx.fillRect(x + 6, y + 1.8, w - 12, .5); }
+  washi(x, title ? y - 6 : y, w, title ? h + 6 : h);
+  if (title) { inkSeal(kanji ? kanji[0] : null, x + 13, y + 1.8, 14, '#a5301f'); text(title, x + 24, y - 4.4, { size: 11, fam: 'm', color: '#ecd9ac', ls: .4 }); ctx.font = font(11, 0, 0, 'm'); const tw = ctx.measureText(title).width + title.length * .4; ctx.fillStyle = RULE; if (w > tw + 46) ctx.fillRect(x + 31 + tw, y + 2.6, w - tw - 41, .5); }
 }
-function uiSlot(x, y, s, on, sel) { if (on) { inkImg('tile', x, y, s, s, null, sel ? 1 : .94); return; } ctx.fillStyle = 'rgba(230,214,180,.045)'; rrect(x + 2, y + 2, s - 4, s - 4, 1); ctx.fill(); ctx.strokeStyle = 'rgba(230,214,180,.13)'; ctx.lineWidth = .6; ctx.stroke(); }
+/* a slot: its own piece of lighter paper with a soft shadow; empty = only an ink outline */
+function uiSlot(x, y, s, on, sel) {
+  if (on) { ctx.save(); ctx.shadowColor = 'rgba(40,24,12,.55)'; ctx.shadowBlur = 2.2 * SCALE; ctx.shadowOffsetY = .9 * SCALE; inkImg('tile', x, y, s, s, null, 1); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = sel ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.30)'; ctx.fillRect(x + 2, y + 2, s - 4, s - 4); ctx.restore(); return; }
+  ctx.fillStyle = 'rgba(70,48,30,.07)'; rrect(x + 2, y + 2, s - 4, s - 4, 1); ctx.fill(); ctx.strokeStyle = 'rgba(58,40,26,.30)'; ctx.lineWidth = .6; ctx.stroke();
+}
 /* sc keeps the old meaning: 1 = 16 units */
 function uiIcon(id, cx, cy, sc, dim) { const s = 16 * sc, g0 = ctx.globalAlpha; ctx.globalAlpha = g0 * (dim ? .15 : 1); ctx.drawImage(itemArt(id), cx - s / 2, cy - s / 2, s, s); ctx.globalAlpha = g0; }
 function uiSeal(id, cx, cy, r, on, glyph) { if (id === 'gear' || id === 'stat') { inkImg('enso', cx - r * 1.25, cy - r * 1.25, r * 2.5, r * 2.5, VERM, .95); text(glyph, cx, cy - r * .70, { size: r * 1.2, fam: 'b', align: 'center', color: BONE }); return; } techSeal(id, cx, cy, r * 2.75, on, glyph); }
-function uiBadge(ch, x, y, col) { ctx.fillStyle = 'rgba(20,10,10,.35)'; ctx.fillRect(x + .4, y + .6, 9.6, 9.6); ctx.fillStyle = col || VERM; rrect(x, y, 9.6, 9.6, 1); ctx.fill(); text(ch, x + 5, y + .8, { size: 9.2, bold: true, align: 'center', color: '#fff4dc', shadow: false }); }
-function uiBar(x, y, w, h, v, max, c1) { inkStroke('stroke2', x - 1, y - h * .4, w + 5, h * 1.8, '#050406', .8); hudFill(x, y, w, h, v / Math.max(1, max), c1); }
+function uiBadge(ch, x, y, col) { ctx.fillStyle = 'rgba(20,10,10,.35)'; ctx.fillRect(x + .4, y + .6, 9.6, 9.6); ctx.fillStyle = col || VERM; rrect(x, y, 9.6, 9.6, 1); ctx.fill(); text(ch, x + 5, y + .8, { size: 9.2, bold: true, align: 'center', color: '#fff4dc', raw: 1, shadow: false }); }
+function uiBar(x, y, w, h, v, max, c1) { inkStroke('stroke2', x - 1, y - h * .4, w + 5, h * 1.8, ONPAPER ? '#4a3626' : '#050406', ONPAPER ? .26 : .8); hudFill(x, y, w, h, v / Math.max(1, max), c1); }
 const easeOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
 
 /* ---------- inventory data helpers ---------- */
@@ -171,7 +172,7 @@ class PauseScreen extends Widget {
     P.ki -= SKILLS.breath.ki; P.hp = Math.min(maxHP(), P.hp + Math.round(maxHP() * 0.35)); Snd.sfx('heal'); this.say('Breath steadies. +HP', '#a0e8a0');
   }
   d_items() {
-    const gx0 = 10, gy0 = 34, S = 34, GAP = 4, pw = 6 * S + 5 * GAP + 18, ph = 3 * S + 2 * GAP + 24;
+    const gx0 = 10, gy0 = 37, S = 34, GAP = 4, pw = 6 * S + 5 * GAP + 18, ph = 3 * S + 2 * GAP + 24;
     uiPanel(gx0, gy0, pw, ph, 'Items', '道具');
     for (let i = 0; i < INV_GRID.length; i++) {
       const e = invEntry(i), c = i % 6, r = Math.floor(i / 6), x = gx0 + 9 + c * (S + GAP), y = gy0 + 14 + r * (S + GAP);
@@ -190,19 +191,19 @@ class PauseScreen extends Widget {
     }
     // selection detail
     const rx = gx0 + pw + 6, rw = VW - rx - 10, e = invEntry(this.c.items);
-    uiPanel(rx, gy0, rw, ph, null);
+    uiPanel(rx, gy0 - 6, rw, ph + 6, null);
     const bx = rx + 8, by = gy0 + 9;
     uiSlot(bx, by, 40, e.has, false);
     if (e.k === 'skill' || e.k === 'shuriken') techSeal(e.id, bx + 20, by + 20, 40, e.has); else uiIcon(e.id, bx + 20, by + 19.5, 2, !e.has);
     const nl = wrap(e.name, rw - 62, 12, true);
     nl.slice(0, 2).forEach((l, j) => text(l, bx + 47, by + 1 + j * 13.5, { size: 12, fam: 'm', color: e.has ? UIC.txt : UIC.dim }));
     text(e.info, bx + 47, by + 3 + Math.min(2, nl.length) * 13.5, { size: 10, color: e.k === 'skill' || e.k === 'shuriken' ? UIC.ki : UIC.gold2 });
-    ctx.fillStyle = 'rgba(230,214,180,.25)'; ctx.fillRect(rx + 8, by + 46, rw - 16, 1);
+    ctx.fillStyle = RULE; ctx.fillRect(rx + 8, by + 46, rw - 16, 1);
     wrap(e.desc, rw - 18, 10).slice(0, 6).forEach((l, j) => text(l, rx + 9, by + 51 + j * 11.5, { size: 10, color: UIC.sub }));
     const tp = Input.touch && !Input.padOn, hint = !e.has ? '' : e.k === 'shuriken' ? '' : (tp ? 'tap again:  ' : kn('ok') + '  ') + (e.k === 'use' ? 'use or keep ready' : e.id === 'breath' ? 'meditate or keep ready' : 'keep ready');
     if (hint) text(hint, rx + rw - 8, gy0 + ph - 13, { size: 9.2, align: 'right', color: UIC.dim });
     // lower row: equipment + status (like the gear / life area of the classic pause screen)
-    const ly = gy0 + ph + 12, lh = VH - ly - 8;
+    const ly = gy0 + ph + 13, lh = VH - ly - 6;
     uiPanel(gx0, ly, pw, lh, 'Equipped', '装');
     ['weapon', 'armor', 'charm'].forEach((s, j) => {
       const x = gx0 + 10 + j * 76, y = ly + 12, id = P.eq[s];
@@ -219,8 +220,8 @@ class PauseScreen extends Widget {
     const bw = w - 60;
     text('Lv ' + P.lv, x + 10, y + 11, { size: 10, bold: true, color: UIC.gold2 });
     if (P.pts) text('◆' + P.pts, x + w - 10, y + 11, { size: 10, bold: true, align: 'right', color: '#f0d070' });
-    text('HP', x + 10, y + 26, { size: 9.2, color: UIC.sub }); uiBar(x + 28, y + 28, bw, 4, P.hp, maxHP(), '#c8402e'); text(P.hp + '', x + w - 10, y + 25, { size: 9.2, align: 'right' });
-    text('Ki', x + 10, y + 37, { size: 9.2, color: UIC.sub }); uiBar(x + 28, y + 39, bw, 4, P.ki, maxKi(), '#3a7ad0'); text(P.ki + '', x + w - 10, y + 36, { size: 9.2, align: 'right' });
+    text('HP', x + 10, y + 26, { size: 9.2, color: UIC.sub }); uiBar(x + 28, y + 28, bw, 4, P.hp, maxHP(), '#c8402e'); text(Math.ceil(P.hp) + '', x + w - 10, y + 25, { size: 9.2, align: 'right' });
+    text('Ki', x + 10, y + 37, { size: 9.2, color: UIC.sub }); uiBar(x + 28, y + 39, bw, 4, P.ki, maxKi(), '#3a7ad0'); text(Math.floor(P.ki) + '', x + w - 10, y + 36, { size: 9.2, align: 'right' });
     text('XP', x + 10, y + 48, { size: 9.2, color: UIC.sub }); uiBar(x + 28, y + 50, bw, 3, P.xp, xpNext(P.lv), '#c8a040'); text(Math.floor(100 * P.xp / xpNext(P.lv)) + '%', x + w - 10, y + 47, { size: 9.2, align: 'right', color: UIC.sub });
     text(G.gold + ' mon', x + 10, y + h - 14, { size: 9.2, color: '#f0d070' });
     text(fmtTime(G.playtime), x + w - 10, y + h - 14, { size: 9.2, align: 'right', color: UIC.dim });
@@ -246,7 +247,7 @@ class PauseScreen extends Widget {
     this.c.gear[1] = Math.max(0, gearList(s).indexOf(P.eq[s]));
   }
   d_gear() {
-    const x0 = 10, y0 = 34, rw = Math.min(170, Math.max(140, VW * 0.3)), lw = VW - 20 - rw - 6, h = VH - y0 - 8;
+    const x0 = 10, y0 = 37, rw = Math.min(170, Math.max(140, VW * 0.3)), lw = VW - 20 - rw - 6, h = VH - y0 - 6;
     uiPanel(x0, y0, lw, h, 'Equipment', '装備');
     const S = 36, GAP = 4, slots = ['weapon', 'armor', 'charm'], names = ['Weapon', 'Armor', 'Charm'], kan = ['刀', '鎧', '守'];
     const [cr, cc] = this.c.gear;
@@ -282,7 +283,7 @@ class PauseScreen extends Widget {
       if (b !== a) { uiTri(rx + 66, y + 6, 2.4, 'r', UIC.dim); text(String(b) + (k === 'crit' ? '%' : ''), rx + 92, y, { size: 9.2, bold: true, align: 'right', color: b > a ? UIC.good : UIC.bad }); uiTri(rx + 99, y + 5.6, 2.8, b > a ? 'u' : 'd', b > a ? UIC.good : UIC.bad); }
     });
     const dy = y0 + 48 + rows.length * 12 + 4;
-    ctx.fillStyle = 'rgba(230,214,180,.25)'; ctx.fillRect(rx + 8, dy, rw - 16, 1);
+    ctx.fillStyle = RULE; ctx.fillRect(rx + 8, dy, rw - 16, 1);
     wrap(id ? ITEMS[id].desc : 'Go without a charm.', rw - 18, 9.2).slice(0, Math.floor((y0 + h - dy - 22) / 10)).forEach((l, j) => text(l, rx + 9, dy + 5 + j * 10, { size: 9.2, color: UIC.sub }));
     text(P.eq[s] === id ? 'Equipped' : (Input.touch && !Input.padOn ? 'tap again to equip' : kn('ok') + '  equip'), rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: P.eq[s] === id ? UIC.gold : UIC.dim });
   }
@@ -299,32 +300,32 @@ class PauseScreen extends Widget {
     if (it.read) { Snd.sfx('ok'); readDoc(it.read); } else { Snd.sfx('cursor'); this.say(it.name); }
   }
   d_treasure() {
-    const x0 = 10, y0 = 34, S = 42, GAP = 6, pw = 4 * S + 3 * GAP + 20, ph = 2 * S + GAP + 26;
+    const x0 = 10, y0 = 37, S = 42, GAP = 6, pw = 4 * S + 3 * GAP + 20, ph = 2 * S + GAP + 26;
     uiPanel(x0, y0, pw, ph, 'Treasures', '宝物');
     INV_KEYS.forEach((id, i) => {
       const c = i % 4, r = Math.floor(i / 4), x = x0 + 10 + c * (S + GAP), y = y0 + 15 + r * (S + GAP), h = has(id);
       uiSlot(x, y, S, h, i === this.c.treasure);
-      if (h) { uiIcon(id, x + S / 2, y + S / 2, 2); if (ITEMS[id].read) uiBadge('読', x + S - 11, y + 1, '#2c5a4a'); if (id === 'iron_sand') text(count(id) + '/3', x + S - 3, y + S - 10, { size: 8.5, bold: true, align: 'right', color: '#f6e6b0' }); }
-      else { ctx.fillStyle = 'rgba(230,214,180,.08)'; ctx.beginPath(); ctx.arc(x + S / 2, y + S / 2, 6, 0, Math.PI * 2); ctx.fill(); }
+      if (h) { uiIcon(id, x + S / 2, y + S / 2, 2); if (ITEMS[id].read) uiBadge('読', x + S - 11, y + 1, '#2c5a4a'); if (id === 'iron_sand') text(count(id) + '/3', x + S - 3, y + S - 10, { size: 8.5, bold: true, align: 'right', color: '#5a2a18', raw: 1, shadow: false }); }
+      else { ctx.fillStyle = 'rgba(58,40,26,.13)'; ctx.beginPath(); ctx.arc(x + S / 2, y + S / 2, 6, 0, Math.PI * 2); ctx.fill(); }
       this.hit(x, y, S, S, second => { if (this.c.treasure === i && second) this.readAt(i); else { this.c.treasure = i; Snd.sfx('cursor'); } });
       if (i === this.c.treasure) this.target(x, y, S, S);
     });
     const rx = x0 + pw + 6, rw = VW - rx - 10, id = INV_KEYS[this.c.treasure], h = has(id), it = ITEMS[id];
-    uiPanel(rx, y0, rw, ph, null);
+    uiPanel(rx, y0 - 6, rw, ph + 6, null);
     text(h ? it.name : '???', rx + 10, y0 + 10, { size: 11, bold: true, color: h ? UIC.txt : UIC.dim });
     wrap(h ? it.desc : 'Something important is still out there.', rw - 20, 10).slice(0, 6).forEach((l, j) => text(l, rx + 10, y0 + 28 + j * 11.5, { size: 10, color: UIC.sub }));
     if (h && it.read) text((Input.touch && !Input.padOn ? 'tap again to read' : kn('ok') + '  read'), rx + rw - 9, y0 + ph - 14, { size: 9.2, align: 'right', color: UIC.gold });
     // keepsakes: seals of progress
-    const ly = y0 + ph + 12, lh = VH - ly - 8;
+    const ly = y0 + ph + 13, lh = VH - ly - 6;
     uiPanel(x0, ly, VW - 20, lh, 'Side quests', '縁');
     const qs = Object.keys(QUESTS); let done = 0;
     qs.forEach((q, j) => {
       const st = qst(q), x = x0 + 14 + j * ((VW - 48) / qs.length), y = ly + 14;
       if (st === 3) done++;
       ctx.beginPath(); ctx.arc(x + 8, y + 8, 8, 0, Math.PI * 2);
-      ctx.fillStyle = st === 3 ? '#a3222a' : st ? 'rgba(230,214,180,.18)' : 'rgba(255,255,255,.04)'; ctx.fill();
-      ctx.strokeStyle = st ? UIC.gold : 'rgba(230,214,180,.2)'; ctx.lineWidth = 1; ctx.stroke();
-      text(st === 3 ? '済' : st ? '◆' : '', x + 8, y + 2.5, { size: st === 3 ? 9 : 8, bold: true, align: 'center', color: st === 3 ? '#fff0d0' : '#f0d070', shadow: false });
+      ctx.fillStyle = st === 3 ? '#a3222a' : st ? 'rgba(160,110,40,.20)' : 'rgba(58,40,26,.05)'; ctx.fill();
+      ctx.strokeStyle = st ? '#7a4a1c' : RULE; ctx.lineWidth = 1; ctx.stroke();
+      text(st === 3 ? '済' : st ? '◆' : '', x + 8, y + 2.5, { size: st === 3 ? 9 : 8, bold: true, align: 'center', color: st === 3 ? '#fff0d0' : '#7a4a1c', raw: 1, shadow: false });
       wrap(st ? QUESTS[q].name : '· · ·', (VW - 48) / qs.length - 22, 9.2).slice(0, 2).forEach((l, k) => text(l, x + 20, y + k * 9, { size: 9.2, color: st === 3 ? UIC.sub : st ? UIC.txt : UIC.dim }));
     });
     text(done + ' / ' + qs.length + ' completed', VW - 20, ly + lh - 14, { size: 9.2, align: 'right', color: UIC.dim });
@@ -347,14 +348,14 @@ class PauseScreen extends Widget {
     Snd.sfx('train'); this.pulse = { id: k, t: 0 };
   }
   d_train() {
-    const x0 = 10, y0 = 34, h = VH - y0 - 8, lw = 132;
+    const x0 = 10, y0 = 37, h = VH - y0 - 6, lw = 132;
     uiPanel(x0, y0, lw, h, 'Kagenuma Ren', '影');
     const px = x0 + lw / 2, ph = 100, pw = ph * 6 / 7; if (Skin.por.ren) { ctx.save(); ctx.translate(px, y0 + 12 + ph / 2); ctx.rotate(-.015); ctx.drawImage(Skin.por.ren, -pw / 2, -ph / 2, pw, ph); ctx.restore(); }
     text('Shinobi of Iga', px, y0 + 113, { size: 9.2, align: 'center', color: UIC.sub });
     text('Level ' + P.lv, px, y0 + 124, { size: 13, fam: 'm', align: 'center', color: UIC.gold2 });
     uiBar(x0 + 14, y0 + 143, lw - 28, 4, P.xp, xpNext(P.lv), '#c8a040');
     text(P.xp + ' / ' + xpNext(P.lv) + ' XP', px, y0 + 149, { size: 9.2, align: 'center', color: UIC.sub });
-    const rows2 = [['HP', P.hp + '/' + maxHP()], ['Ki', P.ki + '/' + maxKi()], ['ATK', pAtk()], ['DEF', pDef()], ['CRIT', pCrit() + '%']];
+    const rows2 = [['HP', Math.ceil(P.hp) + '/' + maxHP()], ['Ki', Math.floor(P.ki) + '/' + maxKi()], ['ATK', pAtk()], ['DEF', pDef()], ['CRIT', pCrit() + '%']];
     rows2.forEach(([a, b], j) => { text(a, x0 + 14, y0 + 165 + j * 11, { size: 9.2, color: UIC.sub }); text(String(b), x0 + lw - 14, y0 + 165 + j * 11, { size: 9.2, align: 'right' }); });
     // stat training
     const rx = x0 + lw + 6, rw = VW - rx - 10;
@@ -386,30 +387,31 @@ class PauseScreen extends Widget {
     if (Input.take('cancel') || Input.take('ok')) this.close();
   }
   d_journal() {
-    const x0 = 10, y0 = 34, w = VW - 20, h = VH - y0 - 8;
+    const x0 = 10, y0 = 37, w = VW - 20, h = VH - y0 - 6;
     uiPanel(x0, y0, w, h, (CHAPTERS[G.flags.ch || 1] || 'Journal'), '記');
     ctx.save(); ctx.beginPath(); ctx.rect(x0 + 4, y0 + 8, w - 8, h - 14); ctx.clip();
+    const y1 = y0 + h - 6, ink = (t, x, yy, o) => { const a = clamp((y1 - yy - (o.size || 11) * 1.15) / 7, 0, 1) * clamp((yy - y0 - 7) / 5, 0, 1); if (a > 0) { ctx.globalAlpha = g1 * a; text(t, x, yy, o); ctx.globalAlpha = g1; } }, g1 = ctx.globalAlpha;
     let y = y0 + 14 - this.c.journal; const tx = x0 + 16, tw = w - 40;
-    text('Now', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 11;
-    for (const l of wrap(objective(), tw, 11)) { text(l, tx, y, { size: 11, color: UIC.txt }); y += 15; }
+    ink('Now', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 11;
+    for (const l of wrap(objective(), tw, 11)) { ink(l, tx, y, { size: 11, color: UIC.txt }); y += 15; }
     y += 6;
     const qs = Object.keys(QUESTS).filter(q => qst(q));
     if (qs.length) {
-      text('Side quests', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
+      ink('Side quests', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
       for (const q of qs) {
         const st = qst(q), Q = QUESTS[q];
-        text((st === 3 ? '済 ' : '◆ ') + Q.name, tx, y, { size: 10, bold: true, color: st === 3 ? '#8a9a7a' : '#f0d070' });
-        text(Q.giver, x0 + w - 18, y + 1, { size: 9.2, align: 'right', color: UIC.dim }); y += 13;
-        if (st < 3) { const step = Q.steps[st - 1].replace('{wolves}', Math.min(6, G.flags.wolves || 0)).replace('{sand}', count('iron_sand')); for (const l of wrap(step, tw - 12, 10)) { text(l, tx + 12, y, { size: 10, color: UIC.sub }); y += 11.5; } }
+        ink((st === 3 ? '済 ' : '◆ ') + Q.name, tx, y, { size: 10, bold: true, color: st === 3 ? '#8a9a7a' : '#f0d070' });
+        ink(Q.giver, x0 + w - 18, y + 1, { size: 9.2, align: 'right', color: UIC.dim }); y += 13;
+        if (st < 3) { const step = Q.steps[st - 1].replace('{wolves}', Math.min(6, G.flags.wolves || 0)).replace('{sand}', count('iron_sand')); for (const l of wrap(step, tw - 12, 10)) { ink(l, tx + 12, y, { size: 10, color: UIC.sub }); y += 11.5; } }
         y += 4;
       }
       y += 4;
     }
     const notes = journalNotes();
-    text('What I know', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
+    ink('What I know', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
     for (const n of notes) {
       const tip = n.startsWith('Tip');
-      for (const l of wrap((tip ? '' : '— ') + n, tw, 10)) { text(l, tx, y, { size: 10, color: tip ? UIC.dim : UIC.sub }); y += 11.5; }
+      for (const l of wrap((tip ? '' : '— ') + n, tw, 10)) { ink(l, tx, y, { size: 10, color: tip ? UIC.dim : UIC.sub }); y += 11.5; }
       y += 3;
     }
     ctx.restore();
@@ -417,8 +419,8 @@ class PauseScreen extends Widget {
     this.jmax = Math.max(0, total - (h - 24));
     if (this.jmax > 0) { // scrollbar
       const sh = (h - 24) * (h - 24) / total, sy = y0 + 12 + (h - 24 - sh) * (this.c.journal / this.jmax);
-      ctx.fillStyle = 'rgba(230,214,180,.15)'; ctx.fillRect(x0 + w - 8, y0 + 12, 2, h - 24);
-      ctx.fillStyle = UIC.gold; ctx.fillRect(x0 + w - 8, sy, 2, sh);
+      ctx.fillStyle = RULE2; ctx.fillRect(x0 + w - 8, y0 + 12, 2, h - 24);
+      ctx.fillStyle = '#8a3a24'; ctx.fillRect(x0 + w - 8, sy, 2, sh);
     }
     this.hit(x0, y0, w, h / 2, () => { this.c.journal = clamp(this.c.journal - 60, 0, this.jmax); });
     this.hit(x0, y0 + h / 2, w, h / 2, () => { this.c.journal = clamp(this.c.journal + 60, 0, this.jmax); });
@@ -427,7 +429,7 @@ class PauseScreen extends Widget {
   /* ----- map ----- */
   u_map() { if (Input.take('cancel') || Input.take('ok')) this.close(); for (const d of ['up', 'down', 'left', 'right']) Input.take(d); }
   d_map() {
-    const m = G.map, x0 = 10, y0 = 34, rw = Math.min(150, Math.max(118, VW * 0.27)), lw = VW - 20 - rw - 6, h = VH - y0 - 8;
+    const m = G.map, x0 = 10, y0 = 37, rw = Math.min(150, Math.max(118, VW * 0.27)), lw = VW - 20 - rw - 6, h = VH - y0 - 6;
     uiPanel(x0, y0, lw, h, m.name, '図');
     const aw = lw - 20, ah = h - 24, MW = m.w * 16, MH = m.h * 16, s = Math.min(aw / MW, ah / MH);
     const mx = x0 + 10 + (aw - MW * s) / 2, my = y0 + 14 + (ah - MH * s) / 2;
@@ -452,7 +454,7 @@ class PauseScreen extends Widget {
       const short = nm.replace(/^Kagenuma Valley — /, '').replace(/, the Crow Castle/, '').replace(/ Castle Town| Fortress| Road/, '');
       ctx.font = font(9); const hw = ctx.measureText(short).width / 2 + 3;
       const lx = clamp(ex - ax * (hw + 4), mx + hw, mx + MW * s - hw), ly = clamp(ey - ay * 10 - 4, my + 2, my + MH * s - 10);
-      ctx.fillStyle = 'rgba(12,10,14,.72)'; rrect(lx - hw - 1, ly - 1.4, hw * 2 + 2, 11.4, 1); ctx.fill(); text(short, lx, ly - 1, { size: 9, align: 'center', color: '#f6ecd0' });
+      ctx.fillStyle = 'rgba(12,10,14,.72)'; rrect(lx - hw - 1, ly - 1.4, hw * 2 + 2, 11.4, 1); ctx.fill(); text(short, lx, ly - 1, { size: 9, align: 'center', color: '#f6ecd0', raw: 1 });
     }
     // party + player
     const p = G.pl;
@@ -466,11 +468,11 @@ class PauseScreen extends Widget {
     const rx = x0 + lw + 6;
     uiPanel(rx, y0, rw, h, 'Iga', '国');
     const n = ROUTE.length, step = (h - 34) / (n - 1);
-    ctx.strokeStyle = 'rgba(230,214,180,.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rx + 18, y0 + 18); ctx.lineTo(rx + 18, y0 + 18 + step * (n - 1)); ctx.stroke();
+    ctx.strokeStyle = RULE; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rx + 18, y0 + 18); ctx.lineTo(rx + 18, y0 + 18 + step * (n - 1)); ctx.stroke();
     ROUTE.forEach((id, j) => {
       const y = y0 + 18 + j * step, seen = G.flags['seen_' + id], here = id === G.mapId;
       ctx.beginPath(); ctx.arc(rx + 18, y, here ? 4.5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = here ? '#ff5a40' : seen ? UIC.gold : '#141526'; ctx.fill(); ctx.strokeStyle = seen ? UIC.gold : 'rgba(230,214,180,.3)'; ctx.stroke();
+      ctx.fillStyle = here ? VERM : seen ? '#7a5a34' : '#dccca6'; ctx.fill(); ctx.strokeStyle = seen ? '#5a4024' : RULE; ctx.stroke();
       if (here) { ctx.beginPath(); ctx.arc(rx + 18, y, 6.5 + Math.sin(this.t * 5) * 1.2, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,90,64,.5)'; ctx.stroke(); }
       const nm = seen ? ((MAPS[id] || {}).name || id).replace(/^Kagenuma Valley — /, '').replace(/, the Crow Castle/, '') : '· · ·';
       wrap(nm, rw - 36, 9.2, here).slice(0, 1).forEach(l => text(l, rx + 28, y - 5, { size: 9.2, bold: here, color: here ? UIC.txt : seen ? UIC.sub : UIC.dim }));
@@ -542,7 +544,7 @@ class PauseScreen extends Widget {
     await fadeOut(0.6); Music.stop(); location.reload(); await new Promise(() => {});
   }
   d_system() {
-    const rows = this.sysRows(), w = Math.min(360, VW - 40), x0 = (VW - w) / 2, y0 = 34, rh = 20, h = Math.min(VH - y0 - 8, rows.length * rh + 30);
+    const rows = this.sysRows(), w = Math.min(360, VW - 40), x0 = (VW - w) / 2, y0 = 37, rh = 20, h = Math.min(VH - y0 - 6, rows.length * rh + 30);
     uiPanel(x0, y0, w, h, 'Settings', '設定');
     const vis = Math.max(1, Math.floor((h - 26) / rh)), top = this.sysTop = clamp(this.sysTop || 0, Math.max(0, this.c.system - vis + 1), Math.min(this.c.system, Math.max(0, rows.length - vis)));
     if (top > 0) { uiTri(x0 + w / 2, y0 + 8, 3.4, 'u'); this.hit(x0 + w / 2 - 30, y0, 60, 12, () => { this.c.system = Math.max(0, top - 1); }); }
@@ -550,13 +552,13 @@ class PauseScreen extends Widget {
     rows.forEach((r, j) => {
       if (j < top || j >= top + vis) return;
       const y = y0 + 14 + (j - top) * rh, sel = j === this.c.system;
-      if (sel) { ctx.fillStyle = 'rgba(230,214,180,.10)'; rrect(x0 + 8, y - 3, w - 16, rh - 2, 3); ctx.fill(); this.target(x0 + 8, y - 3, w - 16, rh - 2); }
+      if (sel) { ctx.fillStyle = 'rgba(150,60,30,.13)'; rrect(x0 + 8, y - 3, w - 16, rh - 2, 3); ctx.fill(); this.target(x0 + 8, y - 3, w - 16, rh - 2); }
       text(r.label, x0 + 18, y + 1, { size: 10, bold: sel, color: r.danger ? '#e8a090' : sel ? UIC.gold2 : UIC.txt });
       if (r.slider != null) {
         const sx = x0 + w - 128, sw = 100;
-        ctx.fillStyle = 'rgba(0,0,0,.5)'; rrect(sx, y + 5, sw, 4, 2); ctx.fill();
+        
         uiBar(sx, y + 5, sw, 4, r.slider, 1, '#b08a3a', '#f0d890');
-        ctx.beginPath(); ctx.arc(sx + sw * r.slider, y + 7, 4, 0, Math.PI * 2); ctx.fillStyle = '#f2dc96'; ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + sw * r.slider, y + 7, 4, 0, Math.PI * 2); ctx.fillStyle = '#8e2b22'; ctx.fill();
         text(String(Math.round(r.slider * 10)), x0 + w - 16, y + 1, { size: 10, align: 'right', color: UIC.sub });
         this.hit(sx - 6, y - 3, sw + 12, rh - 2, () => { this.c.system = j; const lx = this.lastTap[0]; Snd.setVol(r.id, clamp(Math.round((lx - sx) / sw * 10) / 10, 0, 1)); Snd.sfx('cursor'); });
         this.hit(x0 + 8, y - 3, sx - x0 - 16, rh - 2, () => { this.c.system = j; });
@@ -610,8 +612,8 @@ class PauseScreen extends Widget {
     p.rects = [];
     p.opts.forEach((o, i) => {
       const yy = y + 6 + i * 16, sel = i === p.i;
-      if (sel) { inkStroke('stroke2', x + 4, yy - 1.6, w - 4, 16.4, '#8e2b22', .92); }
-      text(o[0], x + 17, yy + 1, { size: 10, color: sel ? UIC.gold2 : UIC.txt });
+      if (sel) rowStroke(x, yy - 1.6, w, 16.4, '#9c2c1e');
+      text(o[0], x + 17, yy + 1, { size: 10, color: sel ? '#fff0d2' : UIC.txt, raw: sel });
       p.rects.push({ x: x + 5, y: yy - 1, w: w - 10, h: 15 });
     });
   }
@@ -627,16 +629,16 @@ class PauseScreen extends Widget {
     this.ox = (1 - tk) * 16 * this.tdir;
     ctx.save(); ctx.translate(this.ox, 0); ctx.globalAlpha = k * (0.25 + 0.75 * tk);
     this.tgt = null;
-    this['d_' + INV_TABS[this.tab][0]]();
+    onPaper(() => this['d_' + INV_TABS[this.tab][0]]());
     if (!this.tgt) this.cur = null;
     ctx.restore();
     if (this.tt > 0.6) this.drawCursor();
-    this.drawPopup();
+    onPaper(() => this.drawPopup());
     if (this.msg) {
       const a = Math.min(1, this.msg.t * 3);
       ctx.globalAlpha = k * a; ctx.font = font(10, true);
       const w = ctx.measureText(this.msg.s).width + 26, x = VW / 2 - w / 2, y = VH - 30;
-      uiPanel(x, y, w, 20, null); text(this.msg.s, VW / 2, y + 5, { size: 10, bold: true, align: 'center', color: this.msg.col });
+      onPaper(() => { uiPanel(x, y, w, 20, null); text(this.msg.s, VW / 2, y + 4, { size: 10, bold: true, align: 'center', color: this.msg.col }); });
     }
     ctx.restore();
     this.ox = 0;

@@ -352,6 +352,7 @@ function updateEnemy(e, dt, vis) {
         }
       } else {
         e.slotAng += e.orbit * dt * 0.45;
+        for (const o of G.ents) if (o !== e && !o.dead && o.state === 'combat' && !o.boss) { let q = (o.token ? Math.atan2(o.y - p.y, o.x - p.x) : o.slotAng) - e.slotAng; q = Math.atan2(Math.sin(q), Math.cos(q)); if (Math.abs(q) < 1.25) { e.slotAng -= Math.sign(q || 1) * dt * 1.1; if (e.orbit * q > 0) e.orbit *= -1; } }
         const R2 = 58 + (e.id.length % 3) * 6, gx = p.x + Math.cos(e.slotAng) * R2, gy = p.y + Math.sin(e.slotAng) * R2;
         if (Math.hypot(gx - e.x, gy - e.y) > 6) goToward(e, gx, gy, e.spd * 0.55);
         if (Math.random() < dt * 0.3) e.orbit *= -1;

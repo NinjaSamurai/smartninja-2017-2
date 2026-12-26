@@ -180,11 +180,11 @@ function drawMapUI() {
   const B = G.banner; if (G.inFight && B && B.t < 3) B.t = 9; if (B && B.t < 3.4) {
     // the name of a place, written across the top
     const a = clamp(Math.min(B.t * 2, (3.4 - B.t) * 1.8), 0, 1), parts = B.s.split(' — '), main = parts[parts.length - 1], pre = parts.length > 1 ? parts[0] : ''; ctx.save(); ctx.globalAlpha = a;
-    ctx.font = font(20, 0, 0, 'm'); const w = ctx.measureText(main).width + main.length * .8; inkStroke('stroke', VW / 2 - w / 2 - 50, pre ? 20 : 33, w + 130, pre ? 60 : 44, INK, .80, .1 + B.t * 1.9);
-    if (pre) text(pre, VW / 2, 30, { size: 9.5, fam: 'm', align: 'center', color: '#c9b183', ls: 1.5 }); text(main, VW / 2, 43, { size: 20, fam: 'm', align: 'center', color: '#f4ead2', ls: .8 }); ctx.restore();
+    ctx.font = font(20, 0, 0, 'm'); const w = ctx.measureText(main).width + main.length * .8; const by = 62; inkStroke('stroke', VW / 2 - w / 2 - 46, by - (pre ? 23 : 10), w + 120, pre ? 60 : 44, INK, .80, .1 + B.t * 1.9);
+    if (pre) text(pre, VW / 2, by - 13, { size: 9.5, fam: 'm', align: 'center', color: '#c9b183', ls: 1.5 }); text(main, VW / 2, by, { size: 20, fam: 'm', align: 'center', color: '#f4ead2', ls: .8 }); ctx.restore();
   }
   bannerMsgs.forEach((b, i) => {
-    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.font = font(12.5, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (G.banner && G.banner.t < 3.4 ? 84 : UI.stack.length ? 12 + Toasts.list.length * 19 : 50) + i * 21;
+    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.font = font(12.5, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (G.banner && G.banner.t < 3.4 ? 104 : UI.stack.length ? 12 + Toasts.list.length * 19 : 50) + i * 21;
     inkStroke('stroke', VW / 2 - w / 2 - 24, y - 5, w + 66, 25, INK, .74, .2 + b.t * 5); text(b.s, VW / 2, y, { size: 12.5, fam: 'm', align: 'center', color: b.col || '#f0e2b0' }); ctx.restore();
   });
   drawPrompt();
@@ -214,7 +214,7 @@ function drawHUD() {
   let ty = 38; if (p.sneak) { const v = visibility(), c = v < .35 ? '#9cc4dc' : v < .7 ? '#dcd2a4' : '#f0906a'; inkImg('wash', 6, ty - 5, 27, 27, INK, .8); text('忍', 19, ty - 1, { size: 17, fam: 'b', align: 'center', color: c }); text(v < .35 ? 'hidden' : v < .7 ? 'half seen' : 'exposed', 35, ty + 3, { size: 9.5, italic: true, color: c }); ty += 23; }
   const tags = []; if (p.poisonT > 0) tags.push(['毒', 'poisoned', '#b4cc6a']); if (p.smokeT > 0) tags.push(['煙', 'in smoke', '#cfccc8']); if (p.blindT > 0) tags.push(['盲', 'blinded', '#e6d28c']);
   for (const t of tags) { text(t[0], 19, ty, { size: 13, fam: 'b', align: 'center', color: t[2] }); text(t[1], 35, ty + 2, { size: 9.5, italic: true, color: t[2] }); ty += 16; }
-  for (const c of G.party || []) { const kc = c.kind === 'kuro' ? '#c9a566' : '#c8708a'; text(c.name, 12, ty + 1, { size: 9.5, fam: 'm', color: c.down ? '#8b7f76' : kc }); ctx.font = font(9.5, 0, 0, 'm'); const w = 12 + Math.max(40, ctx.measureText(c.name).width + 7); ctx.fillStyle = 'rgba(8,7,9,.72)'; ctx.fillRect(w - .5, ty + 5.4, 43, 3.6); ctx.fillStyle = c.down ? '#6a4a44' : kc; ctx.fillRect(w, ty + 5.9, 42 * clamp(c.hp / c.maxhp, 0, 1), 2.6); if (c.down) text('down', w + 47, ty + 1.5, { size: 8.5, italic: true, color: '#b09a8c' }); ty += 14; }
+  for (const c of G.party || []) { const kc = c.kind === 'kuro' ? '#d9b36c' : '#dc8198'; ctx.font = font(9.5, 0, 0, 'm'); inkStroke('stroke2', 4, ty - .6, 66 + Math.max(40, ctx.measureText(c.name).width + 7), 14.4, '#0b0a0d', .78); text(c.name, 12, ty + 1, { size: 9.5, fam: 'm', color: c.down ? '#a89c90' : '#f1e4c8' }); ctx.font = font(9.5, 0, 0, 'm'); const w = 12 + Math.max(40, ctx.measureText(c.name).width + 7); ctx.fillStyle = 'rgba(8,7,9,.72)'; ctx.fillRect(w - .5, ty + 5.4, 43, 3.6); ctx.fillStyle = c.down ? '#6a4a44' : kc; ctx.fillRect(w, ty + 5.9, 42 * clamp(c.hp / c.maxhp, 0, 1), 2.6); if (c.down) text('down', w + 47, ty + 1.5, { size: 8.5, italic: true, color: '#b09a8c' }); ty += 14; }
   ctx.restore();
   // right side: money, and what T holds
   if (Input.touch) touchGlyph(); if (H.gold !== G.gold) { H.gold = G.gold; H.gt = now; } const mr = Input.touch ? 46 : 0, ga = now - H.gt < 4 || !calm || H.idle < 3 ? 1 : .42; ctx.save(); ctx.globalAlpha = Math.max(H.a, ga * (now - H.gt < 4 ? 1 : 0)); const rx = VW - 12 - mr;

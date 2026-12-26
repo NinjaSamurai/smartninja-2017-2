@@ -24,7 +24,7 @@ function inkStroke(name, x, y, w, h, col, a, to) {
   if (k < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 1, y - h, w * k + 1, h * 3); ctx.clip(); } ctx.drawImage(c, x, y, w, h); if (k < 1) ctx.restore(); ctx.globalAlpha = g0;
 }
 /* seal stamp with a brushed character */
-function inkSeal(ch, cx, cy, s, col, tcol) { inkImg('seal', cx - s / 2, cy - s / 2, s, s, col || VERM); if (ch) text(ch, cx, cy - s * .43, { size: s * .74, fam: 'b', align: 'center', color: tcol || '#f6ead0', shadow: false }); }
+function inkSeal(ch, cx, cy, s, col, tcol) { inkImg('seal', cx - s / 2, cy - s / 2, s, s, col || VERM); if (ch) text(ch, cx, cy - s * .43, { size: s * .74, fam: 'b', align: 'center', color: tcol || '#f6ead0', raw: 1, shadow: false }); }
 /* paper sheet: corners keep their size */
 function paperSheet(x, y, w, h, a) {
   const i = Skin.im.sheet; if (!i) return; const s = 130, d = Math.min(26, w / 3, h / 3), W = i.width, H = i.height, g0 = ctx.globalAlpha; ctx.globalAlpha = g0 * (a == null ? 1 : a);
@@ -33,7 +33,18 @@ function paperSheet(x, y, w, h, a) {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) ctx.drawImage(i, U[c], V[r], U[c + 1] - U[c], V[r + 1] - V[r], X[c] - (c ? e : 0), Y[r] - (r ? e : 0), X[c + 1] - X[c] + (c ? e : 0) + (c < 2 ? e : 0), Y[r + 1] - Y[r] + (r ? e : 0) + (r < 2 ? e : 0));
   ctx.globalAlpha = g0;
 }
-/* dark, soft ink panel without a frame */
+/* writing on washi: every light colour made for dark ground becomes an ink of the same hue */
+let ONPAPER = false; const INKC = {};
+function inkOf(c) {
+  if (!ONPAPER || c[0] !== '#') return c; const q = INKC[c]; if (q) return q; const f = c.length === 4 ? c.replace(/[0-9a-f]/gi, m => m + m) : c, r = parseInt(f.slice(1, 3), 16) / 255, g = parseInt(f.slice(3, 5), 16) / 255, b = parseInt(f.slice(5, 7), 16) / 255;
+  const a = Math.max(r, g, b), i = Math.min(r, g, b), l = (a + i) / 2, d = a - i; if (l < .42) return (INKC[c] = c); const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0; let h = !d ? 0 : a === r ? ((g - b) / d + 6) % 6 : a === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  const red = s > .4 && (h < 24 || h > 340), warm = h > 24 && h < 60, L = red ? .34 : clamp(.62 - l * .54, .13, .40), S = red ? .62 : warm ? (s > .5 ? .55 : .20) : Math.min(.45, s); if (warm && s > .5) h -= 9; return (INKC[c] = `hsl(${h | 0} ${S * 100 | 0}% ${L * 100 | 0}%)`);
+}
+/* a chosen row on paper: one pull of the brush that stays full under the whole line */
+function rowStroke(x, y, w, h, col, a, to) { ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y - h, w - 6, h * 3); ctx.clip(); inkStroke('stroke2', x + 4, y, w * 1.22, h, col, a == null ? .95 : a, to == null ? 1 : to); ctx.restore(); }
+function onPaper(f) { const o = ONPAPER; ONPAPER = true; f(); ONPAPER = o; }
+/* a sheet of washi with a torn edge, for menus */
+function washi(x, y, w, h) { paperSheet(x - 3, y - 3, w + 6, h + 6); }
 function drawWin(x, y, w, h, alpha) {
   const a = alpha == null ? 0.9 : alpha; ctx.save();
   const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, `rgba(11,10,14,${a})`); g.addColorStop(1, `rgba(15,14,19,${a * .94})`);
@@ -43,14 +54,14 @@ function drawWin(x, y, w, h, alpha) {
 function text(s, x, y, o = {}) {
   ctx.font = font(o.size || 11, o.bold, o.italic, o.fam); ctx.textAlign = o.align || 'left'; ctx.textBaseline = 'alphabetic'; const ls = o.ls && 'letterSpacing' in ctx; if (ls) ctx.letterSpacing = o.ls + 'px';
   const sz = o.size || 11, by = y + sz * (o.fam === 'b' ? .92 : .93); if (o.align === 'center' && ls) x += o.ls / 2;
-  if (o.shadow !== false) { ctx.fillStyle = 'rgba(6,5,8,.62)'; ctx.fillText(s, x + .55, by + .65); }
-  ctx.fillStyle = o.color || BONE; ctx.fillText(s, x, by); if (ls) ctx.letterSpacing = '0px'; ctx.textAlign = 'left';
+  if (o.shadow !== false && !(ONPAPER && !o.raw)) { ctx.fillStyle = 'rgba(6,5,8,.62)'; ctx.fillText(s, x + .55, by + .65); }
+  ctx.fillStyle = o.raw ? o.color || BONE : inkOf(o.color || BONE); ctx.fillText(s, x, by); if (ls) ctx.letterSpacing = '0px'; ctx.textAlign = 'left';
 }
 /* a bar pulled with one stroke of the brush */
 function bar(x, y, w, h, v, max, col, bg) { ctx.fillStyle = bg || 'rgba(8,7,9,.7)'; ctx.fillRect(x - .5, y - .5, w + 1, h + 1); ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, w * clamp(v / max, 0, 1)), h); }
 /* small drawn marks (no font symbols, they differ from phone to phone) */
-function uiTri(cx, cy, r, dir, col) { ctx.fillStyle = col || GOLDT; ctx.save(); ctx.translate(cx, cy); ctx.rotate({ r: 0, d: Math.PI / 2, l: Math.PI, u: -Math.PI / 2 }[dir]); ctx.beginPath(); ctx.moveTo(r, 0); ctx.quadraticCurveTo(-r * .2, -r * .35, -r * .8, -r * .95); ctx.quadraticCurveTo(-r * .35, 0, -r * .8, r * .95); ctx.quadraticCurveTo(-r * .2, r * .35, r, 0); ctx.fill(); ctx.restore(); }
-function uiDia(cx, cy, r, col) { ctx.fillStyle = col || GOLDT; ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * .8, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r * .8, cy); ctx.fill(); }
+function uiTri(cx, cy, r, dir, col) { ctx.fillStyle = inkOf(col || GOLDT); ctx.save(); ctx.translate(cx, cy); ctx.rotate({ r: 0, d: Math.PI / 2, l: Math.PI, u: -Math.PI / 2 }[dir]); ctx.beginPath(); ctx.moveTo(r, 0); ctx.quadraticCurveTo(-r * .2, -r * .35, -r * .8, -r * .95); ctx.quadraticCurveTo(-r * .35, 0, -r * .8, r * .95); ctx.quadraticCurveTo(-r * .2, r * .35, r, 0); ctx.fill(); ctx.restore(); }
+function uiDia(cx, cy, r, col) { ctx.fillStyle = inkOf(col || GOLDT); ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * .8, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r * .8, cy); ctx.fill(); }
 
 /* ---------- painted item icons: 64 x 64 units, ink outline, water colour ---------- */
 const ICONC = {}, ARTC = {};
@@ -72,9 +83,9 @@ const ITEM_ART = {
   onigiri(k) { k.f('M32 9 C38 9 42 15 47 25 C53 36 58 44 55 50 C52 56 42 55 32 55 C22 55 12 56 9 50 C6 44 11 36 17 25 C22 15 26 9 32 9Z', '#f3ede0'); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 4 + (i * 7) % 19; k.l(`M${32 + Math.cos(a) * r} ${34 + Math.sin(a) * r * .8} l2.2 .9`, '#c9bfa8', 1.1); } k.f('M21 38 L43 38 L44 55 Q32 56.5 20 55Z', '#24342a'); k.d(32, 27, 3.4, '#b8303a'); },
   salve(k) { k.f('M16 26 C10 34 10 50 18 55 Q32 60 46 55 C54 50 54 34 48 26Z', '#8f5f3a'); k.f('M14 21 Q32 27 50 21 L49 28 Q32 34 15 28Z', '#e4d5b0'); k.f('M18 14 Q32 9 46 14 L50 21 Q32 27 14 21Z', '#d9c79c'); k.l('M15 25 Q32 31 49 25', '#a03028', 2.2); k.f('M32 36 C25 38 24 47 32 50 C40 47 39 38 32 36Z', '#5f8a4c', { lw: 1.1 }); k.l('M32 38 L32 49', '#2c4a26', 1); },
   hyorogan(k) { k.f('M8 44 Q32 60 56 44 Q52 56 32 57 Q12 56 8 44Z', '#5a3a26'); for (const [x, y, r] of [[21, 38, 9.5], [42, 39, 9.5], [32, 24, 10]]) { k.f(k.el(x, y, r), '#b98a4e'); for (let i = 0; i < 5; i++) k.d(x - 4 + (i * 5) % 9, y - 3 + (i * 3) % 7, .9, '#6e4a24'); } },
-  tonic(k) { k.f('M26 6 L38 6 L37 17 L27 17Z', '#6e4a2a'); k.f('M27 16 L37 16 C38 24 50 28 50 42 C50 54 44 58 32 58 C20 58 14 54 14 42 C14 28 26 24 27 16Z', '#b9c9c4'); k.f('M16 38 Q32 32 48 38 L48 48 Q32 54 16 48Z', '#ead9b4', { lw: 1.1 }); k.l('M32 38 C30 43 27 44 25 49 M32 38 C33 44 38 45 39 49 M32 38 L32 34 M32 42 L31 50', '#9a5a22', 2); k.l('M25 18 Q32 21 39 18', '#a8322c', 2.6); },
-  gedoku(k) { k.f('M12 14 L46 9 L54 46 L20 55Z', '#e8dcbc'); k.l('M46 9 L36 29 L12 14 M36 29 L54 46', '#8f8060', 1.1); for (const [x, y] of [[25, 38], [35, 40], [29, 47], [41, 33]]) k.f(k.el(x, y, 4.6), '#33302f', { lw: 1 }); k.f('M37 13 h9 v9 h-9z', '#b1352b', { lw: 0 }); },
-  eyewash(k) { k.f('M20 24 C12 32 12 54 20 57 L44 57 C52 54 52 32 44 24Z', '#7fa8b0'); k.f('M23 13 L41 13 L43 24 L21 24Z', '#6b9099'); k.f('M27 5 L37 5 L38 13 L26 13Z', '#7a5432'); k.f('M22 40 Q32 32 42 40 Q32 48 22 40Z', '#f0ead8', { lw: 1.2 }); k.d(32, 40, 3.2, '#26313a'); },
+  tonic(k) { k.f('M27 5 L37 5 L38 13 L26 13Z', '#5d3d22'); k.f('M27 12 L37 12 C38 16 42 18 42 24 C42 29 39 31 39 33 C48 36 52 41 52 47 C52 56 43 60 32 60 C21 60 12 56 12 47 C12 41 16 36 25 33 C25 31 22 29 22 24 C22 18 26 16 27 12Z', '#b5793a'); k.l('M18 46 C19 41 23 38 28 36', '#e9bd7c', 2.4, .8); k.f('M23.5 31 Q32 35.5 40.5 31 L40.5 35 Q32 39.5 23.5 35Z', '#a8322c', { lw: 1.1 }); k.l('M39 34 C45 37 45 43 49 45 M39 35 C42 40 40 45 43 49', '#a8322c', 2.2); k.l('M29 44 v11 M35 43 v11 M25 47 h14', '#4a2a14', 1.7, .75); },
+  gedoku(k) { k.T(30, 31, -.10, () => { k.f('M-13 -24 L11 -24 L11 25 L-13 25Z', '#efe5cb'); k.f('M11 -24 L4 -24 L4 25 L11 25Z', '#d9cba6', { lw: 1.1 }); k.f('M-13 -24 L11 -24 L11 -15 L-13 -17Z', '#dccfab', { lw: 1.1 }); k.l('M-8 -11 h8 M-4.4 -14 v9 M-8 -5.5 q4 2.4 8 0 M-7.5 1 h7.5 M-4 -2.5 v11 M-7.5 5 h7.5', '#241a16', 1.7); k.f('M-7.6 12 h7.4 v7.4 h-7.4z', '#b1352b', { lw: 0 }); }); for (const [x, y] of [[46, 50], [54, 54], [51, 44]]) k.f(k.el(x, y, 4.2), '#3a302a', { lw: 1 }); },
+  eyewash(k) { k.f('M10 30 Q32 40 54 30 C54 46 46 57 32 57 C18 57 10 46 10 30Z', '#6b8f93'); k.f(k.el(32, 30, 22, 7.6), '#8fb2b4'); k.f(k.el(32, 31, 17, 5), '#d5e6e2', { lw: 1 }); k.l('M22 31 q5 -2.4 9 0', '#ffffff', 1.4, .8); k.l('M17 44 q15 9 30 0', '#3c5a60', 1.4, .8); k.f('M40 28 C44 18 50 12 57 9 C56 17 51 25 44 31Z', '#5f8a4c'); k.l('M42 30 C47 22 51 16 56 10', '#2c4a26', 1.1); },
   makibishi(k) { const c = (x, y, s, r) => k.T(x, y, r, () => { for (const [a, L, col] of [[-1.5, 21, '#7c7c86'], [.35, 20, '#666670'], [2.75, 20, '#8a8a94'], [1.55, 13, '#54545e']]) k.T(0, 0, a, () => k.f(`M-1 -4.2 L${L} 0 L-1 4.2 Q-4 0 -1 -4.2Z`, col, { lw: 1.4 })); k.d(0, 0, 3, '#5c5c66'); }, s); c(21, 26, .86, 0); c(45, 39, .80, .35); c(20, 50, .52, -.3); },
   horoku(k) { k.f(k.el(30, 38, 20), '#8a4c30'); k.l('M11 33 Q30 42 49 33 M15 25 Q30 32 46 26', '#4a2416', 1.4); k.f('M24 14 L37 14 L39 21 L22 21Z', '#d8c498'); k.l('M31 14 C31 7 40 9 44 5', '#3a2a1c', 2.4); for (let i = 0; i < 7; i++) { const a = i * .9; k.l(`M${46 + Math.cos(a) * 3} ${6 + Math.sin(a) * 3} L${46 + Math.cos(a) * 7.5} ${6 + Math.sin(a) * 7}`, i % 2 ? '#e8a33a' : '#d2492a', 1.7); } k.d(46, 6, 2.6, '#ffe9b0'); },
   smokeball(k) { for (const [x, y, r, a] of [[46, 18, 11, .55], [54, 30, 8, .4], [36, 11, 8, .4]]) { k.g.save(); k.g.globalAlpha = a; k.f(k.el(x, y, r), '#c9c6c2', { lw: 1, ink: '#77747a' }); k.g.restore(); } k.f(k.el(28, 39, 18), '#5d5f68'); k.l('M12 32 Q28 41 45 33 M28 21 C20 30 20 48 28 57 M28 21 C37 30 37 48 28 57', '#33343b', 1.4); k.l('M28 21 C28 14 34 15 36 10', '#d8c498', 2.4); },
@@ -126,5 +137,5 @@ function techSeal(id, x, y, s, on, glyph) {
   inkImg('tile', x - s / 2, y - s / 2, s, s, null, on ? 1 : .22); const hue = SKILL_HUE[id] || '#2a2630';
   if (id === 'shuriken') { ctx.save(); ctx.translate(x, y); ctx.rotate(.3); ctx.globalAlpha *= on ? 1 : .3; const r = s * .34; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * .26 : r; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fillStyle = '#4a4c56'; ctx.fill(); ctx.strokeStyle = '#15121a'; ctx.lineWidth = s * .03; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(0, 0, r * .13, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); return; }
   if (on) inkImg('wash', x - s * .42, y - s * .40, s * .84, s * .84, shade(hue, .12), .55);
-  const g = glyph || (on || id !== 'camellia' ? GLYPH[id] || '?' : '?'); text(g, x, y - s * .335, { size: s * .58, fam: 'b', align: 'center', color: on ? shade(hue, -.55) : '#5a5346', shadow: false });
+  const g = glyph || (on || id !== 'camellia' ? GLYPH[id] || '?' : '?'); text(g, x, y - s * .335, { size: s * .58, fam: 'b', align: 'center', color: on ? shade(hue, -.55) : ONPAPER ? '#8d8068' : '#5a5346', raw: 1, shadow: false });
 }
