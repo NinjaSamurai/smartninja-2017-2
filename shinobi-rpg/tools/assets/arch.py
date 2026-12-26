@@ -204,16 +204,53 @@ class Dress:
                 for i in range(5): x = -L_ / 2 + L_ * i / 4; g.box((x, f(x) + .28, m * (W_ / 2 - .04)), (.12, .95, .12), 'cedar', tint=(.95, .85, .78)); (i in (0, 4)) and g.lathe([(.075, 0), (.08, .05), (.05, .07), (.085, .14), (.06, .20), (0, .27)], (x, f(x) + .75, m * (W_ / 2 - .04)), 10, 'flat', tint=(.24, .30, .26), rough=.45, metal=.6); (0 < i < 4) and g.cyl((x, -1.1, m * W_ * .40), (x, f(x) - .1, m * W_ * .40), .10, n=8, lay='bark', tint=(.8, .75, .7))
             g.pop()
     def ruin(s, x0, y0, x1, y1):
-        g, r = s.g, s.r; ch = (.16, .14, .13); w, d = (x1 - x0) * T, (y1 - y0) * T; X, Z = x0 * T, y0 * T
-        per = [(X + .2 + (w - .4) * i / max(1, int(w / 1.4)), zz) for i in range(max(1, int(w / 1.4)) + 1) for zz in (Z + .2, Z + d - .2)] + [(xx, Z + .2 + (d - .4) * i / max(1, int(d / 1.4))) for i in range(1, max(1, int(d / 1.4))) for xx in (X + .2, X + w - .2)]
+        """a farmhouse the morning after: footings, splintered posts, a fallen roof frame, the clay stove and jars that fire cannot eat"""
+        g, r = s.g, s.r; w, d = (x1 - x0) * T, (y1 - y0) * T; X, Z = x0 * T, y0 * T; N = np.array
+        ch = lambda: N((.066, .070, .082)) * r.uniform(.75, 1.3); ash = lambda: N((.22, .22, .23)) * r.uniform(.7, 1.1)
+        def broken(q, dr, rad, tint):        # the end of a burnt timber: a few uneven splinters
+            q = N(q, float); dr = nz(N(dr, float)); a = nz(np.cross(dr, [0, 0, 1.] if abs(dr[2]) < .9 else [1., 0, 0])); b = np.cross(dr, a)
+            for k in range(4): t = k * 1.57 + r.uniform(-.4, .4); o = (a * math.cos(t) + b * math.sin(t)) * rad * .48; g.cyl(q + o - dr * .05, q + o * r.uniform(.4, 1.1) + dr * r.uniform(.04, .30), rad * .52, .006, 5, 'bark', caps=False, tint=tint * r.uniform(.6, 1.1))
+        def post(x, z, h, rad=.10):
+            t = ch(); g.stone((x, .03, z), .24, (.62, .60, .60)); q = N((x + r.normal(0, .06) * h, h, z + r.normal(0, .06) * h)); m = N((x, 0, z)) * .5 + q * .5 + N((r.normal(0, .02), 0, r.normal(0, .02))); g.cyl((x, 0, z), m, rad * 1.02, rad * .97, 8, 'bark', caps=False, tint=t * 1.25); g.cyl(m, q, rad * .97, rad * .82, 8, 'bark', tint=t); broken(q, q - m, rad * .82, t)
+        def log(p, q, t, k=1.):
+            p, q = N(p, float), N(q, float); dr = q - p; g.beam(p, q, t, t * r.uniform(.8, 1.1), 'bark', roll=r.uniform(0, 1.5), ch=.022, tint=ch() * k); broken(q, dr, t * .55, ch()); r.rand() < .5 and broken(p, -dr, t * .55, ch())
+        nx, nz_ = max(1, int(w / 1.5)), max(1, int(d / 1.5)); per = [(X + .2 + (w - .4) * i / nx, zz) for i in range(nx + 1) for zz in (Z + .2, Z + d - .2)] + [(xx, Z + .2 + (d - .4) * i / nz_) for i in range(1, nz_) for xx in (X + .2, X + w - .2)]
         for x, z in per:
-            g.stone((x, .04, z), .24, (.7, .68, .66)); h = r.choice([.35, .8, 1.5, 2.3], p=[.3, .3, .25, .15]) * r.uniform(.8, 1.15) * (1 if z < Z + d - .5 else .6); q = (x + r.normal(0, .05) * h, h, z + r.normal(0, .05) * h); g.cyl((x, 0, z), q, .10, .085, 7, 'cedar', tint=ch); g.cyl(q, (q[0] + .02, h + r.uniform(.1, .28), q[2]), .085, .01, 6, 'cedar', tint=np.array(ch) * .7)
-        for i in range(int(w * d / 1.7)):
-            x, z = X + r.uniform(.3, w - .3), Z + r.uniform(.3, d - .3); a = r.rand() * 3.14; l = r.uniform(.8, min(2.6, w * .8)); y = r.uniform(.05, .3); up = r.uniform(0, .8) if r.rand() < .35 else r.uniform(0, .15); g.beam((x - math.cos(a) * l / 2, y, z - math.sin(a) * l / 2), (x + math.cos(a) * l / 2, y + up, z + math.sin(a) * l / 2), r.uniform(.09, .17), None, 'cedar', roll=r.rand(), tint=np.array(ch) * r.uniform(.7, 1.7))
-        for i in range(int(w * d * 1.6)): x, z = X + r.uniform(0, w), Z + r.uniform(0, d); g.stone((x, .03, z), r.uniform(.05, .16), r.choice([.18, .3, .55]) * np.ones(3), 'rock' if r.rand() < .5 else 'cedar', .6, 6, 4)
-        for i in range(max(2, int(w * d / 5))): x, z = X + r.uniform(.3, w - .3), Z + r.uniform(.3, d - .3); g.stone((x, .05, z), r.uniform(.05, .11), (1.0, .22, .03), 'flat', .5, 6, 4) if False else g.lathe([(.12, 0), (.10, .05), (0, .07)], (x, .02, z), 7, 'flat', wob=.2, tint=(1.2, .25, .04), rough=.9, flag=200 + r.randint(16)); (i == 0) and s.lamp(x, .5, z, 5, (1, .32, .08), 1.8)
-        # a leaning broken roof section
-        if w > 4: cx, cz = X + w * .62, Z + d * .4; [g.beam((cx + k * .42, .15, cz + 1.3), (cx + k * .42 + r.normal(0, .1), 1.7 + r.uniform(-.3, .3), cz - .9), .09, None, 'cedar', tint=ch) for k in range(-3, 4)]; [g.beam((cx - 1.5, .35 + .42 * k, cz + 1.05 - .62 * k), (cx + 1.5, .42 + .42 * k, cz + 1.0 - .62 * k), .06, None, 'cedar', tint=np.array(ch) * 1.3) for k in range(4)]
+            back = z < Z + d * .4; post(x, z, r.choice([.22, .55, 1.3, 2.35], p=[.30, .25, .20, .25] if back else [.42, .36, .22, 0]) * r.uniform(.8, 1.2))
+        big = w > 4
+        # the roof came down in one piece: ridge on the ground, rafters fanned over it, thatch slumped between
+        if big:
+            a, b = N((X + .7, .55, Z + d * .48)), N((X + w - 1.1, 1.05, Z + d * .40)); log(a, b, .19)
+            for i in range(int(w / .55)):
+                t = (i + r.uniform(.2, .8)) / int(w / .55); c = a + (b - a) * t; m = 1 if i % 2 else -1; log(c + N((0, .10, 0)), c + N((r.normal(0, .35), -.42 - .6 * t * r.uniform(.6, 1), m * r.uniform(.9, 1.7))), r.uniform(.065, .10))
+            for i in range(3): t = .25 + .2 * i; c = a + (b - a) * t; log(c + N((-.8, -.10 - .1 * i, .55 + .25 * i)), c + N((1.2, -.05 - .1 * i, .62 + .25 * i)), .05, 1.3)
+        for i in range(int(w * d / 2.2)):
+            x, z = X + r.uniform(.3, w - .3), Z + r.uniform(.3, d - .3); a = r.rand() * 3.14; l = r.uniform(.5, min(1.9, w * .7)); y = r.uniform(.04, .16); up = r.uniform(.2, .7) if r.rand() < .25 else r.uniform(0, .1); dx, dz = math.cos(a) * l / 2, math.sin(a) * l / 2; log((x - dx, y, z - dz), (x + dx, y + up, z + dz), r.uniform(.06, .15), r.uniform(.8, 1.5))
+        # heaps: ash, clods of burnt wall clay, scorched thatch
+        for i in range(max(2, int(w * d / 3.2))):
+            x, z = X + r.uniform(.4, w - .4), Z + r.uniform(.4, d - .4); R = r.uniform(.28, .62); q = r.rand(); g.rock((x, -.02, z), (R, R * r.uniform(.14, .26), R * r.uniform(.7, 1)), 2, None, ash() * .8 if q < .35 else N((.10, .088, .075)) if q < .75 else ch(), 'thatch' if q >= .35 else 'rock', rough=.42, cuts=2)
+            for k in range(int(7 * R / .4)): a = r.rand() * 6.28; rr = R * r.uniform(.5, 1.25); g.stone((x + math.cos(a) * rr, .03, z + math.sin(a) * rr), r.uniform(.035, .10), N((.20, .145, .11)) * r.uniform(.4, 1.) if r.rand() < .45 else ch(), 'rock', .7, 6, 4)
+        for i in range(int(w * d * 1.1)): x, z = X + r.uniform(0, w), Z + r.uniform(0, d); g.stone((x, .02, z), r.uniform(.03, .10), [ch(), ash() * .7, N((.20, .145, .11))][r.randint(3)], 'rock', .6, 6, 4)
+        # embers: a few hot cracks among black coals, not lamps
+        for i in range(max(2, int(w * d / 5))):
+            x, z = X + r.uniform(.5, w - .5), Z + r.uniform(.5, d - .5); g.stone((x, .0, z), .17, ch() * .8, 'bark', .5)
+            for k in range(11): a = r.rand() * 6.28; rr = .26 * r.rand() ** .6; hot = r.rand() < .55; c_ = (x + math.cos(a) * rr, .03 + .06 * (1 - rr / .26), z + math.sin(a) * rr); q = r.uniform(.016, .042); g.lathe([(q, 0), (q * .85, q * .55), (0, q * .8)], c_, 5, 'flat', wob=.3, tint=(1.1, .15, .015), rough=1, flag=203 + r.randint(14)) if hot else g.stone(c_, q * 1.3, ch(), 'rock', .6, 6, 4)
+            (i == 0) and s.lamp(x, .5, z, 5, (1, .32, .08), 1.8)
+        if big:
+            # one stub of clay wall still up at the back, lath showing where the plaster fell
+            wx, wz = X + .25, Z + .22; L = min(2.2, w * .3); hs = lambda q: 1.35 * (1 - q) ** 1.3 + .35 + .16 * math.sin(q * 17) + .07 * math.sin(q * 41); n = 14
+            for m in (0, 1): g.grid(lambda u, v: np.stack([wx + u * L, v * np.vectorize(hs)(np.round(u * n) / n), wz + (.055 if m else -.055) + 0 * u], -1), n, 4, 'plaster', flip=not m, tint=(.125, .110, .098))
+            for k in range(n): q = (k + .5) / n; g.box((wx + q * L, hs(q) - .02, wz), (L / n + .01, .06, .13), 'plaster', .01, tint=(.12, .095, .08), ry=r.normal(0, .02))
+            for k in range(7): q = .1 + .13 * k; g.cyl((wx + q * L, hs(q) - .1, wz), (wx + q * L + r.normal(0, .03), hs(q) + r.uniform(.12, .45), wz + r.normal(0, .03)), .013, .008, 5, 'bamboo', tint=(.22, .17, .12))
+            for k in range(3): yy = .5 + .32 * k; g.cyl((wx + .1, yy + .5, wz), (wx + L * (.95 - .22 * k), yy + .52, wz + r.normal(0, .03)), .012, n=5, lay='bamboo', tint=(.22, .17, .12))
+            # the kamado, its iron pot still on it, and what stood beside
+            kx, kz = X + w - 1.35, Z + .95; cl = (.105, .088, .076); g.push(kx, 0, kz, -.12)
+            for m in (-1, 1):
+                g.lathe([(.44, 0), (.43, .2), (.38, .42), (.30, .50), (.215, .52), (.205, .44), (.2, .3)], (m * .42, 0, 0), 16, 'plaster', wob=.03, tint=cl); g.lathe([(.0, 0), (.205, .0)], (m * .42, .40, 0), 12, 'flat', tint=(.01, .01, .01)); g.quad((m * .42 - .13, .03, .435), (m * .42 + .13, .03, .435), (m * .42 + .10, .25, .425), (m * .42 - .10, .25, .425), 'flat', tint=(.008, .007, .007), rough=1)
+            g.lathe([(0, -.16), (.13, -.14), (.20, -.04), (.215, .02), (.28, .03), (.28, .045), (.21, .05), (.20, .13), (.17, .17), (.165, .15), (.18, .06), (0, .02)], (-.42, .52, 0), 18, 'flat', tint=(.028, .028, .030), rough=.5, metal=.7); g.pop()
+            jar = lambda c, k, ti: g.lathe([(.14 * k, 0), (.22 * k, .16 * k), (.25 * k, .32 * k), (.20 * k, .46 * k), (.14 * k, .50 * k), (.16 * k, .54 * k), (.135 * k, .535 * k), (.12 * k, .48 * k), (.17 * k, .3 * k), (0, .1 * k)], c, 18, 'flat', tint=ti, rough=.5)
+            jar((X + w - .55, 0, Z + 1.75), 1.1, (.045, .031, .026)); jar((X + w - .75, 0, Z + 2.35), .75, (.070, .050, .038))
+            for k in range(9): a = r.rand() * 6.28; g.stone((X + w - .55 + math.cos(a) * r.uniform(.3, .7), .03, Z + 2.2 + math.sin(a) * r.uniform(.2, .6)), r.uniform(.04, .09), (.105, .068, .05), 'flat', .25, 6, 4)
         s.b.emit.append([X + w / 2, .4, Z + d / 2, 'smoke', round(min(w, d) / 3, 2)]); s.b.emit.append([X + w / 2, .2, Z + d / 2, 'ember', round(max(w, d) / 2, 2)])
     def small(s):
         g, r = s.g, s.r; H_, W_ = s.t.shape; lv = s.b.lvl

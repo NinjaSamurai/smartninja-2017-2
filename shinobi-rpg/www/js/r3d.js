@@ -28567,7 +28567,7 @@ void layer(int i,vec2 p,vec2 dx,vec2 dy,float k,out vec4 c,out vec4 n){ float s=
 }
 void ground(vec3 P,vec3 N,out vec3 alb,out vec3 nt,out float rough,out float ao){ vec2 wq=(texture(uNoise,P.xz*.31).rg-.5)*.75+(texture(uNoise,P.xz*1.17).gb-.5)*.42; vec2 uv=muv2(P.xz+wq*.55); vec4 w0=texture(uW0,uv),w1=texture(uW1,uv); float w[8]=float[8](w0.x,w0.y,w0.z,w0.w,w1.x,w1.y,w1.z,w1.w); vec2 dx=dFdx(P.xz),dy=dFdy(P.xz); float k=texture(uNoise,P.xz*.013).b;
   vec4 C[8]; vec4 Nn[8]; float mx=0.; 
-  for(int i=0;i<8;i++){ C[i]=vec4(0.); Nn[i]=vec4(.5,.5,1.,1.); if(w[i]>.02){ layer(i,P.xz,dx,dy,k,C[i],Nn[i]); if(uLay[i]==5){ float gm=texture(uNoise,P.xz*.23).g; C[i].rgb*=vec3(.80,.79,.76)*(.86+.28*gm); } w[i]=w[i]*(.30+1.1*C[i].a); } else w[i]=0.; mx=max(mx,w[i]); }
+  for(int i=0;i<8;i++){ C[i]=vec4(0.); Nn[i]=vec4(.5,.5,1.,1.); if(w[i]>.02){ layer(i,P.xz,dx,dy,k,C[i],Nn[i]); if(uLay[i]==5){ float gm=texture(uNoise,P.xz*.23).g; C[i].rgb*=vec3(.80,.79,.76)*(.86+.28*gm); } else if(uLay[i]==6){ float ga=texture(uNoise,P.xz*.11).g*.6+texture(uNoise,P.xz*.47).b*.4; C[i].rgb=mix(vec3(dot(C[i].rgb,vec3(.4,.4,.2))),C[i].rgb,.45)*mix(vec3(.50,.50,.52),vec3(.98,.98,1.02),smoothstep(.44,.66,ga)); } w[i]=w[i]*(.30+1.1*C[i].a); } else w[i]=0.; mx=max(mx,w[i]); }
   float t=0.; vec4 c=vec4(0.),n=vec4(0.); for(int i=0;i<8;i++){ float q=max(w[i]-mx+.24,0.); t+=q; c+=C[i]*q; n+=Nn[i]*q; } c/=t; n/=t; alb=c.rgb*c.rgb; nt=vec3(n.xy*2.-1.,1.); rough=n.z; ao=n.w; }
 `;
   var terrF = MAPF.replace(/uniform sampler2D uHgt,uMisc; uniform vec4 uMap;/, "uniform sampler2D uMisc; uniform vec4 uMap;").replace("muv(", "muv2(") + LAYF + `uniform vec4 uMoss,uWater; uniform vec3 uGrassA,uGrassB; uniform sampler2DArray uB,uBn; in vec3 vP; in vec3 vN;
@@ -30936,7 +30936,9 @@ void main(){ int s=int(vS.x+.5); float r=length(vU); vec4 c=vec4(0.); float a=vC
   else if(s==2){ float w=max(.02,sd); float g=smoothstep(w,0.,abs(r-(1.-w)))*step(r,1.); c=vec4(vC.rgb*g*a,0.); }
   else if(s==3){ float g=max(0.,1.-abs(vU.x))*(1.-abs(vU.y)*abs(vU.y)); g*=g; c=vec4(vC.rgb*g*a*2.,0.); }
   else if(s==4||s==8){ vec2 q=vU; float w=s==4?.62*(1.-q.y*q.y)*(1.-.35*q.y):.78*sqrt(max(0.,1.-q.y*q.y))*(.75+.25*q.y); if(abs(q.x)>w) discard; if(s==8&&q.y>.72-abs(q.x)*.9&&q.y>.55) discard; vec3 N=normalize(vN); if(dot(N,uCam-vP)<0.) N=-N; float sh=shadowAt(vP,vec3(0.,1.,0.))*cloudAt(vP.xz); float nl=dot(N,uSunDir); vec3 al=vC.rgb*(.82+.3*smoothstep(.10,.0,abs(q.x))*float(s==4)); vec3 k=al*(uSunCol*sh*(max(nl,0.)*.8+.45*max(-nl,0.)+.08)+ambient(N)+vL); k=fog(k,vP); c=vec4(k*a,a); }
-  else if(s==5){ vec2 q=vU; q.y=q.y*.5+.5; float n=texture(uNoise,vec2(q.x*.22+sd,q.y*.22-uTime*.75+sd*3.)).g; float n2=texture(uNoise,vec2(q.x*.5-sd,q.y*.35-uTime*1.3)).b; q.x+=(n-.5)*1.1*q.y+(n2-.5)*.5*q.y; float w=.62*sqrt(max(0.,1.-q.y))*smoothstep(0.,.16,q.y+.06)+.02; float b=smoothstep(w,w*.15,abs(q.x))*smoothstep(1.02,.55,q.y+(n2-.5)*.7); vec3 k=mix(vec3(1.5,.22,.02),vec3(3.6,1.6,.35),smoothstep(.15,.75,b)); k=mix(k,vec3(5.,3.6,1.7),smoothstep(.7,1.,b)*smoothstep(.75,.1,q.y)); c=vec4(k*vC.rgb*b*a,b*a*.35); }
+  else if(s==5){ // one tongue of fire: rising noise eats the body from the edges and the tip, colour follows heat
+    float y=vU.y*.5+.5, x=vU.x; float t=uTime*(.85+.3*sd); float a1=texture(uNoise,vec2(sd*3.7+x*.05,y*.16-t*.42)).g-.5; x+=a1*(1.5*y*y+.15)+.10*sin(uTime*4.1+sd*30.+y*4.)*y; vec2 q=vec2(x*.13+sd*5.3,y*.15-t*.62); float n=texture(uNoise,q).g*.62+texture(uNoise,q*2.3+vec2(.3,-t*.33)).b*.38; float w=.66*pow(max(0.,1.-y),.72)*(.55+.45*smoothstep(0.,.28,y))+.02; float d=1.-abs(x)/w; d=d*.95+(n-.52)*(1.1+2.2*y)-.10-.35*y*y; d*=smoothstep(0.,.07,y)*smoothstep(1.,.86,abs(vU.x))*smoothstep(1.,.90,y); if(d<=0.) discard;
+    float e=smoothstep(0.,.16,d), h=clamp(d*1.25*(1.12-.62*y),0.,1.); vec3 k=mix(vec3(.95,.10,.010),vec3(2.5,.72,.075),smoothstep(.02,.34,h)); k=mix(k,vec3(3.6,1.95,.50),smoothstep(.30,.62,h)); k=mix(k,vec3(4.2,3.1,1.45),smoothstep(.62,.95,h)); c=vec4(k*vC.rgb*e*a,e*a*.62); }
   else if(s==6){ float g=max(0.,1.-r); float x=max(0.,1.-abs(vU.x)*14.)*max(0.,1.-abs(vU.y)), y=max(0.,1.-abs(vU.y)*14.)*max(0.,1.-abs(vU.x)); c=vec4(vC.rgb*(g*g*g*1.5+(x*x+y*y)*1.4)*a,0.); }
   else if(s==7){ float g=smoothstep(1.,.7,length(vU*vec2(1.,1.-.25*vU.y))); if(g<.02) discard; float sh=shadowAt(vP,vec3(0.)); vec3 k=vC.rgb*(ambient(vec3(0.,1.,0.))+uSunCol*sh*.5+vL); c=vec4(k*g*a,g*a); }
   else if(s==9){ float g=smoothstep(1.,.2,abs(vU.x)); c=vec4(vC.rgb*g*a,0.); }
@@ -31147,9 +31149,16 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     /* continuous emitters */
     fire(id, x, y2, z, s, dt2, k = 1) {
       const Q3 = this.e.Q.parts * k;
-      this.rate(id, 13 * Q3, dt2, () => this.add({ k: "fire", x: x + rf(-0.09, 0.09) * s, y: y2 + rf(-0.03, 0.06) * s, z: z + rf(-0.09, 0.09) * s, vx: 0, vy: rf(0.55, 1.05) * s, vz: 0, w: rf(0.15, 0.25) * s, c: [1, 1, 1], life: rf(0.36, 0.62) }));
+      let h = 0;
+      const I2 = String(id);
+      for (let i = 0; i < I2.length; i++) h = (h * 31 + I2.charCodeAt(i)) % 9973;
+      const t2 = this.t0 = performance.now() / 1e3, wx = (U.uWind ? U.uWind.value.x : 0) * 0.1, wz = (U.uWind ? U.uWind.value.z || U.uWind.value.y : 0) * 0.06;
+      for (let i = 0; i < 4; i++) {
+        const r = (h * 0.377 + i * 0.619) % 1, r2 = (h * 0.731 + i * 0.417) % 1, b = 0.82 + 0.18 * sin3(t2 * (5 + 3 * r) + r2 * 9), hh = (i ? 0.34 + 0.22 * r : 0.58) * s * b, ww = (i ? 0.17 + 0.07 * r2 : 0.25) * s, ox = i ? (r - 0.5) * 0.34 * s : 0, oz = i ? (r2 - 0.5) * 0.24 * s : 0;
+        this.Q.add(x + ox, y2 + hh * 0.94, z + oz, ww, hh, [1, 1, 1], 1, SH.FLAME, 0, (r + r2 * 0.5) % 1, 1, wx, 1, wz);
+      }
       this.rate(id + "e", 3 * Q3, dt2, () => this.add({ k: "ember", x, y: y2 + 0.2 * s, z, vx: rf(-0.3, 0.3), vy: rf(1, 2.1), vz: rf(-0.3, 0.3), dr: 0.4, w: rf(0.01, 0.02), c: [3.4, 1.1, 0.18], life: rf(0.8, 1.9), fl: 1.4, ph: rf(0, 6) }));
-      this.rate(id + "s", 1.6 * Q3, dt2, () => this.add({ k: "smoke", x, y: y2 + 0.5 * s, z, vx: 0, vy: rf(0.6, 1), vz: 0, wd: 0.5, w: rf(0.13, 0.22) * s, gr: 2.4, c: [0.12, 0.11, 0.11], a: 0.22, life: rf(1.6, 2.6), rot: rf(0, 6), rv: rf(-0.4, 0.4), fi: 0.3 }));
+      this.rate(id + "s", 1.6 * Q3, dt2, () => this.add({ k: "smoke", x, y: y2 + 0.7 * s, z, vx: 0, vy: rf(0.6, 1), vz: 0, wd: 0.5, w: rf(0.13, 0.22) * s, gr: 2.4, c: [0.12, 0.11, 0.11], a: 0.22, life: rf(1.6, 2.6), rot: rf(0, 6), rv: rf(-0.4, 0.4), fi: 0.3 }));
     }
     update(dt2) {
       const W = U.uWind.value, w = this.e.world;
