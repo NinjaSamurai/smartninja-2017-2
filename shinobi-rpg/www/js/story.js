@@ -79,7 +79,7 @@ Object.assign(MAPS.village, {
   npcs: [
     { id: 'looter1', x: 12, y: 9, spr: 'looter', dir: 'down', cond: () => !F('looters'), talk: () => lootersScene() },
     { id: 'looter2', x: 14, y: 9, spr: 'bandit', dir: 'down', cond: () => !F('looters'), talk: () => lootersScene() },
-    { id: 'gonbei', x: 28, y: 14, spr: 'gonbei', dir: 'left', talk: () => gonbeiTalk() },
+    { id: 'gonbei', x: 28, y: 14, spr: 'gonbei', dir: 'left', poseIf: () => F('gonbei') ? null : 'sit', talk: () => gonbeiTalk() },
   ],
   events: [
     { type: 'step', x: 0, y: 14, w: 32, h: 1, cond: () => !F('looters'), run: () => lootersScene() },
@@ -199,7 +199,7 @@ Object.assign(MAPS.forest, {
 });
 async function tozoScene() {
   if (F('tozo')) return;
-  await say('Tōzō', 'Look at this. A crow-chick in black pajamas, walking into my camp on purpose.');
+  await say('Tōzō', 'Look at this. A crow-chick in blue pajamas, walking into my camp on purpose.');
   await say('Ren', 'Onibi Tōzō.');
   await say('Tōzō', "Famous, am I? ...You've got Iga ash on your sandals. Kagenuma? Hah. Your lot went up like dry straw.");
   await say('Ren', 'You were there.');
@@ -484,9 +484,9 @@ Object.assign(MAPS.fortress, {
 async function headsScene() {
   if (F('heads')) return;
   Music.stop();
-  shot(14, 26.6, { d: 10.5, p: 11, fy: 1.2, y: -16, dof: .2, cut: 1 });
+  shot(17, 25.4, { d: 13.5, p: 6, fy: 1.7, y: 0, dof: 0, cut: 1, mv: { d: -1.6, s: 9 } });
   await say("Four pikes stand before Kuroiwa's gate. Four heads, blackened by sun and smoke. Crows lift lazily into the air as you come closer, then settle again, unhurried.");
-  shot(13.5, 25.7, { d: 4.8, p: 4, fy: 1.2, y: -22, dof: .3, k: .9, cut: 1 });
+  shot(13.5, 25.6, { d: 4.4, p: 4, fy: 1.45, y: -20, dof: .4, cut: 1, mv: { d: -.6, s: 7 }, key: 1 });
   await say('The smallest is a boy\'s. A paper tag flutters beneath it: "KAGENUMA SOTA — TRAITOR TO THE REALM."');
   shot();
   await say('Ren', '...Sota.');
@@ -496,7 +496,7 @@ async function headsScene() {
   await think("Look at him. You owe him that much. Look.");
   await say('...Something is wrong. You make yourself look again. Closer. At the left ear.');
   await think('He was seven. A fishhook at the pond. I stitched it by lamplight while he cried, and Yuki held the lamp, and we swore never to tell Father.');
-  shot(13.5, 25.7, { d: 3.1, p: 3, fy: 1.5, y: -48, dof: .25, cut: 1 });
+  shot(13.5, 25.6, { d: 1.5, p: 2, fy: 1.80, y: 58, dof: .4, cut: 1, mv: { d: -.25, y: -8, s: 7 }, key: .6 });
   await say('This ear is whole. Unmarked. Unstitched.');
   shot();
   Music.play('dungeon');
@@ -560,10 +560,18 @@ async function yukiScene() {
     await say('Smoke blooms in the hall. When it thins, the masked woman is standing in front of you.');
     await say('Ren', "Twice now you've saved my life without a word. Who are you?");
   }
+  Music.stop();
+  const cu = { d: 3.1, p: 3, fy: 1.24, y: Math.atan2(G.pl.x - y.px, G.pl.y - y.py) * 57.3 + (y.px < G.pl.x ? -44 : 44), dof: .6, cut: 1 };
+  shot(y.px / 16, y.py / 16, { ...cu, mv: { d: -.35, s: 6 } });
+  y.toRen = 1; y.touch = { d: 1.5 };
   await say('Slowly, she unties the mask.');
+  await wait(.25);
+  if (typeof R3 !== 'undefined') R3.dip = 1;
   y.spr = 'yuki';
+  y.touch = { d: 1.3, off: 1 };
   Music.play('reunion');
-  await wait(0.8);
+  await wait(1.5);
+  shot();
   await say('Yuki', '...Ren-niisan.');
   await say('Ren', 'Yuki. No. You — Gonbei found your hairpin in the ashes. I stood at your grave—');
   await say('Yuki', "I dropped it running. I was in the garden when the torches came over the wall. I saw Father fall at the gate. And I ran. I didn't stop for two days.");

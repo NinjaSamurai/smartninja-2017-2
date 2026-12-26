@@ -28470,7 +28470,7 @@ float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)
 // (foliage thins out leaf by leaf, everything else fades with a fine pattern; in dialogue uNear also clears what stands right before the lens)
 uniform float uNear;
 float gMark=1.; // written to alpha: 0 where a surface is partly dissolved, the final pass averages the pattern away
-float seenK(vec3 p,float amt){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+1.8,uNear,dc); if(uHeroS.w<0.){ float r=length((gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.)*vec2(1.25,.8))/uHeroS.z; if(dc<dh-.7) k=max(k,smoothstep(1.,.55,r)*amt); } else if(uHeroS.w>0.&&dc<dh-.9&&p.y>uHero.y+1.15){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); q.y*=q.y<0.?1.7:.85; float r=length(q)/uHeroS.z; k=max(k,smoothstep(1.,.5,r)*amt*uHeroS.w*smoothstep(1.15,1.6,p.y-uHero.y)); } return k; }
+float seenK(vec3 p,float amt){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+min(1.8,uNear*.6),uNear,dc); if(uHeroS.w<0.){ float r=length((gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.)*vec2(1.25,.8))/uHeroS.z; if(dc<dh-.7) k=max(k,smoothstep(1.,.55,r)*amt); } else if(uHeroS.w>0.&&dc<dh-.9&&p.y>uHero.y+1.15){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); q.y*=q.y<0.?1.7:.85; float r=length(q)/uHeroS.z; k=max(k,smoothstep(1.,.5,r)*amt*uHeroS.w*smoothstep(1.15,1.6,p.y-uHero.y)); } return k; }
 bool seen(vec3 p,float amt,float n){ float k=seenK(p,amt); return k>0.&&n<k; }
 void seeThrough(vec3 p,float amt){ float k=seenK(p,amt); if(k>0.){ gMark=0.; if(ign(gl_FragCoord.xy)<k) discard; } }
 void seeLeaf(vec3 p,float amt,float h){ if(seen(p,amt,mix(h,ign(gl_FragCoord.xy),.22))) discard; }
@@ -29312,10 +29312,10 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
       this.mBlur = fsm(`uniform sampler2D t; uniform vec2 px; void main(){ vec4 c=texture(t,vU)*.204; c+=(texture(t,vU+px*1.407)+texture(t,vU-px*1.407))*.304; c+=(texture(t,vU+px*3.294)+texture(t,vU-px*3.294))*.094; oCol=c; }`, { t: tx, px: { value: new Vector2() } });
       this.mAO = fsm(`uniform sampler2D d; uniform mat4 inv,vp; uniform vec3 uCam; uniform vec2 px; float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); } vec3 wp(vec2 u){ vec4 q=inv*vec4(u*2.-1.,texture(d,u).r*2.-1.,1.); return q.xyz/q.w; }
       void main(){ vec3 p=wp(vU); vec3 a=wp(vU+vec2(px.x,0.))-p,a2=p-wp(vU-vec2(px.x,0.)),b=wp(vU+vec2(0.,px.y))-p,b2=p-wp(vU-vec2(0.,px.y)); if(dot(a2,a2)<dot(a,a)) a=a2; if(dot(b2,b2)<dot(b,b)) b=b2; vec3 n=normalize(cross(a,b)); float r0=.55; float D=distance(p,uCam); float rs=r0/(D*.5)*1.; float j=ign(gl_FragCoord.xy)*6.283; float o=0.; for(int i=0;i<10;i++){ float f=(float(i)+.5)/10.; float an=j+f*6.283*2.4; vec2 u=vU+vec2(cos(an),sin(an)*px.y/px.x)*rs*sqrt(f)*.5; vec3 v=wp(u)-p; float dd=dot(v,v); o+=max(0.,dot(v,n)/sqrt(dd+1e-4)-.12)*smoothstep(r0*r0*2.6,0.,dd); } o=1.-min(1.,o/10.*1.9); oCol=vec4(o,fract(D),0.,1.); }`, { d, inv, vp: { value: new Matrix4() }, uCam: U.uCam, px: { value: new Vector2() } });
-      this.mCoc = fsm(`uniform sampler2D t,d; uniform float n,f,foc,amt; void main(){ float z=texture(d,vU).r; float l=n*f/(f-z*(f-n)); float c=clamp((l-foc)/foc*amt,-1.,1.); vec3 k=min(texture(t,vU).rgb,vec3(12.)); oCol=vec4(k*abs(c),abs(c)); }`, { t: tx, d, n: { value: 1 }, f: { value: 10 }, foc: { value: 10 }, amt: { value: 1 } });
-      this.mBok = fsm(`uniform sampler2D t; uniform vec2 px; void main(){ vec4 a=texture(t,vU); float w=1.; for(int i=1;i<28;i++){ float r=sqrt(float(i)/28.)*7.; float an=float(i)*2.39996; vec4 s=texture(t,vU+vec2(cos(an),sin(an))*r*px); a+=s; w+=1.; } oCol=a/w; }`, { t: tx, px: { value: new Vector2() } });
-      const F = this.uF = { t: { value: null }, b: { value: null }, sh: { value: null }, ao: { value: null }, dof: { value: null }, d, px: { value: new Vector2(1 / this.W, 1 / this.H) }, uTime: U.uTime, uSunCol: U.uSunCol, k: { value: new Vector4() }, g: { value: new Vector4() }, tint: { value: p.tint }, stint: { value: p.shadowTint }, k2: { value: new Vector4() }, k3: { value: new Vector4() }, n: { value: 1 }, f: { value: 10 }, uHeroS: U.uHeroS, uNear: U.uNear };
-      this.mFin = fsm(`uniform sampler2D t,b,sh,ao,dof,d; uniform vec2 px; uniform float uTime,n,f; uniform vec3 uSunCol,tint,stint; uniform vec4 k,g,k2,k3,uHeroS; uniform float uNear;
+      this.mCoc = fsm(`uniform sampler2D t,d; uniform float n,f,foc,amt; void main(){ float z=texture(d,vU).r; float l=n*f/(f-z*(f-n)); float c=clamp((l-foc)/foc*amt,-1.,1.); vec3 k=min(texture(t,vU).rgb,vec3(12.)); oCol=vec4(k,c); }`, { t: tx, d, n: { value: 1 }, f: { value: 10 }, foc: { value: 10 }, amt: { value: 1 } });
+      this.mBok = fsm(`uniform sampler2D t; uniform vec2 px; void main(){ vec4 a=texture(t,vU); float c0=a.a, k0=abs(c0), W=max(k0,.02), sp=0.; vec3 q=a.rgb*W; for(int i=1;i<30;i++){ float r=sqrt(float(i)/30.)*5.6; float an=float(i)*2.39996; vec4 s=texture(t,vU+vec2(cos(an),sin(an))*r*px); float ks=abs(s.a), bh=smoothstep(.0,.07,s.a-c0), w=mix(ks,min(ks,k0),bh); q+=s.rgb*w; W+=w; sp+=(1.-bh)*max(0.,-s.a); } float A=max(k0,sp/29.); oCol=vec4(q/W*A,A); }`, { t: tx, px: { value: new Vector2() } });
+      const F = this.uF = { t: { value: null }, b: { value: null }, sh: { value: null }, ao: { value: null }, dof: { value: null }, d, px: { value: new Vector2(1 / this.W, 1 / this.H) }, uTime: U.uTime, uSunCol: U.uSunCol, k: { value: new Vector4() }, g: { value: new Vector4() }, tint: { value: p.tint }, stint: { value: p.shadowTint }, k2: { value: new Vector4() }, k3: { value: new Vector4() }, n: { value: 1 }, f: { value: 10 }, foc: { value: new Vector2(10, 0) }, uHeroS: U.uHeroS, uNear: U.uNear };
+      this.mFin = fsm(`uniform sampler2D t,b,sh,ao,dof,d; uniform vec2 px; uniform float uTime,n,f; uniform vec2 foc; uniform vec3 uSunCol,tint,stint; uniform vec4 k,g,k2,k3,uHeroS; uniform float uNear;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; vec3 a=x*(x+.0245786)-.000090537,c=x*(.983729*x+.4329510)+.238081; return clamp(B*(a/c),0.,1.); }
       float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
       void main(){ vec2 u=vU; vec4 c4=texture(t,u); vec3 c=c4.rgb; float mk=0.; if(uNear>3.05||length((u-uHeroS.xy)*vec2(px.y/px.x,1.))<uHeroS.z*1.4){ float m=1.; vec3 q=vec3(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 w=texture(t,u+px*vec2(x,y)); m=min(m,w.a); q+=min(w.rgb,vec3(12.)); } if(m<.06){ c=q/9.; mk=1.; } } vec3 c0=c; 
@@ -29323,7 +29323,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
         c*=mix(vec3(1.),pow(vec3(texture(ao,u).r),vec3(1.05,1.12,1.2)),k3.w);
         #endif
         vec3 nb=(texture(t,u+vec2(px.x,0.)).rgb+texture(t,u-vec2(px.x,0.)).rgb+texture(t,u+vec2(0.,px.y)).rgb+texture(t,u-vec2(0.,px.y)).rgb)*.25; vec3 e=c0-nb; float lm=max(max(c0.r,max(c0.g,c0.b)),.02); c+=clamp(e,-lm*.2,lm*.2)*k3.z*(1.-mk); c=max(c,0.);
-        if(k3.x>0.){ vec4 q=texture(dof,u); vec3 bb=q.rgb/max(q.a,1e-3); c=mix(c,bb,smoothstep(.04,.45,q.a)); }
+        if(k3.x>0.){ vec4 q=texture(dof,u); vec3 bb=q.rgb/max(q.a,1e-3); float z=texture(d,u).r, l=n*f/(f-z*(f-n)), kc=abs(l-foc.x)/foc.x*foc.y, m=q.a; vec2 o=px*2.6; m=min(m,min(min(texture(dof,u+o).a,texture(dof,u-o).a),min(texture(dof,u+vec2(o.x,-o.y)).a,texture(dof,u+vec2(-o.x,o.y)).a))); c=mix(c,bb,smoothstep(.04,.45,max(m,min(kc,q.a)))); }
         #ifdef RAYS
         c+=uSunCol*texture(sh,u).r*k2.w;
         #endif
@@ -29449,6 +29449,9 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
         this.pass(this.mUp, this.bl[i - 1]);
       }
       const f = this.uF;
+      f.n.value = this.cam.near;
+      f.f.value = this.cam.far;
+      f.foc.value.set(p.dofFocus, p.dof * 3);
       f.t.value = src;
       f.b.value = this.bl[0].texture;
       f.sh.value = this.rtShaft && this.rtShaft.texture;
@@ -29918,7 +29921,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
   var BASEPAL = ["c99a78", "2b2f3a", "333b4c", "5a5e68", "3a3230", "6a665e", "24242a", "17120f", "7a1c18", "a8925e", "2c241e", "1c1c20", "6a1a18", "a8803c", "7a7466", "4a4238", "c4c8cc", "4a4a52", "1c1c26", "1a1416"];
   var LOOK = {
     ren: { m: "ren", w: "nin", sh: "nins", st: "one", scarf: "9c1f1a", pal: { 19: "16161c" } },
-    yuki: { m: "yuki", w: "nin", sh: "nins", st: "one", pal: { 18: "5a1622", 19: "1a141c" } },
+    yuki: { m: "yuki", w: "nin", sh: "nins", st: "one", pal: { 4: "8a8a94", 18: "3a2238", 19: "1a141c" } },
     yuki_mask: { m: "yuki_mask", w: "nin", sh: "nins", st: "one", scarf: "5a1a30", sl: 0.7, pal: { 18: "3a2238", 19: "1a141c" } },
     sota: { m: "sota", w: "kat", sh: "kats", st: "two", pal: { 18: "24304a", 19: "1c2438" } },
     gonbei: { m: "gonbei", w: "nin", sh: "nins", st: "one", pal: {} },
@@ -30198,6 +30201,32 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09)
       if (this.trail) this.trail.dispose();
       if (this.chain) this.chain.dispose();
     }
+    // only the head, its neck resting at (x, y, z); every other bone collapses into that point
+    head(x, y2, z, yaw, tilt = 0) {
+      const sk = this.sk, cl = this.cl, b = cl.bi, m = sk.m;
+      cl.sample("idle", 0, this.po);
+      sk.solve(this.po, 0, 0, 0, yaw);
+      sk.turn(this.po, b.Head, qaxis(sin2(yaw), 0, cos2(yaw), tilt));
+      const h = b.Head, n2 = [sk.pw[h * 3], sk.pw[h * 3 + 1] - 0.035, sk.pw[h * 3 + 2]];
+      const keep = (i) => {
+        for (let k = i; k >= 0; k = cl.par[k]) if (k === h) return true;
+        return false;
+      };
+      sk.palette();
+      for (let i = 0; i < m.length / 12; i++) {
+        const o = i * 12;
+        if (i < cl.par.length && keep(i)) {
+          for (let r = 0; r < 3; r++) m[o + r * 4 + 3] += [x, y2, z][r] - n2[r];
+        } else for (let r = 0; r < 3; r++) {
+          m[o + r * 4] = m[o + r * 4 + 1] = m[o + r * 4 + 2] = 0;
+          m[o + r * 4 + 3] = [x, y2 - 0.02, z][r];
+        }
+      }
+      this.lag.w = 0.4;
+      if (this.wo) this.wo[0].visible = this.wo[1].visible = false;
+      if (this.so) this.so[0].visible = this.so[1].visible = false;
+      this.pos = [x, y2, z];
+    }
     kick(dx, dz, k = 1) {
       this.hit[0] += dx * k;
       this.hit[1] += dz * k;
@@ -30466,6 +30495,14 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09)
           sk.gripWorld(h, P3, g2);
           qmul(q, 0, qaxis(fz, 0, -fx, -2.55), 0, g2, 0);
           sk.armIK(po, h, [s.x + fx * 0.17 + fz * m * 0.12, s.y + H * 1.12, s.z + fz * 0.17 - fx * m * 0.12], q, this.lfK, [m * 0.7, -0.4, 0.2]);
+        }
+      }
+      if (s.touch > 0.01) {
+        const q = new Float32Array(4), g2 = new Float32Array(4), yw = this.yaw + this.look, fx = sin2(yw), fz = cos2(yw), h3 = b.Head * 3, H = [sk.pw[h3], sk.pw[h3 + 1], sk.pw[h3 + 2]];
+        for (const [h, m] of [["r", -1], ["l", 1]]) {
+          sk.gripWorld(h, P3, g2);
+          qmul(q, 0, qaxis(fz, 0, -fx, -0.9), 0, g2, 0);
+          sk.armIK(po, h, [H[0] + fx * 0.115 + fz * m * 0.105, H[1] + 0.055, H[2] + fz * 0.115 - fx * m * 0.105], q, s.touch, [m * 0.8, -1, 0.1]);
         }
       }
       this.drawn = s.out !== false;
@@ -32122,7 +32159,11 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
     if (p.state === "normal" && !p.poseT) {
       const D2 = talker();
-      if (D2 && D2.name === "Ren" && !D2.think && D2.ch < D2.total()) act("talk", { c: "talk", t: S3.time * 0.9 % 2.93, fade: 0.35, out: 0.4, upper: 1, look: 1 });
+      if (D2 && D2.name === "Ren" && !D2.think) {
+        const q = gesture(D2, "ren", 1);
+        if (q) s.act = q;
+        s.pitch = nodding(D2);
+      }
     }
     if (p.poseT && p.pose) {
       act("st" + p.pose, { c: p.pose, t: p.poseT, fade: 0.25, nol: 1 });
@@ -32212,12 +32253,53 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
     return S3.spk = near;
   }
+  var GEST = { ren: ["talk", 0, "no", 0, "interact"], yuki: ["no", "talk", 0, "interact"], yuki_mask: [0, "no", 0, "talk"], gensai: ["arms", "no", "arms", "lantern", "no"], sota: ["no", 0, "no"], magistrate: ["no", "interact", 0], priest: ["formal2", "no", "interact"], informant: ["arms", "no", "arms", "lantern"], merchant: ["talk", "interact", "arms"], crow2: ["arms", "no"], samurai: ["arms", "no"], gonbei: ["no", "talk", 0, "no"], "": ["talk", "no", 0, "interact", "talk"] };
+  var ONCE = { interact: 1, lantern: 1, no: 0.8 };
+  function gesture(D2, spr, up) {
+    if (S3.gD !== D2) {
+      S3.gD = D2;
+      S3.gn = (S3.gn || 0) + 1;
+      S3.g0 = S3.time;
+    }
+    if (D2.think || D2.ch >= D2.total() && S3.time - S3.g0 > 2.2) return null;
+    const L = GEST[spr] || GEST[""], c = L[(S3.gn + (D2.name || "").length) % L.length];
+    if (!c || c === "formal2") return null;
+    const d = S3.st.cl.c[c].d, t2 = S3.time - S3.g0;
+    return { k: "g" + c, c, t: ONCE[c] ? min5(d * 0.8, t2 * ONCE[c]) : t2 * 0.9 % d, fade: 0.38, out: 0.45, upper: up, look: 1 };
+  }
+  function planted(a) {
+    if (!a._pl) {
+      const m = S3.st.pk.meta.meshes["w_" + a.L.w], sc = a.rig.h / 1.74;
+      a._pl = [[-0.03, (m.c[1] + m.e + 0.015) / sc, 0.36], [0, -1, 0.03], [0, 0, 1], -0.17];
+    }
+    return a._pl;
+  }
+  var nodding = (D2) => D2 && !D2.think && D2.ch < D2.total() ? 0.035 * sin5(S3.time * 5.1) * (0.5 + 0.5 * sin5(S3.time * 1.7)) : 0;
+  var inLens = (a) => {
+    const v = S3.cv && S3.cv.shot;
+    if (!v || S3.camO) return false;
+    const c = S3.e.cam.position, x = a.x * K2, z = a.y * K2, d = hypot5(x - c.x, z - c.z), f = hypot5(v.sp[0] - c.x, v.sp[2] - c.z);
+    if (d > f - 0.3) return false;
+    const ax = (v.sp[0] - c.x) / f, az = (v.sp[2] - c.z) / f, q = (x - c.x) * ax + (z - c.z) * az;
+    return q > -0.8 && abs5((x - c.x) * az - (z - c.z) * ax) < q * 0.5 + 0.9;
+  };
   function npcs(dt2) {
     const D2 = talker(), near = speaker(D2);
     for (const n2 of G.map.npcs) {
       if (!visibleNpc(n2)) continue;
       const x = n2.px * K2, z = n2.py * K2;
       if (hypot5(x - S3.f.x, z - S3.f.z) > 30) continue;
+      if (n2.poseIf) n2.pose = n2.poseIf();
+      let touch = 0;
+      if (n2.touch) {
+        const q = n2.touch;
+        q.t = (q.t || 0) + dt2;
+        touch = ease(min5(1, q.t / q.d));
+        if (q.off) {
+          touch = 1 - touch;
+          if (touch <= 0) n2.touch = null;
+        }
+      }
       if (LOOKB[n2.spr]) {
         S3.beast("n" + memo(n2).id, n2.spr, n2, dt2, {});
         continue;
@@ -32237,12 +32319,42 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       if (n2.spr === "dead" || n2.pose === "dead") {
         s.act = { k: "lie", c: h < 0.5 ? "death1" : "death2", t: 9 };
         if (h >= 0.5) s.act.t = 0.83;
-      } else if (n2.pose === "sit") s.act = { k: "sit", c: "sit", t: S3.time * 0.6 % 1.6 };
-      else if (n2.pose === "kneel") s.act = { k: "kneel", c: "kneel", t: 2.4 + 0.1 * sin5(S3.time) };
-      else if (n2 === near && D2 && !D2.think && D2.ch < D2.total()) {
-        s.act = { k: "talk", c: "talk", t: (S3.time + h * 3) % 2.93, fade: 0.3, out: 0.35, upper: n2.mv ? 1 : 0, look: 1 };
+      } else if (n2.pose === "sit") {
+        s.act = { k: "sit", c: "sit", t: S3.time * 0.6 % 1.6 };
+        if (n2.seat !== 0) S3.pr.add("boulder", s.x - sin5(a.yaw || s.yaw) * 0.16, s.y - 0.2, s.z - cos5(a.yaw || s.yaw) * 0.16, { s: 0.4, ry: 1.3 });
+        if (n2 === near) s.pitch = nodding(D2) * 1.5;
+      } else if (n2.pose === "kneel") s.act = { k: "kneel", c: "kneel", t: 2.4 + 0.1 * sin5(S3.time) };
+      else if (n2.poseA) {
+        const q = n2.poseA;
+        q.t = (q.t || 0) + dt2;
+        const k = ease(min5(1, q.t / q.d));
+        s.act = { k: "pa" + q.c, c: q.c, t: q.a + (q.b - q.a) * k, fade: 0.3, out: 0.4, upper: q.up == null ? 1 : q.up, look: 1 };
+        if (q.end && k >= 1) n2.poseA = null;
+      } else if (look.st === "great") {
+        s.poseP = planted(a);
+        if (n2 === near) s.pitch = nodding(D2) * 1.6;
+      } else if (n2 === near && D2) {
+        const q = gesture(D2, look.st === "pole" ? "-" : n2.spr, 1);
+        if (q && look.st !== "pole") s.act = q;
+        s.pitch = nodding(D2);
       }
+      s.touch = touch;
+      if (n2.toRen) s.yaw = atan23(G.pl.x - n2.px, G.pl.y - n2.py);
       if (!n2.mv && hypot5(n2.px - G.pl.x, n2.py - G.pl.y) < 62) s.look = atan23(G.pl.x - n2.px, G.pl.y - n2.py);
+      a.update(dt2, s);
+    }
+    const w = S3.cv && S3.cv.door;
+    if (w && w.spr !== void 0 && D2 && D2.por && LOOK[D2.por]) {
+      w.spr = D2.por;
+      const a = S3.st.get("door", D2.por), s = {};
+      place({ x: w.px, y: w.py }, s);
+      s.yaw = atan23(G.pl.x - w.px, G.pl.y - w.py);
+      s.st = "relax";
+      s.out = !(LOOK[D2.por] || {}).sh;
+      s.idle = (IDLES[D2.por] || ["idle"])[0];
+      const q = gesture(D2, D2.por, 1);
+      if (q) s.act = q;
+      s.pitch = nodding(D2);
       a.update(dt2, s);
     }
   }
@@ -32267,6 +32379,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         o.bite = c.atkT > 0 ? 1 - c.atkT / 0.25 : null;
         o.dig = G.digFound && hypot5(c.vx, c.vy) < 6;
         o.sp = hypot5(c.vx, c.vy) * K2;
+        if (S3.spk !== c && inLens(c)) o.alpha = 0;
         S3.beast("kuro", "kuro", c, dt2, o);
         if (c.atkT > 0) c.atkT -= dt2;
         continue;
@@ -32293,9 +32406,11 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         const D2 = talker();
         if (D2) {
           s.yaw = atan23(G.pl.x - c.x, G.pl.y - c.y);
-          if (!D2.think && D2.ch < D2.total()) s.act = { k: "talk", c: "talk", t: (S3.time + 1) % 2.93, fade: 0.3, out: 0.35, upper: 1, look: 1 };
+          const q = gesture(D2, c.spr, 1);
+          if (q) s.act = q;
+          s.pitch = nodding(D2);
         }
-      }
+      } else if (inLens(c)) s.alpha = 0;
       const lk = S3.lookAt(c);
       if (lk != null) s.look = lk;
       a.update(dt2, s);
@@ -32418,7 +32533,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     const m = G.map, L = [];
     for (let y2 = 0; y2 < m.h; y2++) for (let x = 0; x < m.w; x++) {
       const c = m.grid[y2][x];
-      if (DYN.includes(c) || c === "l") L.push([x, y2, c]);
+      if (DYN.includes(c) || c === "l" || c === "k") L.push([x, y2, c]);
     }
     S3.cells = L;
     S3.cellK = new Set(L.map((c) => c[0] + "," + c[1]));
@@ -32449,6 +32564,15 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         pr.add("plate", X2, h - 0.055 * kk[key], Z, { c: dn2 ? [1.25, 1.15, 0.9] : null });
       }
       switch (ch) {
+        case "k": {
+          const sm2 = x === 13, a = S3.st.get("head" + key, sm2 ? "child" : ["villager", "smith", "villager2", "bandit"][x % 4]);
+          if (!a._hd) {
+            a._hd = 1;
+            for (const [i, c] of [[0, sm2 ? [0.3, 0.24, 0.2] : [0.17, 0.125, 0.1]], [7, [0.012, 0.011, 0.012]]]) a.palU.value[i].set(...c);
+          }
+          a.head(X2 + 0.03, h + (sm2 ? 1.79 : 2.09), Z + 0.01, (r - 0.5) * 0.5, (r - 0.5) * 0.24);
+          break;
+        }
         case "C": {
           const op = G.flags["chest_" + m.id + "_" + key.replace(",", "_")];
           const o = S3.op_ || (S3.op_ = {});
@@ -32774,7 +32898,11 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     let n2 = me ? G.pl : speaker(D2);
     if (!n2 && D2.por && !me) {
       const q = G.pl, v2 = DV[q.dir];
-      n2 = V4 && V4.door ? V4.door : { px: q.x + v2[0] * 15, py: q.y + v2[1] * 15 - 2, dir: OPPD[q.dir], spr: "" };
+      if (V4 && V4.door) n2 = V4.door;
+      else {
+        const tx = floor2(q.x / 16), ty = floor2((q.y + 2) / 16), side = !isSolidTile(tileAt(tx - 1, ty)) ? -1 : 1;
+        n2 = q.dir === "up" ? { px: q.x + side * 11, py: ty * 16 + 7, dir: side < 0 ? "right" : "left", spr: "" } : { px: q.x + v2[0] * 15, py: q.y + v2[1] * 15 - 2, dir: OPPD[q.dir], spr: "" };
+      }
     }
     if (!n2) {
       if (V4) {
@@ -32794,6 +32922,8 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
     const old = v.who === n2 && v.shot;
     v.hold = 0;
+    const words = D2.pages ? D2.pages.flat().join(" ").length : 99, tight = v.n > 1 && (words < 46 || D2.think || /[!?…—]|\.\.\./.test(D2.pages ? D2.pages.flat().join(" ") : "") && words < 90) && v.lt !== 1;
+    v.lt = tight ? 1 : 0;
     const first = !v.n++;
     v.D = D2;
     v.think = !!D2.think;
@@ -32813,8 +32943,8 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
     const fa = l > 0.2 ? atan23(ox - sx, oz - sz) : angYaw(n2), wide = v.wide = first && l > 4.2, sun = U.uSunDir.value, sl = hypot5(sun.x, sun.z) || 1;
     let best = null;
-    for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (const dd of wide ? [min5(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.7 ? [5, 4.2] : D2.think ? [5.4, 4.5] : [6.5, 5.4, 4.5]) {
-      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 13 : 8) / DR, q = wide ? 0.5 : l > 0.2 ? min5(0.32, 0.75 / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : 0.74) * hs + (hs < 0.7 ? 0.1 : 0), cx = fx + sin5(yaw) * cos5(p) * dd, cz = fz + cos5(yaw) * cos5(p) * dd, cy = W.hAt(fx, fz) + fy + sin5(p) * dd;
+    for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (const dd of wide ? [min5(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.7 ? [5, 4.2] : tight ? [3.3, 3.7] : D2.think ? [5.4, 4.5] : [6.5, 5.4, 4.5]) {
+      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 13 : tight ? 5 : 8) / DR, q = wide ? 0.5 : l > 0.2 ? min5(tight ? 0.1 : 0.32, (tight ? 0.22 : 0.75) / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : tight && hs >= 0.7 ? 1.16 : 0.74) * hs + (hs < 0.7 ? 0.1 : 0), cx = fx + sin5(yaw) * cos5(p) * dd, cz = fz + cos5(yaw) * cos5(p) * dd, cy = W.hAt(fx, fz) + fy + sin5(p) * dd;
       const a = clearTo(sx, gy + 1.45 * hs, sz, cx, cy, cz);
       if (a < 1) continue;
       const side = sg * (me ? 1 : -1);
@@ -32989,7 +33119,10 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     {
       const v = S3.camO && S3.camO.vista;
       e.haze = v ? S3.camO.haze || 0.3 : 1;
-      if (v) U.uHeroS.value.set(-9, -9, 0.01, 0);
+      if (v || S3.camO && S3.camO.x != null && C4.d < 5) {
+        U.uHeroS.value.set(-9, -9, 0.01, 0);
+        if (!v) U.uNear.value = min5(U.uNear.value, C4.d * 0.28);
+      }
     }
     if (S3.sn1) {
       e.world.cull(e.fr, e.focus, true);
@@ -33073,8 +33206,14 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         const n3 = this.e.uNight.value > 0.5 || G.map.dark > 0.3, y2 = (c.y + c.side * 38) / DR, r = 2.5;
         this.keyK = (this.keyK || 0) + (1 - (this.keyK || 0)) * min5(1, dt2 * 5);
         const q = this.keyK * (n3 ? 1 : 0.42);
-        LL.push({ id: "key", x: c.sp[0] + sin5(y2) * r, y: c.sp[1] + 1.1, z: c.sp[2] + cos5(y2) * r, r: 5.2, c: n3 ? [2.5 * q, 2.5 * q, 3 * q] : [2.6 * q, 2.2 * q, 1.7 * q], f: 0, pri: -20 });
-      } else this.keyK = 0;
+        LL.push({ id: "key", x: c.sp[0] + sin5(y2) * r, y: c.sp[1] + 1.1, z: c.sp[2] + cos5(y2) * r, r: 5.2, c: n3 ? [4.6 * q, 4.6 * q, 5.3 * q] : [2.6 * q, 2.2 * q, 1.7 * q], f: 0, pri: -20 });
+      } else {
+        this.keyK = 0;
+        if (this.camO && this.camO.key) {
+          const p = this.e.cam.position, f = this.f, d = hypot5(p.x - f.x, p.z - f.z) || 1, ax = (p.x - f.x) / d, az = (p.z - f.z) / d, q = this.camO.key;
+          LL.push({ id: "key", x: f.x + ax * 1.5 + az * 1.3, y: f.y + 1.2, z: f.z + az * 1.5 - ax * 1.3, r: 4.5, c: [3.4 * q, 3.4 * q, 4 * q], f: 0, pri: -20 });
+        }
+      }
     }
     {
       const hk = this.env.hero == null ? 0.35 : this.env.hero;

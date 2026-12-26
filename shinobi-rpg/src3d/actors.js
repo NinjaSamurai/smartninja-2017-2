@@ -10,7 +10,7 @@ const BASEPAL = ['c99a78', '2b2f3a', '333b4c', '5a5e68', '3a3230', '6a665e', '24
 const STEEL = { 16: 'c9ced6' };
 export const LOOK = {
   ren: { m: 'ren', w: 'nin', sh: 'nins', st: 'one', scarf: '9c1f1a', pal: { 19: '16161c' } },
-  yuki: { m: 'yuki', w: 'nin', sh: 'nins', st: 'one', pal: { 18: '5a1622', 19: '1a141c' } }, yuki_mask: { m: 'yuki_mask', w: 'nin', sh: 'nins', st: 'one', scarf: '5a1a30', sl: .7, pal: { 18: '3a2238', 19: '1a141c' } },
+  yuki: { m: 'yuki', w: 'nin', sh: 'nins', st: 'one', pal: { 4: '8a8a94', 18: '3a2238', 19: '1a141c' } }, yuki_mask: { m: 'yuki_mask', w: 'nin', sh: 'nins', st: 'one', scarf: '5a1a30', sl: .7, pal: { 18: '3a2238', 19: '1a141c' } },
   sota: { m: 'sota', w: 'kat', sh: 'kats', st: 'two', pal: { 18: '24304a', 19: '1c2438' } }, gonbei: { m: 'gonbei', w: 'nin', sh: 'nins', st: 'one', pal: {} },
   villager: { m: 'man' }, villager2: { m: 'man', pal: { 1: '3c4a48', 2: '5a7a70', 3: 'b0a890', 4: '2a2a24', 7: '2a2320' } }, informant: { m: 'man', pal: { 1: '3a3844', 2: '62607a', 3: '9a96a4', 4: '8a3a2c' } },
   woman: { m: 'woman' }, woman2: { m: 'woman', pal: { 2: '4c6288', 3: 'e0dcd0', 4: 'c89c58', 8: '7a3a24', 13: 'a03c30' } }, innkeep: { m: 'woman', pal: { 2: '6e3c62', 3: 'ece2d2', 4: 'e4cc92', 8: '3a5a4a', 13: 'c8a050' } },
@@ -96,6 +96,12 @@ export class Actor {
   setWeapon(w, sh, pal) { if (this.wn === w && this.shn === sh && this.wp === pal) return; for (const o of [this.wo, this.so]) if (o) { this.st.e.extra.remove(o[0]); this.st.e.extraSh.remove(o[1]); this.objs.splice(this.objs.indexOf(o), 1); } this.wn = w; this.shn = sh; this.wp = pal; this.wo = w ? this.mesh(this.st.geo('w_' + w)) : null; if (sh) { const g = this.st.geo('w_' + sh); if (!g._sh) { const j = g.attributes.aJ; for (let i = 0; i < j.count; i++) j.setX(i, 33); g._sh = 1; } this.so = this.mesh(g); } else this.so = null; if (pal) for (const k in pal) this.palU.value[k].set(...lin(pal[k])); }
   silh(r, g, b, k) { this.sil.set(r, g, b, this.u.uFx.value.y > .5 ? k : 0); }
   dispose() { this.sil.dispose(); for (const [a, d] of this.objs) { this.st.e.extra.remove(a); this.st.e.extraSh.remove(d); } this.m.dispose(); this.md.dispose(); if (this.scarf) this.scarf.dispose(); if (this.trail) this.trail.dispose(); if (this.chain) this.chain.dispose(); }
+  // only the head, its neck resting at (x, y, z); every other bone collapses into that point
+  head(x, y, z, yaw, tilt = 0) {
+    const sk = this.sk, cl = this.cl, b = cl.bi, m = sk.m; cl.sample('idle', 0, this.po); sk.solve(this.po, 0, 0, 0, yaw); sk.turn(this.po, b.Head, qaxis(sin(yaw), 0, cos(yaw), tilt)); const h = b.Head, n = [sk.pw[h * 3], sk.pw[h * 3 + 1] - .035, sk.pw[h * 3 + 2]]; const keep = i => { for (let k = i; k >= 0; k = cl.par[k]) if (k === h) return true; return false; };
+    sk.palette(); for (let i = 0; i < m.length / 12; i++) { const o = i * 12; if (i < cl.par.length && keep(i)) { for (let r = 0; r < 3; r++) m[o + r * 4 + 3] += [x, y, z][r] - n[r]; } else for (let r = 0; r < 3; r++) { m[o + r * 4] = m[o + r * 4 + 1] = m[o + r * 4 + 2] = 0; m[o + r * 4 + 3] = [x, y - .02, z][r]; } }
+    this.lag.w = .4; if (this.wo) this.wo[0].visible = this.wo[1].visible = false; if (this.so) this.so[0].visible = this.so[1].visible = false; this.pos = [x, y, z];
+  }
   kick(dx, dz, k = 1) { this.hit[0] += dx * k; this.hit[1] += dz * k; }
   // s: {x,y,z,yaw,sp,mvx,mvz, act:{k,c,t|u,cut,fade,upper,ik}, st:'relax|combat|sneak', out(weapon drawn), guard, aim, flash, alpha, tele, look, idle, slow}
   update(dt, s) {
@@ -144,6 +150,8 @@ export class Actor {
       sk.gripWorld('r', P, Q); const two = stl === 'two' && s.out !== false && (s.st === 'combat' || A) && !(A && A.nol) && !(v > 2.6 && !A); this.ikL = damp(this.ikL, two ? 1 : 0, 14, dt); if (this.ikL > .01) { qrot(Q, 0, 0, -.125, 0, v3, 0); const h = b.upperarm_l * 3, T = [P[0] + v3[0], P[1] + v3[1], P[2] + v3[2]], d = hypot(T[0] - sk.pw[h], T[1] - sk.pw[h + 1], T[2] - sk.pw[h + 2]), rc = this.rig.len.al + this.rig.len.bl; const w = this.ikL * (1 - sm(rc * .92, rc * 1.12, d)); sk.armIK(po, 'l', T, Q, w, [.6, -1, 0]); } }
     this.lfK = damp(this.lfK || 0, s.lift ? 1 : 0, 9, dt); if (this.lfK > .02) { // hold a find up with both hands
       const q = new Float32Array(4), g = new Float32Array(4), yw = this.yaw, fx = sin(yw), fz = cos(yw), H = this.rig.h; for (const [h, m] of [['r', -1], ['l', 1]]) { sk.gripWorld(h, P, g); qmul(q, 0, qaxis(fz, 0, -fx, -2.55), 0, g, 0); sk.armIK(po, h, [s.x + fx * .17 + fz * m * .12, s.y + H * 1.12, s.z + fz * .17 - fx * m * .12], q, this.lfK, [m * .7, -.4, .2]); } }
+    if (s.touch > .01) { // both hands at the edges of a mask
+      const q = new Float32Array(4), g = new Float32Array(4), yw = this.yaw + this.look, fx = sin(yw), fz = cos(yw), h3 = b.Head * 3, H = [sk.pw[h3], sk.pw[h3 + 1], sk.pw[h3 + 2]]; for (const [h, m] of [['r', -1], ['l', 1]]) { sk.gripWorld(h, P, g); qmul(q, 0, qaxis(fz, 0, -fx, -.9), 0, g, 0); sk.armIK(po, h, [H[0] + fx * .115 + fz * m * .105, H[1] + .055, H[2] + fz * .115 - fx * m * .105], q, s.touch, [m * .8, -1, .1]); } }
     this.drawn = s.out !== false; if (this.wo) { const vis = !(s.out === false && !this.so) || !!k0; this.wo[0].visible = this.wo[1].visible = vis && s.alpha !== 0 && s.hideW !== true; if (this.drawn) sk.setExtra(32, P, Q); }
   }
   flip(Q) { const q = new Float32Array(4); qmul(q, 0, Q, 0, [0, 1, 0, 0], 0); return q; }
