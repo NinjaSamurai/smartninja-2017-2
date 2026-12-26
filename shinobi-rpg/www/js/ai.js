@@ -112,7 +112,7 @@ function damageEnemy(e, mult, o = {}) {
       beginMove(e, cm, targetFor(e)); if (e.state === 'wind') e.windT = 0.32;
     }
   }
-  G.hitstop = Math.max(G.hitstop, crit ? 0.09 : 0.055);
+  G.hitstop = Math.max(G.hitstop, crit ? 0.11 : 0.07);
   if (e.hp <= 0) { killEnemy(e); return true; }
   checkPosture(e);
   if (!e.boss && !e.fled && e.hp < e.maxhp * 0.25 && Math.random() < 0.45 && e.state !== 'broken') { e.fled = true; e.state = 'flee'; e.t = 0; e.token = false; }
@@ -178,11 +178,11 @@ function startVanish(e, dodge) {
   for (const [ox, oy] of [[-fx * 22, -fy * 22], [fy * 22, fx * 22], [-fy * 22, -fx * 22], [fx * 26, fy * 26]]) if (boxFreeCircle(t.x + ox, t.y + oy, e.r)) { e.x = t.x + ox; e.y = t.y + oy; break; }
   puff(e.x, e.y - 8, 8, '#707080');
   face(e, t.x - e.x, t.y - e.y); e._ox = null;
-  e.state = 'wind'; e.move = 'slash'; e.t = 0; e.struck = false; e.windT = dodge ? 0.3 : 0.26; e.tgt = t;
+  e.state = 'wind'; e.move = 'slash'; e.t = 0; e.struck = false; e.windT = dodge ? 0.36 : 0.34; e.tgt = t;
 }
 function beginMove(e, m, t) {
   e.move = m; e.state = 'wind'; e.t = 0; e.tgt = t; e.hitDone = false; e.struck = false; e.hit2 = false; e.landed = false;
-  e.windT = Math.max(0.12, (e.wind || 0.45) + (MOVE_WIND[m] || 0)) * (e.enraged ? 0.82 : 1) * (e.counter ? 0.6 : 1);
+  e.windT = Math.max(0.12, (e.wind || 0.45) + (MOVE_WIND[m] || 0)) * (e.enraged ? 0.82 : 1) * (e.counter ? 0.6 : 1); if (!e.boss) e.windT = Math.max(e.windT, e.counter ? 0.34 : 0.44); // a cut must be readable before it can be fair
   e.counter = false;
   if (m === 'guard') { e.st.guard = 1.8; e.state = 'combat'; e.cool = 0.2; Snd.sfx('block', { x: e.x, y: e.y }); return; }
   if (m === 'vanish') { startVanish(e); return; }

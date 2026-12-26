@@ -117,7 +117,7 @@ function updatePlayer(dt) {
       G.fx.push({ type: 'ghost', x: p.x, y: p.y, dir: p.dir, t: 0, life: 0.25 });
       hitTilesRadius(p.x, p.y - 6, 14);
       for (const e of G.ents) if (!e.dead && !p.hits.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < 18 + e.rad) { p.hits.add(e); damageEnemy(e, 1.9, { critBonus: 0.3, heavy: true, unblockable: true }); }
-      if (p.t > 0.17 || moved < 2) { p.state = 'attack'; p.t = 0.26; p.combo = 3; p.swung = true; p.tileHit = true; p.vx *= 0.2; p.vy *= 0.2; }
+      if (p.t > 0.17 || moved < 2) { p.state = 'attack'; p.t = 0.26; p.combo = 3; p.swung = true; p.stepped = true; p.tileHit = true; p.vx *= 0.2; p.vy *= 0.2; }
       return;
     }
     case 'cast':
@@ -149,15 +149,17 @@ function updatePlayer(dt) {
       p.anim = p.combo === 2 ? 'atk2' : 'atk';
       p.af = p.t < T1 ? 0 : p.t < T2 ? 1 : 2;
       fric(p.t < T2 ? 7 : 12);
+      if (p.t >= T1 * .3 && !p.stepped) {   // step in: the blade has to arrive, not the number
+        p.stepped = true; const [dx, dy] = dv, e = p.aimT, gap = e && !e.dead ? Math.hypot(e.x - p.x, e.y - p.y) - 11 - (e.rad - 5) : null;
+        const v = gap != null ? clamp(gap * 11, 0, p.combo === 3 ? 230 : 200) : p.combo === 3 ? 95 : 48; p.vx += dx * v; p.vy += dy * v;
+      }
       if (p.t >= T1 && !p.swung) {
         p.swung = true; Snd.sfx(W.wt === 'kama' ? 'throw' : p.combo === 3 ? 'swingHeavy' : 'swing', { x: p.x, y: p.y });
-        const [dx, dy] = dv, e = p.aimT, gap = e && !e.dead ? Math.hypot(e.x - p.x, e.y - p.y) - 15 - (e.rad - 5) : null;   // step in: just close enough to connect
-        const v = gap != null ? clamp(gap * 8.5, 0, p.combo === 3 ? 190 : 150) : p.combo === 3 ? 95 : 48; p.vx += dx * v; p.vy += dy * v;
         makeNoise(p.x, p.y, 60, 'player');
       }
       if (p.t >= T1 && p.t < T2 + 0.02) {
-        const reach = (W.reach || 23) * 0.86 + (p.combo === 3 ? 4 : 0), arc = W.wide ? 1.5 : W.wt === 'kama' ? 1.0 : 1.25;
-        for (const e of G.ents) if (!e.dead && !p.hits.has(e) && inArc(p.x, p.y, dv, e.x, e.y, reach + e.rad, arc)) {
+        const reach = (W.reach || 23) * 0.78 + (p.combo === 3 ? 4 : 0), arc = W.wide ? 1.5 : W.wt === 'kama' ? 1.0 : 1.25;
+        for (const e of G.ents) if (!e.dead && !p.hits.has(e) && inArc(p.x, p.y, dv, e.x, e.y, (p.t < T2 - .02 ? Math.min(reach - 2, 11) : reach) + e.rad, arc)) {
           p.hits.add(e);
           const r = damageEnemy(e, (p.combo === 3 ? 1.4 : 1) * (p.weak ? 0.6 : 1) * (p.riposteT > 0 ? 1.8 : 1), { melee: true, posture: p.riposteT > 0 ? 2.5 : 1 });
           if (r === 'blocked') { p.state = 'recoil'; p.t = 0; p.vx = -dv[0] * 60; p.vy = -dv[1] * 60; return; }
@@ -223,7 +225,7 @@ function startAttack(p, combo) {
   const [fx, fy] = fv(p); let best = null, bs = 1e9;
   for (const e of G.ents) if (!e.dead) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d > 50 || d < 0.1) continue; const c = (dx * fx + dy * fy) / d; if (c < 0.57) continue; const s = d * (1.6 - c); if (s < bs) { bs = s; best = e; } }
   p.aimT = best; if (best) face(p, best.x - p.x, best.y - p.y); p.thr = false;
-  p.state = 'attack'; p.t = 0; p.combo = combo; p.queued = false; p.swung = false; p.tileHit = false; p.hits = new Set(); p.charge = 0; p.charged = false; p.sneak = false;
+  p.state = 'attack'; p.t = 0; p.combo = combo; p.queued = false; p.swung = false; p.stepped = false; p.tileHit = false; p.hits = new Set(); p.charge = 0; p.charged = false; p.sneak = false;
   G.swing = { x: p.x, y: p.y, v: fv(p), t: 0 };
 }
 function startSpin(p, mult) { p.state = 'spin'; p.t = 0; p.tileHit = false; p.hits = new Set(); p.spinMult = mult; p.spinDir = p.dir; p.spinAng = angOf(p); Snd.sfx('spin', { x: p.x, y: p.y }); fxAdd('spin', { x: p.x, y: p.y - 8, life: 0.36 }); makeNoise(p.x, p.y, 90, 'player'); }
@@ -246,7 +248,7 @@ function throwShuriken(p) {
   for (const e of G.ents) if (!e.dead) { const ex = e.x - p.x, ey = e.y - p.y, d = Math.hypot(ex, ey); if (d < 170 && d > 8 && (ex * dx + ey * dy) / d > bs && losClear(p, e)) { bs = (ex * dx + ey * dy) / d; best = e; } }
   if (best) { face(p, best.x - p.x, best.y - p.y); [dx, dy] = fv(p); }
   G.proj.push({ x: p.x + dx * 6, y: p.y - 9 + dy * 4, vx: dx * 270, vy: dy * 270, owner: 'player', kind: 'star', mult: 0.6, life: 0.9, t: 0 });
-  p.state = 'attack'; p.t = 0.12; p.combo = 1; p.swung = true; p.tileHit = true; p.thr = true; p.aimT = null; p.hits = new Set(); p.queued = false;
+  p.state = 'attack'; p.t = 0.12; p.combo = 1; p.swung = true; p.stepped = true; p.tileHit = true; p.thr = true; p.aimT = null; p.hits = new Set(); p.queued = false;
 }
 const GENERIC_LOOK = { g: 'A weathered gravestone. The name has worn away.', l: 'A stone lantern. A candle flickers inside.', t: 'A brazier of burning pine. The heat stings your face.', W: 'The waterfall roars. Cold spray beads on your skin.', I: 'A vermilion torii gate, marking sacred ground.' };
 /* what A would do here: { label, x, y, h, go }. Used by the button and by the on-screen prompt. */

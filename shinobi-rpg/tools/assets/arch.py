@@ -329,9 +329,7 @@ class Dress:
                     if not big: g.cyl((X + .3, .1, Z - .3), (X + .33, 1.75, Z - .32), .025, .02, 5, 'cedar', tint=(1.3, 1.2, 1.05))
                     if big: [g.stone((X + math.cos(a) * 1.0, .05, Z + math.sin(a) * .9), .16, (.95, 1, .9)) for a in np.linspace(0, 6.28, 11)[:-1]]
                 elif c == 'j':
-                    g.box((X, .10, Z), (.72, .2, .62), 'rock', .04); st = dict(lay='rock', tint=(1.05, 1.05, 1.0)); g.lathe([(.26, 0), (.27, .1), (.24, .3), (.22, .52), (.24, .62), (.15, .72), (.08, .76), (.075, .79)], (X, .2, Z), 14, **st); g.lathe([(.05, 0), (.135, .05), (.16, .15), (.15, .25), (.09, .33), (0, .35)], (X, .97, Z), 14, **st)
-                    g.grid(lambda u, v: np.stack([X + np.sin((u - .5) * 2.6) * (.18 + .10 * v), 1.0 - .34 * v, Z + np.cos((u - .5) * 2.6) * (.18 + .10 * v)], -1), 8, 3, 'linen', flip=True, tint=(.72, .06, .04), rough=1); g.lathe([(.18, .0), (.17, .07), (.11, .14), (0, .165)], (X, 1.17, Z), 12, 'linen', tint=(.75, .07, .05))
-                    g.lathe([(.05, 0), (.08, .05), (.07, .05)], (X + .24, .2, Z + .22), 8, 'flat', tint=(.5, .45, .4)); g.beam((X + .19, .2, Z), (X + .19, 1.25, Z + .06), .022, None, 'flat', tint=(.3, .28, .2), rough=.4, metal=.6)
+                    from jizo import jizo; q = int(X * 7 + Z * 13) % 97; row = s.at(x - 1, y) == 'j' or s.at(x + 1, y) == 'j'; e = np.random.RandomState(q).rand(5); jizo(g, X + (e[0] - .5) * .16, Z + (e[1] - .5) * .14, 0, .80 + .30 * e[2] if row else 1.12, (e[3] - .5) * .24, (.075 if q % 5 == 1 else (e[4] - .5) * .05), 0 if row and q % 3 == 2 else 1, q)
                 elif c == 'l': g.toro(X, Z, 1.0, 238 if s.id in ('castle', 'grove') else 0); (s.id in ('castle', 'grove')) and s.lamp(X, 1.5, Z + .3, 6.5, k=3.)
                 elif c == 'u':
                     for k in range(3): [g.box((X, .13 + k * .22, Z + m * .52), (1.3, .20, .13), 'cedar', tint=(1.1, 1.05, .95), grain=0) for m in (-1, 1)]; [g.box((X + m * .52, .13 + k * .22, Z), (.13, .20, 1.3), 'cedar', tint=(1.05, 1, .9), grain=2) for m in (-1, 1)]

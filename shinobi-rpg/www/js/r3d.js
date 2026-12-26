@@ -28722,7 +28722,7 @@ void main(){ vec3 n; vec3 p=place(position,n,normal,color.g*aI1.x); vF=aF; vP=p;
 #endif
 }`;
   var leafF = `uniform sampler2D uFol,uFoln; uniform vec4 uSeason; uniform float uSpr; uniform vec3 uTintA,uTintB; uniform float uTrans; in vec3 vP; in vec3 vN; in vec2 vU; in vec3 vC; in float vH; flat in float vF; flat in float vK; in vec4 vG; in vec4 vL;
-void main(){ if(vH<vF*1.02||(vK>0.&&vH*.9<vK)) discard; vec4 t=texture(uFol,vU); vec2 px=vU*vec2(textureSize(uFol,0)); vec2 dx=dFdx(px),dy=dFdy(px); float ml=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=t.a*(1.+ml*.28); a=(a-.45)/max(fwidth(a),1e-4)+.5; if(a<.12) discard;
+void main(){ vec2 px=vU*vec2(textureSize(uFol,0)); if(vF>0.||vK>0.){ /* the crown thins out evenly, leaf by leaf, never bough by bough */ float h=fract(sin(dot(floor(px/11.),vec2(12.9898,78.233))+vH*17.)*43758.5453); if(h<max(vF,vK*1.05)*1.02) discard; } vec4 t=texture(uFol,vU); vec2 dx=dFdx(px),dy=dFdy(px); float ml=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=t.a*(1.+ml*.28); a=(a-.45)/max(fwidth(a),1e-4)+.5; if(a<.12) discard;
   vec4 nt=texture(uFoln,vU); vec3 N=normalize(vN); vec3 n=nmap(N,vP,vU,(nt.rg*2.-1.)*.8); vec3 v=normalize(uCam-vP); 
   vec3 alb=t.rgb*t.rgb*mix(uTintA,uTintB,vC.y); if(uSpr*uSeason.w>.5) alb=mix(alb,vec3(.50,1.,.22)*dot(alb,vec3(.4,.5,.1))*1.15,smoothstep(-.01,.03,alb.r-alb.g)); /* no autumn leaves in the spring epilogue */ Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.rough=.62; s.spec=.55; s.ao=vC.r*mix(.55,1.,nt.b); s.sss=uTrans; s.sssc=vec3(1.05,1.0,.55); vec3 c=sunlit(s,v,vL.a)+alb*vL.rgb*mix(1.,s.ao,.5); oCol=vec4(c*vG.a+vG.rgb,clamp(a,0.,1.)); }`;
   var leafDF = `uniform sampler2D uFol; in vec2 vU; void main(){ if(texture(uFol,vU).a<.42) discard; oCol=vec4(1.); }`;
@@ -31042,7 +31042,7 @@ void main(){ vec3 N=normalize(vN); int m=vM; if(!gl_FrontFacing&&m!=11) N=-N; fl
   if(vK==3){ vec3 H=normalize(uSunDir+v), H2=normalize(vec3(0.,1.,0.)+v); float q=(d.b-.5)*.55, a=dot(normalize(hT+n*(q+.10)),H), b=dot(normalize(hT+n*(q-.18)),H), c=dot(normalize(hT+n*(q+.06)),H2); float k1=pow(max(0.,1.-a*a),60.), k2=pow(max(0.,1.-b*b),11.), k3=pow(max(0.,1.-c*c),22.); vec3 tint=mix(vec3(1.),alb/max(max(alb.r,alb.g),max(alb.b,.004)),.35); col+=uSunCol*gSh*vC.a*sat(dot(N,uSunDir)*.7+.45)*(k1*.042+k2*.016*tint)+(uSky*.55+uHor*.35)*k3*.075*vC.a*vC.a*(.4+.6*sat(N.y+.4)); }
   if(vK==2){ vec3 h=normalize(v+normalize(normalize(vec3(uSunDir.x,.35,uSunDir.z))*.55+vec3(0.,.62,0.)+v)); col+=(uSky*.8+uHor*.5+uSunCol*.10)*3.2*pow(max(dot(n,h),0.),1400.)*smoothstep(.2,.6,vC.a+.25); }
   float rim=pow(1.-max(dot(n,v),0.),3.)*sat(n.y*.6+.55); col+=uRimC.rgb*rim*uRimC.w*(.25+alb)*vC.a; col+=(alb+.012)*(uSky*.5+uHor*.35+uSunCol*.035)*uRimC.w*.42*sat(.3+.7*dot(n,v))*vC.a; // figures carry a little light of their own, so they never sink into the shade
-float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.35,.62)*uFx.x*nv*nv*(.25+nv); } if(uFx.z>0.) col+=vec3(1.7,.13,.05)*uFx.z*(.035+nv*nv*nv*1.15); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
+float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,.84,.46)*(.35+.65*max(dot(N,v),0.)),min(.30,uFx.x*.85)); if(uFx.z>0.) col+=vec3(.95,.085,.03)*uFx.z*(.05+nv*nv*1.0); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
   oCol=vec4(fog(col,vP),uFx.y<.98?uFx.y:2.); }`;
   function detailArray(tex) {
     const im = tex.image, n2 = 12, S4 = im.width;
@@ -31714,7 +31714,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       if (s.trail) {
         if (!this.trail) this.trail = new Trail(this.st, s.trail);
         this.trail.col(s.trail);
-        this.trail.push(this.bladeSeg(TS), dt2, true);
+        this.trail.push(this.bladeSeg(TS), dt2, true, s.x, s.z);
       } else if (this.trail) {
         this.trail.push(null, dt2, false);
       }
@@ -31979,10 +31979,12 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
           qy = sy;
           qz = sz;
           let mx = ty * sz - tz * sy, my = tz * sx - tx * sz, mz = tx * sy - ty * sx;
+          let fs = -1;
           if (mx * gx + my * gy + mz * gz < 0) {
             mx = -mx;
             my = -my;
             mz = -mz;
+            fs = 1;
           }
           const u0 = min4(1, s / 3), ww = this.w * 0.5 * (0.34 + 0.46 * u0 * (2 - u0) + 0.26 * s / n2), am = ww * (0.2 - 0.09 * s / n2) * (1 - 0.55 * cw), ph = s * 0.42 + t2 * 1.9 + tm * 1.1, lift = 8e-3 + 0.01 * cw;
           for (let k = 0; k < RC; k++) {
@@ -31990,21 +31992,21 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
             P3[v] = x + sx * q + mx * cu + tx * e;
             P3[v + 1] = y2 + sy * q + my * cu + ty * e;
             P3[v + 2] = z + sz * q + mz * cu + tz * e;
-            N[v] = mx - sx * du;
-            N[v + 1] = my - sy * du;
-            N[v + 2] = mz - sz * du;
+            N[v] = (mx - sx * du) * fs;
+            N[v + 1] = (my - sy * du) * fs;
+            N[v + 2] = (mz - sz * du) * fs;
           }
         }
       }
     }
   };
   var trV = `in vec3 position; in vec4 color; out vec4 vC; void main(){ vC=color; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
-  var trF = `in vec4 vC; uniform vec3 uC0,uC1,uC2; void main(){ float e=vC.r, a=vC.a; float ed=smoothstep(.72,1.,e); vec3 c=mix(uC0,uC1,smoothstep(0.,.85,e)); c=mix(c,uC2,ed*smoothstep(.25,1.,a)); float k=a*a*(.10+.75*e*e+1.6*ed*a); oCol=vec4(c*k,1.); }`;
+  var trF = `in vec4 vC; uniform vec3 uC0,uC1,uC2; void main(){ float e=vC.r, a=vC.a; float ed=smoothstep(.72,1.,e); vec3 c=mix(uC0,uC1,smoothstep(0.,.85,e)); c=mix(c,uC2,ed*smoothstep(.25,1.,a)); float k=a*a*(.55*e*e+.95*ed*a)*(1.-smoothstep(.97,1.,e)*.6); oCol=vec4(c*k,1.); }`;
   var Trail = class {
     constructor(st, cols) {
       this.st = st;
       this.S = [];
-      const M = this.M = 96, g2 = this.g = new BufferGeometry();
+      const M = this.M = 160, g2 = this.g = new BufferGeometry();
       this.pos = new BufferAttribute(new Float32Array(M * 2 * 3), 3);
       this.col_ = new BufferAttribute(new Float32Array(M * 2 * 4), 4);
       this.pos.setUsage(DynamicDrawUsage);
@@ -32036,16 +32038,41 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       this.g.dispose();
       this.m.dispose();
     }
-    push(seg, dt2, on2) {
+    push(seg, dt2, on2, x = 0, z = 0) {
       const S4 = this.S;
       for (const s of S4) s.t += dt2;
-      if (on2 && seg) S4.push({ p: Float32Array.from(seg), t: 0, g: !this.on });
+      if (on2 && seg) {
+        const p = new Float32Array(8), g2 = !this.on;
+        for (let k2 = 0; k2 < 2; k2++) {
+          const f = k2 ? 1 : 0.42, X2 = seg[0] + (seg[3] - seg[0]) * f - x, Y = seg[1] + (seg[4] - seg[1]) * f, Z = seg[2] + (seg[5] - seg[2]) * f - z;
+          let a = atan23(X2, Z);
+          if (!g2 && this.la) a = this.la[k2] + wrap(a - this.la[k2]);
+          (this.la || (this.la = [0, 0]))[k2] = a;
+          p[k2 * 3] = a;
+          p[k2 * 3 + 1] = Y;
+          p[k2 * 3 + 2] = hypot4(X2, Z);
+        }
+        p[6] = x;
+        p[7] = z;
+        S4.push({ p, t: 0, g: g2 });
+      }
       this.on = on2;
       while (S4.length && S4[0].t > this.life + 0.05) S4.shift();
       if (S4.length > 40) S4.shift();
       const P3 = this.pos.array, C4 = this.col_.array;
       let k = 0;
-      const M = this.M, sub2 = 5;
+      const M = this.M, sub2 = 9, q = this.q || (this.q = new Float32Array(8)), put = (al2) => {
+        for (let e = 0; e < 2; e++) {
+          const o = k * 6 + e * 3;
+          P3[o] = q[6] + sin4(q[e * 3]) * q[e * 3 + 2];
+          P3[o + 1] = q[e * 3 + 1];
+          P3[o + 2] = q[7] + cos4(q[e * 3]) * q[e * 3 + 2];
+        }
+        C4[k * 8] = 0;
+        C4[k * 8 + 4] = 1;
+        C4[k * 8 + 3] = C4[k * 8 + 7] = al2;
+        k++;
+      };
       const cr = (a, b, c, d, t2) => 0.5 * (2 * b + (c - a) * t2 + (2 * a - 5 * b + 4 * c - d) * t2 * t2 + (3 * b - a - 3 * c + d) * t2 * t2 * t2);
       for (let i = 0; i < S4.length - 1 && k < M - sub2; i++) {
         if (S4[i + 1].g) {
@@ -32057,21 +32084,13 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
         const a = S4[i > 0 && !S4[i].g ? i - 1 : i], b = S4[i], c = S4[i + 1], d = S4[i + 2 < S4.length && !S4[i + 2].g ? i + 2 : i + 1];
         for (let j = 0; j < sub2; j++) {
           const t2 = j / sub2;
-          for (let e = 0; e < 6; e++) P3[k * 6 + e] = cr(a.p[e], b.p[e], c.p[e], d.p[e], t2);
-          const al2 = max4(0, 1 - (b.t + (c.t - b.t) * t2) / this.life);
-          C4[k * 8] = 0;
-          C4[k * 8 + 4] = 1;
-          C4[k * 8 + 3] = C4[k * 8 + 7] = al2;
-          k++;
+          for (let e = 0; e < 8; e++) q[e] = cr(a.p[e], b.p[e], c.p[e], d.p[e], t2);
+          put(max4(0, 1 - (b.t + (c.t - b.t) * t2) / this.life));
         }
       }
       if (S4.length > 1 && k < M) {
-        const b = S4[S4.length - 1];
-        for (let e = 0; e < 6; e++) P3[k * 6 + e] = b.p[e];
-        C4[k * 8] = 0;
-        C4[k * 8 + 4] = 1;
-        C4[k * 8 + 3] = C4[k * 8 + 7] = max4(0, 1 - b.t / this.life);
-        k++;
+        q.set(S4[S4.length - 1].p);
+        put(max4(0, 1 - S4[S4.length - 1].t / this.life));
       }
       this.g.setDrawRange(0, max4(0, k - 1) * 6);
       this.pos.needsUpdate = this.col_.needsUpdate = true;
@@ -33169,7 +33188,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       act("st" + p.pose, { c: p.pose, t: p.poseT, fade: 0.25, nol: 1 });
       s.out = false;
     }
-    s.flash = p.flash > 0.78 ? 0.4 : p.flash > 0 && p.flash < 0.7 ? 0.22 * (0.5 + 0.5 * sin6(p.flash * 38)) : 0;
+    s.flash = p.flash > 0.78 ? 0.4 : p.flash > 0 && p.flash < 0.7 ? 0.13 * (0.5 + 0.5 * sin6(p.flash * 38)) : 0;
     s.alpha = p.smokeT > 0 ? 0.42 : 1;
     s.cold = p.smokeT > 0 ? 0.25 : 0;
     if (p.smokeT > 0.7) S3.ps.rate("smk", 16 * S3.e.Q.parts, dt2, () => S3.ps.add({ k: "smoke", x: s.x + R02(-0.8, 0.8), y: s.y + R02(0.1, 1.1), z: s.z + R02(-0.7, 0.7), vx: R02(-0.3, 0.3), vy: R02(0.05, 0.3), vz: R02(-0.3, 0.3), wd: 0.35, w: R02(0.45, 0.8), gr: 0.9, c: [0.36, 0.355, 0.34], a: 0.3, life: R02(1, 2), rot: R02(0, 6), rv: R02(-0.4, 0.4), fi: 1 }));
@@ -33460,10 +33479,10 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
         m.n++;
         m.gl = 0;
       }
-      if (wind && !m.gl && e.move !== "shoot" && !LOOKB[e.spr] && e.t > e.windT * 0.45) {
+      if (wind && !m.gl && e.move !== "shoot" && !LOOKB[e.spr] && e.t > e.windT * 0.14) {
         m.gl = 1;
         const a2 = S3.st.get("e" + m.id, e.spr), bs = a2 && a2.wP ? a2.bladeSeg([]) : null;
-        if (bs) S3.ps.add({ k: "flare", x: bs[3], y: bs[4], z: bs[5], w: e.perilous ? 0.85 : 0.5, c: e.perilous ? [4.5, 0.9, 0.4] : [2.6, 2.7, 3], life: 0.22 });
+        if (bs) S3.ps.add({ k: "flare", x: bs[3], y: bs[4], z: bs[5], w: e.perilous ? 1 : 0.72, c: e.perilous ? [4.5, 0.9, 0.4] : [2.6, 2.7, 3], life: 0.26 });
       }
       m.ps = e.state;
       const tele = wind && e.move !== "shoot" ? e.perilous ? 0.55 + 0.35 * sin6(e.t * 26) : 0.28 * u2 : 0;
@@ -33475,6 +33494,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       place(e, s);
       s.yaw = yawOf(angOf(e));
       const cb = inCombat(e) || e.state === "broken";
+      s.rim = m.rm = m.rm == null ? 0.8 : m.rm + ((cb && !e.dead ? 2.3 : 0.8) - m.rm) * min6(1, dt2 * 4);
       s.st = cb ? "combat" : "relax";
       s.out = cb || !L.sh;
       s.sp = hypot6(e.vx, e.vy) * K3;
