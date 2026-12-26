@@ -28470,7 +28470,7 @@ float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)
 // (foliage thins out leaf by leaf, everything else fades with a fine pattern; in dialogue uNear also clears what stands right before the lens)
 uniform float uNear;
 float gMark=1.; // written to alpha: 0 where a surface is partly dissolved, the final pass averages the pattern away
-float seenK(vec3 p,float amt){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+1.8,uNear,dc); if(uHeroS.w>0.&&dc<dh-.9&&p.y>uHero.y+1.15){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); q.y*=q.y<0.?1.7:.85; float r=length(q)/uHeroS.z; k=max(k,smoothstep(1.,.5,r)*amt*uHeroS.w*smoothstep(1.15,1.6,p.y-uHero.y)); } return k; }
+float seenK(vec3 p,float amt){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+1.8,uNear,dc); if(uHeroS.w<0.){ float r=length((gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.)*vec2(1.25,.8))/uHeroS.z; if(dc<dh-.7) k=max(k,smoothstep(1.,.55,r)*amt); } else if(uHeroS.w>0.&&dc<dh-.9&&p.y>uHero.y+1.15){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); q.y*=q.y<0.?1.7:.85; float r=length(q)/uHeroS.z; k=max(k,smoothstep(1.,.5,r)*amt*uHeroS.w*smoothstep(1.15,1.6,p.y-uHero.y)); } return k; }
 bool seen(vec3 p,float amt,float n){ float k=seenK(p,amt); return k>0.&&n<k; }
 void seeThrough(vec3 p,float amt){ float k=seenK(p,amt); if(k>0.){ gMark=0.; if(ign(gl_FragCoord.xy)<k) discard; } }
 void seeLeaf(vec3 p,float amt,float h){ if(seen(p,amt,mix(h,ign(gl_FragCoord.xy),.22))) discard; }
@@ -32052,6 +32052,21 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         break;
     }
     a._lt = p.t;
+    if (p.poseA) {
+      const q = p.poseA;
+      q.t += dt2;
+      const k = ease(min5(1, q.t / q.d));
+      p.pose = q.c;
+      p.poseT = q.a + (q.b - q.a) * k;
+      if (q.end && k >= 1) {
+        p.poseA = p.pose = null;
+        p.poseT = 0;
+      }
+    }
+    if (p.state === "normal" && !p.poseT) {
+      const D2 = talker();
+      if (D2 && D2.name === "Ren" && !D2.think && D2.ch < D2.total()) act("talk", { c: "talk", t: S3.time * 0.9 % 2.93, fade: 0.35, out: 0.4, upper: 1, look: 1 });
+    }
     if (p.poseT && p.pose) {
       act("st" + p.pose, { c: p.pose, t: p.poseT, fade: 0.25, nol: 1 });
       s.out = false;
@@ -32115,8 +32130,8 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     return null;
   }
   S3.talker = talker;
-  function npcs(dt2) {
-    const D2 = talker(), sk = D2 && D2.por;
+  function speaker(D2) {
+    const sk = D2 && D2.por;
     let near = null, nd = 1e9;
     if (sk) {
       for (const n2 of G.map.npcs) if (visibleNpc(n2) && n2.spr === sk) {
@@ -32134,7 +32149,14 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         break;
       }
     }
-    S3.spk = near;
+    if (D2 && !near && D2.name && D2.name !== "Ren") {
+      const q = D2.name.toLowerCase();
+      near = (G.party || []).find((c) => !c.down && (c.spr === sk || c.kind === q)) || null;
+    }
+    return S3.spk = near;
+  }
+  function npcs(dt2) {
+    const D2 = talker(), near = speaker(D2);
     for (const n2 of G.map.npcs) {
       if (!visibleNpc(n2)) continue;
       const x = n2.px * K2, z = n2.py * K2;
@@ -32210,6 +32232,13 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       }
       m.at = c.atkT;
       if (c.down) s.act = { k: "down", c: "kneel", t: min5(2.4, 0.4 + c.t), nol: 1 };
+      else if (S3.spk === c) {
+        const D2 = talker();
+        if (D2) {
+          s.yaw = atan23(G.pl.x - c.x, G.pl.y - c.y);
+          if (!D2.think && D2.ch < D2.total()) s.act = { k: "talk", c: "talk", t: (S3.time + 1) % 2.93, fade: 0.3, out: 0.35, upper: 1, look: 1 };
+        }
+      }
       const lk = S3.lookAt(c);
       if (lk != null) s.look = lk;
       a.update(dt2, s);
@@ -32647,6 +32676,115 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
     return p;
   }
+  var BLK = { T: 1.35, P: 1.45, h: 1.1, v: 0.7, b: 0.85, l: 0.45, t: 0.3, I: 0.5, i: 0.5, u: 0.9 };
+  var DR = 57.2958;
+  function clearTo(ax, ay, az, bx, by, bz) {
+    const m = G.map, W = S3.e.world, L = hypot5(bx - ax, by - ay, bz - az), n2 = Math.ceil(L / 0.3);
+    for (let i = 2; i <= n2; i++) {
+      const k = i / n2, x = ax + (bx - ax) * k, y2 = ay + (by - ay) * k, z = az + (bz - az) * k, i0 = floor2(x / T), j0 = floor2(z / T), c = (m.grid[j0] || [])[i0];
+      if (y2 < W.hAt(x, z) + (i === n2 ? 0.45 : 0.12)) return k;
+      const r = BLK[c];
+      if (r) {
+        if (hypot5(x - (i0 + 0.5) * T, z - (j0 + 0.5) * T) < r) return k;
+      } else {
+        const h = TALL[c] || (c === "X" || c === "U" || c === "o" || c === "K" ? 1.2 : c === "V" ? 2.6 : 0);
+        if (h && y2 < W.hAt(x, z) + h) return k;
+      }
+    }
+    return 1;
+  }
+  var at3 = (n2) => n2 === G.pl ? [ix(n2) * K2, iy(n2) * K2] : n2.px != null ? [n2.px * K2, n2.py * K2] : [n2.x * K2, n2.y * K2];
+  var OPPD = { up: "down", down: "up", left: "right", right: "left" };
+  var TINY = { child: 0.62, kuro: 0.42, dog: 0.42 };
+  var tall = (n2) => {
+    const q = TINY[n2.spr] || TINY[n2.kind] || 1;
+    return n2.pose === "dead" || n2.spr === "dead" ? 0.3 : n2.pose === "sit" || n2.pose === "kneel" ? 0.62 : n2 === G.pl && n2.pose ? 0.62 : q;
+  };
+  function direct(D2, dt2) {
+    const V4 = S3.cv;
+    if (!D2 || G.inFight) {
+      if (V4) {
+        V4.idle += dt2;
+        if (V4.idle > (G.busy && !G.inFight ? 1.5 : 0.12)) {
+          S3.cv = null;
+          return null;
+        }
+        return V4.shot;
+      }
+      return null;
+    }
+    const me = D2.name === "Ren";
+    let n2 = me ? G.pl : speaker(D2);
+    if (!n2 && D2.por && !me) {
+      const q = G.pl, v2 = DV[q.dir];
+      n2 = V4 && V4.door ? V4.door : { px: q.x + v2[0] * 15, py: q.y + v2[1] * 15 - 2, dir: OPPD[q.dir], spr: "" };
+    }
+    if (!n2) {
+      if (V4) {
+        V4.idle = 0;
+        V4.t += dt2;
+        return V4.shot;
+      }
+      return null;
+    }
+    const v = V4 || (S3.cv = { side: 0, n: 0, who: null, last: null, t: 0, idle: 0, shot: null });
+    v.idle = 0;
+    v.t += dt2;
+    if (v.D === D2) return v.shot;
+    if (v.who === n2 && v.shot && v.think === !!D2.think && !v.wide && (v.hold = (v.hold || 0) + 1) < 4) {
+      v.D = D2;
+      return v.shot;
+    }
+    const old = v.who === n2 && v.shot;
+    v.hold = 0;
+    const first = !v.n++;
+    v.D = D2;
+    v.think = !!D2.think;
+    v.t = 0;
+    const prev = v.who;
+    v.who = n2;
+    if (!me) {
+      v.last = n2;
+      if (n2 !== S3.spk) v.door = n2;
+    }
+    const o = me ? v.last : G.pl;
+    const [sx, sz] = at3(n2), W = S3.e.world, hs = tall(n2), gy = W.hAt(sx, sz);
+    let ox = sx, oz = sz, l = 0;
+    if (o && o !== n2) {
+      [ox, oz] = at3(o);
+      l = hypot5(ox - sx, oz - sz);
+    }
+    const fa = l > 0.2 ? atan23(ox - sx, oz - sz) : angYaw(n2), wide = v.wide = first && l > 4.2, sun = U.uSunDir.value, sl = hypot5(sun.x, sun.z) || 1;
+    let best = null;
+    for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (const dd of wide ? [min5(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.7 ? [5, 4.2] : D2.think ? [5.4, 4.5] : [6.5, 5.4, 4.5]) {
+      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 13 : 8) / DR, q = wide ? 0.5 : l > 0.2 ? min5(0.32, 0.75 / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : 0.74) * hs + (hs < 0.7 ? 0.1 : 0), cx = fx + sin5(yaw) * cos5(p) * dd, cz = fz + cos5(yaw) * cos5(p) * dd, cy = W.hAt(fx, fz) + fy + sin5(p) * dd;
+      const a = clearTo(sx, gy + 1.45 * hs, sz, cx, cy, cz);
+      if (a < 1) continue;
+      const side = sg * (me ? 1 : -1);
+      let sc = -th * 0.01 - (6.5 - min5(6.5, dd)) * 0.12 + 0.42 * (sin5(yaw) * sun.x + cos5(yaw) * sun.z) / sl + (v.side && side === v.side ? 0.5 : 0);
+      if (old) {
+        const q3 = abs5(((yaw * DR - old.y) % 360 + 540) % 360 - 180);
+        if (q3 < 26 && !(abs5(old.d - dd) > 2.4)) sc -= 0.7;
+      }
+      if (l > 0.2 && !v.door && clearTo(ox, W.hAt(ox, oz) + 1.2, oz, cx, cy, cz) < 1) sc -= 0.35;
+      if (cz > (G.map.h + 2.5) * T || cx < -3 || cz < -3 || cx > (G.map.w + 2) * T) sc -= 0.8;
+      if (!best || sc > best.sc) best = { sc, side, d: dd, p: p * DR, y: yaw * DR, x: fx, z: fz, fy, sp: [sx, gy + 1.4 * hs, sz] };
+    }
+    if (best) {
+      v.side = best.side;
+      best.t = 0;
+    }
+    v.shot = best;
+    v.cut = 1;
+    if (first) S3.dip = 1;
+    return best;
+  }
+  var angYaw = (n2) => {
+    const a = n2 === G.pl || n2.ang != null ? angOf(n2) : null;
+    if (a != null) return yawOf(a);
+    const d = DV[n2.dir || "down"];
+    return yawOf(atan23(d[1], d[0]));
+  };
   function camera(dt2) {
     const p = G.pl, m = G.map, C4 = S3.camK, W = S3.e.world, D2 = talker();
     const px = ix(p) * K2, pz = iy(p) * K2, A2 = innerWidth / innerHeight;
@@ -32657,7 +32795,26 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       fz += bz * 0.32 * l;
       d = 20.8;
     }
-    if (D2 && !G.inFight) {
+    const V0 = S3.cv && S3.cv.shot, sh = S3.camO ? null : direct(D2, dt2);
+    if (V0 && !S3.cv && !S3.camO) {
+      S3.snap = true;
+      S3.dip = 1;
+    }
+    if (sh) {
+      if (S3.cv.cut) {
+        S3.cv.cut = 0;
+        S3.snap = true;
+      }
+      const q = min5(1, S3.cv.t / 9), e2 = q * (2 - q);
+      d = sh.d * (1 - 0.07 * e2);
+      pit = sh.p;
+      yaw = sh.y + sh.side * 2.2 * e2;
+      fx = sh.x;
+      fz = sh.z;
+      fy = sh.fy;
+      dof = sh.d > 8 ? 0.22 : 0.46;
+      k = 9;
+    } else if (D2 && !G.inFight) {
       const n2 = S3.spk;
       d = n2 || !D2.name ? 13.5 : 15;
       dof = 0.5;
@@ -32710,11 +32867,12 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     if (A2 > 1.9) d *= 1 - min5(0.12, (A2 - 1.9) * 0.3);
     const hw = d * 0.249 * A2 * 0.94, up = d * 0.43, dn2 = d * 0.27, mg = 6.4, w = m.w * T, h = m.h * T;
     const cl = (v, a, b) => a > b ? (a + b) / 2 : min5(b, max5(a, v));
-    if (!S3.camO || S3.camO.x == null) {
+    if (!sh && (!S3.camO || S3.camO.x == null)) {
       fx = cl(fx, hw - mg, w - hw + mg);
       fz = cl(fz, up - mg - 1, h - dn2 + mg - 1);
     }
     if (S3.snap) {
+      if (sh) U.uNear.value = d * 0.3;
       C4.d = d;
       C4.p = pit;
       C4.x = fx;
@@ -32734,7 +32892,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       C4.z += (fz - C4.z) * q;
       C4.fy += (fy - C4.fy) * q22;
       C4.dof += (dof - C4.dof) * q22;
-      C4.h = damp2(C4.h, W.hAt(px, pz), 3, dt2);
+      C4.h = sh || S3.camO && S3.camO.x != null ? damp2(C4.h, W.hAt(fx, fz), 3, dt2) : damp2(C4.h, W.hAt(px, pz), 3, dt2);
     }
     let sx = 0, sy = 0;
     if (Shake.t > 0) {
@@ -32749,15 +32907,21 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     e.setCam(F0, C4.d, C4.p, C4.y, C4.fov);
     e.pp.dof = S3.q > 0 && S3.lens > 0 ? C4.dof * (S3.lens > 1 ? 1.2 : 0.8) : 0;
     {
-      const n2 = D2 && S3.spk;
-      C4.ff = damp2(C4.ff || C4.d, n2 ? hypot5(e.camPos ? e.camPos.x - n2.px * K2 : 0, C4.d * 0.56, C4.z + C4.d * 0.8 - n2.py * K2) : C4.d, 4, dt2);
+      const n2 = D2 && S3.spk, c = e.cam.position;
+      let f = C4.d;
+      if (sh) f = hypot5(c.x - sh.sp[0], c.y - sh.sp[1], c.z - sh.sp[2]);
+      else if (n2) f = hypot5(c.x - n2.px * K2, c.y - 1.3 - W.hAt(n2.px * K2, n2.py * K2), c.z - n2.py * K2);
+      C4.ff = S3.sn1 ? f : damp2(C4.ff || f, f, 4, dt2);
       e.pp.dofFocus = C4.ff;
     }
-    U.uNear.value = damp2(U.uNear.value, D2 && !G.inFight ? C4.d * 0.46 : 3, 5, dt2);
-    const hx = px, hz = pz, hy = W.hAt(hx, hz);
+    S3.dip = max5(0, (S3.dip || 0) - dt2 * 3.6);
+    e.pp.fade = S3.dip * S3.dip;
+    U.uNear.value = damp2(U.uNear.value, sh ? C4.d * 0.3 : D2 && !G.inFight ? C4.d * 0.46 : 3, 5, dt2);
+    const hx = sh ? sh.sp[0] : px, hz = sh ? sh.sp[2] : pz, hy = W.hAt(hx, hz);
     U.uHero.value.set(hx, hy, hz, 1);
     const o = e.project(hx, hy + 1, hz, _o);
-    U.uHeroS.value.set(o.x, 1 - o.y, 0.17 * 25 / C4.d, damp2(U.uHeroS.value.w, G.pl.liftItem ? 0 : 1, G.pl.liftItem ? 20 : 6, dt2));
+    if (sh) U.uHeroS.value.set(o.x, 1 - o.y, 0.3 * 6.5 / C4.d, -1);
+    else U.uHeroS.value.set(o.x, 1 - o.y, 0.17 * 25 / C4.d, damp2(max5(0, U.uHeroS.value.w), G.pl.liftItem ? 0 : 1, G.pl.liftItem ? 20 : 6, dt2));
     if (S3.sn1) {
       e.world.cull(e.fr, e.focus, true);
       S3.sn1 = false;

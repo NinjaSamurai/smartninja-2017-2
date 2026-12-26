@@ -95,6 +95,11 @@ Object.assign(MAPS.village, {
 });
 // framed camera shot for a story beat: focus on tile (x, y); shot() hands the camera back
 function shot(x, y, o) { if (typeof R3 === 'undefined' || !R3.ok) return; R3.camO = x == null ? null : { x: x * 1.6, z: y * 1.6, d: 9, p: 40, fy: .8, k: 1.6, ...o }; if (o && o.cut) R3.snap = true; }
+// Ren acts in a scene: hold a clip at a moment; rise() lets them stand again
+const kneel = (d = .9) => { G.pl.poseA = { c: 'kneel', a: .45, b: 2.3, d, t: 0 }; }, rise = (d = .9) => { G.pl.poseA = { c: 'kneel', a: 2.3, b: .45, d, t: 0, end: 1 }; };
+// put a person beside Ren for a scene (tiles from Ren, kept inside the room)
+function stage(id, dx, dy, o = {}) { const n = npcById(id); if (!n) return null; const p = G.pl; let x = p.x + dx * 16, y = p.y + dy * 16; if (o.box) { x = clamp(x, o.box[0] * 16 + 8, o.box[2] * 16 + 8); y = clamp(y, o.box[1] * 16 + 12, o.box[3] * 16 + 12); } n.px = x; n.py = y; n.x0 = Math.floor(x / 16); n.y0 = Math.floor(y / 16); n.hidden = false; n.pose = o.pose || null; n.dir = o.dir || (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down'); if (o.face !== false) face(p, x - p.x, y - p.y); return n; }
+function rally() { for (const c of G.party || []) if (c.down) { c.down = false; c.hp = Math.max(c.hp || 1, Math.round((c.maxhp || 10) * .5)); c.t = 0; } }
 async function lootersScene() {
   if (F('looters')) return;
   await say('Looter', 'Iga families sew their silver into the floorboards. Keep prying.');
@@ -477,24 +482,27 @@ Object.assign(MAPS.fortress, {
 async function headsScene() {
   if (F('heads')) return;
   Music.stop();
-  shot(14, 26.6, { d: 10.5, p: 24, fy: 1.2, y: -.18, dof: .3 });
+  shot(14, 26.6, { d: 10.5, p: 11, fy: 1.2, y: -16, dof: .2, cut: 1 });
   await say("Four pikes stand before Kuroiwa's gate. Four heads, blackened by sun and smoke. Crows lift lazily into the air as you come closer, then settle again, unhurried.");
-  shot(13.5, 25.7, { d: 4.6, p: 9, fy: 1.35, y: -.25, dof: .6, k: .9 });
+  shot(13.5, 25.7, { d: 4.8, p: 4, fy: 1.2, y: -22, dof: .3, k: .9, cut: 1 });
   await say('The smallest is a boy\'s. A paper tag flutters beneath it: "KAGENUMA SOTA — TRAITOR TO THE REALM."');
   shot();
   await say('Ren', '...Sota.');
+  kneel(1.1);
   await say('Your knees stop working. The ground comes up to meet you.');
   await wait(0.8);
   await think("Look at him. You owe him that much. Look.");
   await say('...Something is wrong. You make yourself look again. Closer. At the left ear.');
   await think('He was seven. A fishhook at the pond. I stitched it by lamplight while he cried, and Yuki held the lamp, and we swore never to tell Father.');
-  shot(13.5, 25.7, { d: 3.6, p: 7, fy: 1.75, y: -.6, dof: .7, cut: 1 });
+  shot(13.5, 25.7, { d: 3.1, p: 3, fy: 1.5, y: -48, dof: .25, cut: 1 });
   await say('This ear is whole. Unmarked. Unstitched.');
   shot();
   Music.play('dungeon');
   await say('Ren', "It's not him. ...It's not him.");
+  rise(1.2);
   await think('The note on the camellia was right. Whoever you are — thank you.');
   await say('Ren', "Some other mother's son. Put up here so all of Iga believes the Kagenuma are finished. Gensai will answer for this boy too.");
+  shot();
   setF('heads');
 }
 async function hanzakiScene() {
@@ -612,6 +620,8 @@ async function finalScene() {
   await battle(['sota'], { boss: true, replace: ['sota'], restore: true, music: 'boss', keepMusic: true, intro: 'Sota draws his blade. His eyes are empty.',
     endWhen: B => B.enemies[0].hp < B.enemies[0].maxhp * 0.5 });
   Music.play('reunion');
+  await fadeOut(.3); rally(); G.ents = G.ents.filter(e => e.id !== 'sota' && !e.dead); if (typeof R3 !== 'undefined') R3.snap = true;
+  G.pl.x = clamp(G.pl.x, 11 * 16, 18 * 16); G.pl.y = clamp(G.pl.y, 8 * 16, 11 * 16); stage('sota', .3, -1.5, { box: [10, 6, 19, 11] }); await fadeIn(.4);
   await say('Sota staggers back, chest heaving. You lower your blade.');
   await say('Ren', 'Sota. Look at me. Touch your left ear.');
   await say('Sota', '...?');
@@ -628,11 +638,13 @@ async function finalScene() {
   await say('Ren', 'Yuki. Get Sota behind you.');
   await say('Yuki', 'Together, niisan.');
   await battle(['gensai'], { boss: true, replace: ['gensai'], music: 'boss', intro: 'Kuroda Gensai, master of the Yatagarasu, draws his black blade!' });
+  await fadeOut(.3); rally(); G.ents = G.ents.filter(e => !e.dead); G.pl.x = clamp(G.pl.x, 11 * 16, 18 * 16); G.pl.y = clamp(G.pl.y, 8 * 16, 11 * 16);
+  stage('gensai', -.25, -1.35, { pose: 'kneel', box: [10, 6, 19, 11] }); if (npcById('sota') && !npcById('sota').hidden) { stage('sota', 2.0, -1.0, { box: [10, 5, 20, 11], face: false, dir: 'left' }); } await fadeIn(.5);
   await say("Gensai sinks to one knee. His black blade skids away across the floor.");
   await say('Gensai', 'So... the camellia... falls whole...');
   const c = await ask(null, 'He is dying. He is your brother.', ['Take his hand', 'Turn away']);
   if (c === 0) {
-    setF('gensaiHand');
+    setF('gensaiHand'); kneel(1.2);
     await say('His hand is cold, and very much like Father\'s.');
     await say('Gensai', '...Brother. So this is... what it feels like...');
     await say('Gensai', 'Tell her... I was not alone...');
@@ -640,7 +652,9 @@ async function finalScene() {
     await say('You turn your back. Behind you, he laughs once, softly.');
     await say('Gensai', '...Good. You learned it after all... the lesson he taught me...');
   }
+  { const g = npcById('gensai'); if (g) g.pose = 'dead'; } await wait(.6);
   await say("Kuroda Gensai — Isshin's first son — is dead.");
+  if (F('gensaiHand')) { rise(1.2); await wait(1.0); }
   setF('end');
   await say('Ren', "It's over. Let's go home.");
   await epilogue();
@@ -670,6 +684,7 @@ async function epilogue() {
   await say('Gonbei', 'He came to me in the summer. He swore on his mother\'s life that no child would be harmed — that he only wanted to speak to Isshin alone, at night, away from the clan. I believed him because I wanted to live in a world where that was true.');
   await say('Gonbei', 'I lifted the bar. When I saw the torches I tried to drop it again.');
   await say('He holds up his bandaged arm.');
+  { const g = npcById('e_gonbei'); if (g) g.pose = 'kneel'; }
   await say('Gonbei', "I've been digging graves ever since. I dug one for myself behind the storehouse. I only need you to tell me to lie down in it.");
   const c = await ask(null, 'Gonbei kneels in the new grass, waiting.', ['Forgive him', 'Send him away']);
   if (c === 0) {
@@ -677,12 +692,14 @@ async function epilogue() {
     await say('Ren', 'Father trusted you for thirty years. He was wrong about you once. You were wrong about Gensai once.');
     await say('Ren', 'Get up, Gonbei. The fields need planting, and none of us knows how.');
     await say('Gonbei weeps without making a sound. Sota, who does not understand, helps him to his feet anyway.');
+    { const g = npcById('e_gonbei'); if (g) g.pose = null; }
     await say('Yuki', '...The priest in Ueno says forgiveness is putting down a blade you\'ve been holding by the edge.');
     await say('Ren', 'It still cuts on the way down.');
   } else {
     await say('Ren', "Live. Somewhere far away, where I will never have to see you. That is the only mercy I have.");
     const g = npcById('e_gonbei');
     await say('Gonbei bows until his forehead touches the earth. Then he takes the valley road south, and does not look back.');
+    if (g) g.pose = null;
     if (g) { await Promise.race([walkNpc(g, ['right', 'right', 'down', 'down', 'down', 'down', 'down', 'down'], 2.5), wait(6)]); g.hidden = true; }
     setF('exiled');
     if (F('kuroJoined')) await say('Kuro watches him go. He does not bark.');
@@ -693,6 +710,7 @@ async function epilogue() {
   await say('Ren', "Oda's armies will come to Iga. Maybe this autumn. Maybe the next.");
   await say('Ren', "But they won't find the Kagenuma scattered. Not anymore.");
   if (F('kuroJoined')) await say('Kuro, his burned leg long healed, falls asleep in the sun between Sota and the graves.');
+  shot(6.2, 2.9, { d: 9.5, p: 9, y: 14, fy: 1.1, dof: .3, k: .8 });
   await say('Yuki lays red camellias on the graves — and, after a moment, one more, set a little apart from the others, for a brother none of them grew up with. They do not shed their petals one by one. When they fall, they fall whole.');
   await wait(1.0);
   await fadeOut(2.0);
@@ -701,7 +719,7 @@ async function epilogue() {
     ? 'Yuki carries word to a hut above Kōka. The old woman listens, nods, and asks only whether her son was alone at the end. "No," Yuki tells her. "His brother held his hand."'
     : 'Yuki carries word to a hut above Kōka. The old woman listens, and asks only whether her son was alone at the end. "No," Yuki tells her — which is almost true.';
   await narrate([akane, "In the autumn of 1581, Oda Nobunaga's armies pour into Iga from every side. The valleys burn, and the old clans are broken.", 'But some families slip away into the mountains and survive, carrying their arts to every corner of Japan.', 'Among them, it is said, are two brothers and a sister who never again let one another fall alone.', 'A camellia falls whole. Never petal by petal.'], { title: '影 沼' });
-  await narrate(['KAGENUMA\nAshes of the Shinobi', 'Story, code, art and music\ngenerated entirely in code — no external assets.', 'Thank you for playing.'], {});
+  await narrate(['KAGENUMA\nAshes of the Shinobi', 'Story, game, music and models\nmade for this game\n\nSurfaces and plants: Poly Haven\nMovement: Quaternius\nBodies: MakeHuman\nAnimals: OpenGameArt\n(all CC0, given freely)\n\nLetters: Spectral, Shippori Mincho, Yuji Boku', 'Thank you for playing.'], {});
   try { localStorage.setItem('kagenuma_cleared', '1'); } catch (e) {}
   location.reload();
 }
@@ -710,7 +728,7 @@ async function epilogue() {
 async function prologue() {
   await narrate([
     'The smoke reaches him before the news does.',
-    'Iga Province, late winter in the ninth year of Tenshō — 1581. For two hundred years the hidden clans of Iga have answered to no lord. Now the warlord Oda Nobunaga\'s armies wait at the borders like wolves around a fold.',
+    'Iga Province, late autumn in the eighth year of Tenshō — 1580. For two hundred years the hidden clans of Iga have answered to no lord. Now the warlord Oda Nobunaga\'s armies wait at the borders like wolves around a fold.',
     'Kagenuma Ren, nineteen, runs the last ridge home with a sealed letter sewn into his collar and his father\'s orders in his head: deliver it, come straight back, tell no one.',
     'Below, in the valley where he was born, there are no lanterns. Only an orange smear where the village used to be — and crows, turning slowly over it, like ash that refuses to settle.',
   ]);

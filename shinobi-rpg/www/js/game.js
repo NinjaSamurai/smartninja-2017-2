@@ -180,11 +180,11 @@ function drawMapUI() {
   const B = G.banner; if (G.inFight && B && B.t < 3) B.t = 9; if (B && B.t < 3.4) {
     // the name of a place, written across the top
     const a = clamp(Math.min(B.t * 2, (3.4 - B.t) * 1.8), 0, 1), parts = B.s.split(' — '), main = parts[parts.length - 1], pre = parts.length > 1 ? parts[0] : ''; ctx.save(); ctx.globalAlpha = a;
-    ctx.font = font(20, 0, 0, 'm'); const w = ctx.measureText(main).width + main.length * .8; inkStroke('stroke', VW / 2 - w / 2 - 50, 33, w + 130, 44, INK, .80, .1 + B.t * 1.9);
-    if (pre) text(pre, VW / 2, 33, { size: 9.5, fam: 'm', align: 'center', color: '#c9b183', ls: 1.5 }); text(main, VW / 2, 43, { size: 20, fam: 'm', align: 'center', color: '#f4ead2', ls: .8 }); ctx.restore();
+    ctx.font = font(20, 0, 0, 'm'); const w = ctx.measureText(main).width + main.length * .8; inkStroke('stroke', VW / 2 - w / 2 - 50, pre ? 20 : 33, w + 130, pre ? 60 : 44, INK, .80, .1 + B.t * 1.9);
+    if (pre) text(pre, VW / 2, 30, { size: 9.5, fam: 'm', align: 'center', color: '#c9b183', ls: 1.5 }); text(main, VW / 2, 43, { size: 20, fam: 'm', align: 'center', color: '#f4ead2', ls: .8 }); ctx.restore();
   }
   bannerMsgs.forEach((b, i) => {
-    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.font = font(12.5, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (G.banner ? 84 : 50) + i * 21;
+    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.font = font(12.5, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (G.banner && G.banner.t < 3.4 ? 84 : UI.stack.length ? 12 + Toasts.list.length * 19 : 50) + i * 21;
     inkStroke('stroke', VW / 2 - w / 2 - 24, y - 5, w + 66, 25, INK, .74, .2 + b.t * 5); text(b.s, VW / 2, y, { size: 12.5, fam: 'm', align: 'center', color: b.col || '#f0e2b0' }); ctx.restore();
   });
   drawPrompt();
