@@ -40,13 +40,14 @@ def cedar(pk, name, seed, H=10.5, R=.19, crown=.24, W=1.75, dens=1.0):
     b.tube([ax(i / (m - 1) * .97) - (V3(0, .25, 0) if i == 0 else 0) for i in range(m)], [R * (1 - .9 * (i / (m - 1)) ** .9) + .012 for i in range(m)], 9, .28, (.75, .5), .9, 5)
     y = crown; lv = 0
     while y < .965:
-        k = (y - crown) / (1 - crown); w = W * (1 - k) ** .78 * (.6 + .4 * min(1, k * 7)) + .28; n = max(4, int((6.6 - 2.6 * k) * dens)); a0 = r.uniform(0, TAU)
+        k = (y - crown) / (1 - crown); w = W * (1 - k) ** .84 * (.6 + .4 * min(1, k * 7)) + .28 - .16 * k; n = max(4, int((6.6 - 2.6 * k) * dens)); a0 = r.uniform(0, TAU)
         for i in range(n):
             a = a0 + i / n * TAU + r.normal(0, .22); ww = w * r.uniform(.80, 1.18); el = .10 + .62 * k + r.normal(0, .10); o = V3(math.cos(a), 0, math.sin(a)); d = nz(o + V3(0, el, 0)); p = ax(y + r.normal(0, .010)) + o * R * .4 * (1 - y)
             c = ax(y) - V3(0, .9, 0); b.card(p, d, V3(0, 1, 0), ww * 1.12, int(r.choice([0, 1, 2])), c, .34 + r.uniform(-.1, .12), .92, 2, (.38, 1.0), (.08, .8), nmix=.55)
             if r.rand() < .55: b.card(p + o * ww * .15 + V3(0, .1, 0), nz(d + V3(0, .3, 0)), nz(V3(0, .8, 0) - o * .35 + np.cross(o, V3(0, 1, 0)) * r.normal(0, .8)), ww * .85, int(r.choice([0, 1, 2])), c, .3, .8, 2, (.35, .95), (.08, .8), nmix=.55)
         y += (.052 - .014 * k) * (10.5 / H) ** .5; lv += 1
-    for i in range(4): a = i / 4 * TAU + .3; b.card(ax(.90), nz(V3(math.cos(a) * .22, 1, math.sin(a) * .22)), V3(math.cos(a), .25, math.sin(a)), H * .115, 2, ax(.8), .05, .55, 2, (.7, 1), (.3, 1))
+    for i in range(3): a = i / 3 * TAU + .3; b.card(ax(.89), nz(V3(math.cos(a) * .035, 1, math.sin(a) * .035)), V3(math.cos(a), .10, math.sin(a)), H * .150, 2, ax(.8), .0, .24, 2, (.75, 1), (.3, 1), wide=0)      # the leader: a thin green spire
+    for i in range(9): a = i * 2.4; t = .90 + .075 * i / 8; b.card(ax(t), nz(V3(math.cos(a), .9 + .5 * i / 8, math.sin(a))), V3(0, 1, 0), (.46 - .030 * i) * H / 10.5, int(r.choice([0, 1, 2])), ax(.86), .3, .7, 1, (.7, 1), (.3, 1))
     b.out(pk, name, 9, (1.0, .82, .72), h=H, r=W)
 def pine(pk, name, seed, H=6.5, R=.2, bend=1.1, pads=9):
     """matsu: sinuous trunk, horizontal cloud pads"""

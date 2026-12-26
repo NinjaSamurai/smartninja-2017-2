@@ -53,5 +53,5 @@ for y in range(-1, 9):
     for x in range(-1, 6):
         cx, cy = x * 56 + (y % 2) * 28, y * 30 + 30; [d.ellipse((cx - q, cy - q, cx + q, cy + q), fill=(24, 34, 66), outline=(150, 160, 180), width=2) for q in (28, 20, 12)]
 cell(14, im, 4, 23)
-im = new((120, 30, 24)); d = ImageDraw.Draw(im); [d.rectangle((x * 32, 0, x * 32 + 15, 256), fill=(210, 196, 172)) for x in range(8)]; cell(15, im, 4, 25)
+im = new((150, 124, 82)); d = ImageDraw.Draw(im); q_ = np.random.RandomState(9); [d.line([(0, y), (256, y + int(q_.randint(-1, 2)))], fill=tuple(int(c * k) for c in (168, 142, 96)), width=3) for y in range(1, 256, 5) for k in [q_.uniform(.62, 1.15)]]; [d.line([(x, 0), (x, 256)], fill=(74, 56, 36), width=2) for x in range(20, 256, 43)]; cell(15, im, 9, 25)      # yoshizu: a reed mat tied over bamboo
 Image.fromarray(np.clip(A, 0, 255).astype(np.uint8)).save(f'{O}/signs.webp', quality=88); print(os.path.getsize(f'{O}/signs.webp') // 1024, 'KB')

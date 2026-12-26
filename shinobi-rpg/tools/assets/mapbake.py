@@ -24,6 +24,9 @@ class Baker:
     def __init__(s, mid, rows):
         s.id = mid; s.rows = rows; s.th = TH[mid]; s.r = np.random.RandomState(s.th['seed']); s.h, s.w = len(rows), len(rows[0]); s.W, s.H = (s.w + 2 * M) * SUB, (s.h + 2 * M) * SUB
         s.t = np.array([[rows[min(max(y, 0), s.h - 1)][min(max(x, 0), s.w - 1)] for x in range(-M, s.w + M)] for y in range(-M, s.h + M)])
+        if mid == 'town':      # beyond the north gate: the road bends away between trees instead of ending on a lawn
+            for y in range(M):
+                k = M - 1 - y; c = M + 20 + (0 if k < 2 else int(round((k - 1) * .8))); s.t[y, M + 16:M + 40] = 'T'; s.t[y, max(c - 1, 0):c + 3] = '.'; s.t[y, c:c + 2] = ','
         # ground under objects: take the most common floor type around them
         tg = s.t.copy(); fl = '.,aSFz"fe' if mid != 'cave' else ','
         for _ in range(3):
@@ -45,13 +48,18 @@ class Baker:
         f = s.up(m); yy, xx = np.mgrid[0:s.H, 0:s.W].astype(float); dx = s.noise(1.7, seed) * amp / CELL; dy = s.noise(1.7, seed + 50) * amp / CELL; g = nd.map_coordinates(f, [yy + dy, xx + dx], order=0, mode='nearest'); return nd.gaussian_filter(g, blur / CELL)
     def trail(s, chars, keep=.46, seed=1):
         """paths: rounded, wandering, varying width"""
-        f = s.up(s.mask(chars)); yy, xx = np.mgrid[0:s.H, 0:s.W].astype(float); a = .55 / CELL; f = nd.map_coordinates(f, [yy + a * s.noise(4.2, seed + 60), xx + a * s.noise(4.2, seed + 61)], order=1, mode='nearest'); f = nd.gaussian_filter(f, .62 / CELL); f = f + .20 * s.noise(2.2, seed) + .13 * s.noise(.8, seed + 3) + .06 * s.noise(.35, seed + 4, 2); return ss(keep - .24, keep + .20, f)
+        free = nd.gaussian_filter(1 - ss(0, 1, nd.gaussian_filter(s.up(nd.binary_dilation(np.isin(s.t, list('=GDHRc#iIVQSxC')), iterations=1) * 1.), .8 / CELL)), .5 / CELL)      # wander freely in the open, line up at doors, gates and bridges
+        f = s.up(s.mask(chars)); yy, xx = np.mgrid[0:s.H, 0:s.W].astype(float); a = (.35 + .95 * free) / CELL; f = nd.map_coordinates(f, [yy + a * s.noise(4.2, seed + 60), xx + a * s.noise(4.2, seed + 61)], order=1, mode='nearest'); f = nd.gaussian_filter(f, .80 / CELL); f = f + .20 * s.noise(2.2, seed) + .13 * s.noise(.8, seed + 3) + .06 * s.noise(.35, seed + 4, 2); return ss(keep - .24, keep + .20, f)
+    def ruts(s, path_):
+        """cart tracks: two worn lines that keep their distance from the edges of the road"""
+        if s.id in ('cave', 'castle', 'grove'): return 0 * path_
+        d = nd.distance_transform_edt(path_ > .5) * CELL; wide = nd.gaussian_filter(nd.grey_dilation(d, size=(2 * SUB + 1, 2 * SUB + 1)), 1.0 / CELL); o = np.where(wide > 1.9, 1.35, wide * .52) + .10 * s.noise(2.6, 71); k = np.exp(-((d - o) / .115) ** 2) * ss(.55, .85, wide); return k * (.55 + .45 * ss(-.6, .3, s.noise(1.9, 72)))
     # ---------------------------------------------------------------- terrain
     def terrain(s):
         S = s; up = s.up; n1, n2, n3 = s.noise(6, 1), s.noise(1.6, 2), s.noise(.55, 3, 2); solid = s.mask('TPm'); wat = s.mask('~='); cl = s.mask('mW'); tr = s.mask('TPb')
         walk = 1 - np.clip(solid + s.mask('cC#HR'), 0, 1)
         h = .10 * n1 * (1 - up(s.mask('SFeqnc#HR'))) ; din = nd.distance_transform_edt(up(tr) > .5) * CELL; h += ss(0, 3.2, din + .4 * n2) * .75 + ss(2.5, 9, din) * .9
-        path_ = s.trail(',='); h -= .08 * path_
+        path_ = s.trail(',='); h -= .08 * path_; h -= .035 * s.ruts(path_)
         # visibility cap: things south of walkable ground may not rise above the camera ray
         th_ = np.isin(s.t, list('mWK')); th_[:, 1:-1] &= ~th_[:, :-2] & ~th_[:, 2:]; th_[:, [0, -1]] = 0; f = up(np.maximum(walk, th_)) > .5; dz = np.full((s.H, s.W), 1e3); cur = np.full(s.W, 1e3)
         for y in range(s.H): cur = np.where(f[y], 0, cur + CELL); dz[y] = cur      # distance to walkable ground to the north
@@ -81,6 +89,9 @@ class Baker:
         cover = np.clip(path_ + burn + grav + stone + pad, 0, 1); base = (1 - cover) * (1 - wood); b0, b1, b2 = th['base']; a1 = ss(-.1, .75, n1 + .3 * n2); a2 = ss(.25, .9, n3 * .7 + .5 * n2) * (1 - a1 * .5); add(b0, base * (1 - np.clip(a1 + a2, 0, 1))); add(b1, base * a1 * (1 - a2 * .5)); add(b2, base * a2)
         wl = th['wood']; k = ss(-.2, .8, n1 - .3 * n2); add(wl[0], wood * (1 - cover) * (1 - k * .75)); add(wl[-1], wood * (1 - cover) * k * .75)
         edge = np.clip(1 - np.abs(path_ - .5) * 2, 0, 1); p2 = th.get('path2', 'mud'); v = ss(-.15, .8, n2 * .8 + n1 * .5) * .75; add(th['path'], path_ * (1 - .35 * edge) * (1 - v) + edge * .15); add(p2, path_ * (1 - .35 * edge) * v + edge * .10); 
+        if s.id in ('town', 'village', 'pass', 'fortress'):      # bare earth where feet pass every day: doorsteps, the well, between the houses
+            near = nd.gaussian_filter(s.up((np.isin(s.t, list('HRDuKt')) | (nd.binary_dilation(np.isin(s.t, list('D')), iterations=2))) * 1.), 1.5 / CELL); yard = ss(.10, .42, near + .16 * s.noise(1.5, 73) + .05 * s.noise(.5, 74)) * (1 - path_) * (.85 if s.id == 'town' else .5); base = base * (1 - yard); [W.__setitem__(k_, W[k_] * (1 - yard)) for k_ in (b0, b1, b2) if k_ in W]; add(th['path'], yard * .62); add('mud', yard * .38); s.yard = yard
+        rt = s.ruts(path_); add('mud', path_ * rt * 1.6)
         if 'leaves' in W: add('leaves', path_ * ss(.35, 1.0, n1 + .4 * n2) * .8)
         if burn.max() > 0: add('burn', burn)
         s.grav_ = grav
@@ -94,7 +105,7 @@ class Baker:
         if wet.max() > 0: W = {k: v * (1 - wet) for k, v in W.items()}; W['river'] = wet
         order = sorted(W, key=lambda k: -W[k].sum())[:8]; tot = sum(W[k] for k in order) + 1e-6; s.layers = order; s.wt = np.stack([W[k] / tot for k in order] + [np.zeros_like(n1)] * (8 - len(order)), -1); s.path_ = path_
         # grass density: off paths, off stone, thinner under trees and near water edge
-        g = th['grass'] * (1 - ss(.22, .80, path_ + .22 * s.noise(.5, 15, 2))) * (1 - np.clip(burn * 1.3 + grav + stone * (2 if s.id != 'fortress' else .72) + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); vg = ss(.05, .3, path_) * (1 - ss(.75, 1.0, path_)); weed = ss(.35, 1.0, s.noise(.8, 16, 2)); g = np.maximum(g, th['grass'] * weed * (vg * .75 + .16 * path_) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1))); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up((ins_ := np.isin(s.t, list('tUCKX')) & (s.id == 'castle')) * 1.) + up(s.mask('FeqncDG#HRC' + ('' if s.id == 'fortress' else 'S'))), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
+        g = th['grass'] * (1 - ss(.22, .80, path_ + .22 * s.noise(.5, 15, 2))) * (1 - np.clip(burn * 1.3 + grav + stone * (2 if s.id != 'fortress' else .72) + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); vg = ss(.05, .3, path_) * (1 - ss(.75, 1.0, path_)); weed = ss(.35, 1.0, s.noise(.8, 16, 2)); g = np.maximum(g, th['grass'] * weed * (vg * .75 + .16 * path_) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1))); g = g * (1 - .92 * ss(.15, .75, getattr(s, 'yard', 0) * np.ones_like(g))); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up((ins_ := np.isin(s.t, list('tUCKX')) & (s.id == 'castle')) * 1.) + up(s.mask('FeqncDG#HRC' + ('' if s.id == 'fortress' else 'S'))), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
     # ---------------------------------------------------------------- vegetation
     def hat(s, x, z): return float(nd.map_coordinates(s.hgt, [[(z / T + M) * SUB - .5], [(x / T + M) * SUB - .5]], order=1, mode='nearest')[0])
     def smp(s, a, x, z): return a[min(max(int((z / T + M) * SUB), 0), s.H - 1), min(max(int((x / T + M) * SUB), 0), s.W - 1)]

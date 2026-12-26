@@ -10,7 +10,7 @@ def dirt(lo=0.62, y0=0.0, y1=0.5, base=1.0):
 
 class Kit(Char):
     # ------------------------------------------------ skin
-    def skin(s, hands=True, head=True, forearm=False, feet=False, shins=False, torso=False, arms=False, chest=True, slot=0, budget=2600):
+    def skin(s, hands=True, head=True, forearm=False, feet=False, shins=False, torso=False, arms=False, chest=True, slot=0, budget=2600, cap=None):
         B = s.B; y = B.V[:, 1]; k = np.zeros(len(B.V), bool); ch = B.H - 0.232 * B.H / 1.74
         if head: k |= (s.wHead + s.wNeck > 0.45) | ((y > s.yN - 0.05) & (s.arm < 0.4) & (np.hypot(B.V[:, 0], B.V[:, 2]) < 0.13))
         if hands: k |= (s.tArm > 0.90) & (s.arm > .5)
@@ -20,6 +20,7 @@ class Kit(Char):
         if chest: k |= (y > s.yN - .27) & (s.arm < .3) & (np.abs(B.V[:, 0]) < .125) & (B.V[:, 2] > B.j('neck_01')[2])
         if feet: k |= s.tLeg > 0.93
         if shins: k |= s.tLeg > 0.48
+        if cap: thc = np.abs(np.arctan2(B.V[:, 0], B.V[:, 2] - B.j('head')[2] - .012)); k &= ~((y - ch) / (B.H - ch) > cap - .30 * smoothstep(.9, 1.9, thc))      # the helmet hides the crown: leave it out, so nothing can poke through
         u, F = s.region(k); V = B.V[u]
         def tint(V, N):
             c = np.ones((len(V), 3)); h = (V[:, 1] - ch) / (B.H - ch); fr = V[:, 2] > B.j('head')[2] + 0.05
@@ -53,7 +54,7 @@ class Kit(Char):
         """tattsuke-hakama: full at the knee, gathered into the cuff at `cuff` (0 hip .. 1 ankle)"""
         B = s.B; top = top or s.yW + 0.05; k = np.minimum(top - B.V[:, 1], (cuff - s.tLeg) * s.Ll); k = np.where(s.arm > .5, -1, k)
         def off(u):
-            t = s.tLeg[u] * (s.leg[u] > 0.3); o = 0.012 + thigh * smoothstep(0.02, 0.2, t) + knee * smoothstep(0.12, 0.42, t) * (1 - smoothstep(cuff - 0.14, cuff - 0.01, t) * 0.88)
+            t = s.tLeg[u] * (s.leg[u] > 0.3); o = 0.012 + .8 * thigh * smoothstep(0.02, 0.2, t) + .66 * knee * smoothstep(0.12, 0.42, t) * (1 - smoothstep(cuff - 0.14, cuff - 0.01, t) * 0.88)
             inner = np.sign(B.V[u, 0]) * s.N[u, 0]; return o * (1 - 0.72 * smoothstep(0.1, 0.8, -inner) * (1 - smoothstep(0.15, 0.4, t)))
         pin = lambda u: np.maximum(smoothstep(s.yW - 0.01, s.yW + 0.03, B.V[u, 1]), smoothstep(cuff - 0.05, cuff - 0.015, s.tLeg[u]))
         return s.shell(k, off, mat, slot, budget, 1, 8, dict(frames=26, bending=bend, tension=12) if sim else None, pin, name, tint or dirt(.7, .3, .75))
@@ -93,7 +94,7 @@ class Kit(Char):
         vl = np.where(front & (y > yV - .03) & (s.arm < .4), np.abs(B.V[:, 0]) - open_ * np.clip((y - yV) / (s.yN + .01 - yV), -1, 1.3), 1); k = np.minimum(k, vl); k = np.where(s.wHead > .4, -1, k)
         def off(u):
             a = s.arm[u]; t = s.tArm[u]; ar = smoothstep(.3, .9, a); o = body + 0.006 * smoothstep(s.yW + .05, s.yC, y[u])
-            under = smoothstep(.2, 1, -s.N[u, 1]) * ar; o = o + ar * (loose * smoothstep(.12, .5, t) * (1 - (smoothstep(sleeve - .16, sleeve - .02, t) * .8 if cuffpin else 0)) + 0.008) + under * wide * smoothstep(.25, .7, t)
+            under = smoothstep(.2, 1, -s.N[u, 1]) * ar; o = o + ar * (loose * (.62 if cuffpin else .85) * smoothstep(.12, .5, t) * (1 - (smoothstep(sleeve - .16, sleeve - .02, t) * .8 if cuffpin else 0)) + 0.008) + under * wide * smoothstep(.25, .7, t)
             return o + 0.05 * (1 - smoothstep(s.yW - hem, s.yW - .02, y[u])) * (a < .3)
         def pin(u):
             c = smoothstep(sleeve - .07, sleeve - .03, s.tArm[u]) * (s.arm[u] > .5) if cuffpin else 0
@@ -164,16 +165,22 @@ class Kit(Char):
     # ------------------------------------------------ hair
     def scalp(s, u):
         B = s.B; P = B.V[u] - V3(0, 0, B.j('head')[2] + .012); th = np.abs(np.arctan2(P[:, 0], P[:, 2])); ch = B.H - .232 * B.H / 1.74; return (P[:, 1] - ch) / (B.H - ch), th
-    def hairline(s, th, front=.845, temple=.72, ear=.60, nape=.18):
-        return np.interp(th, [0, .7, 1.15, 1.5, 1.85, 2.4, math.pi], [front, front - .01, temple, ear + .02, ear - .12, nape + .06, nape])
+    def hairline(s, th, front=.845, temple=.70, ear=.60, nape=.18):
+        return np.interp(th, [0, .35, .7, .95, 1.12, 1.30, 1.42, 1.62, 1.85, 2.4, math.pi], [front - .008, front, front - .02, temple + .02, temple - .06, .47, .43, ear - .02, ear - .12, nape + .06, nape])
     def hair(s, slot, off=.012, budget=1000, swept='back', groove=.0035, seed=3, shave=False, **hl):
         """scalp mass with combed grooves; swept back into a tie by default"""
-        B = s.B; al = np.arange(len(B.V)); h, th = s.scalp(al); hl_ = s.hairline(th, **hl); k = (h > hl_) & (s.wHead > .3)
+        B = s.B; al = np.arange(len(B.V)); h, th = s.scalp(al); hl_ = s.hairline(th, **hl); hl_ = hl_ + .010 * np.sin(th * 21 + 1.3) * np.sin(th * 34) + .006 * np.sin(th * 57)      # no ruler-straight edge
+        for q in s.parts:      # a shadow of fine hair on the skin, so that the edge is not a cap
+            if q.name == 'skin':
+                t0 = q.tint
+                def soft(V, N, t0=t0):
+                    P = V - V3(0, 0, B.j('head')[2] + .012); tq = np.abs(np.arctan2(P[:, 0], P[:, 2])); ch = B.H - .232 * B.H / 1.74; hq = (V[:, 1] - ch) / (B.H - ch); e = smoothstep(-.075, .015, hq - s.hairline(tq, **hl)) * (hq > .1) * (np.hypot(P[:, 0], P[:, 2]) < .2); return t0(V, N) * (1 - e[:, None] * np.array([[.62, .66, .68]]))
+                q.tint = soft
         k = np.where(s.wHead > .3, (h - hl_) * .232, -1)
         if shave: k = np.where((np.abs(B.V[:, 0]) < .052) & (B.V[:, 2] > B.j('head')[2] - .045) & (h > .72), -.004, k)
         r = np.random.RandomState(seed); ph = r.rand(5) * TAU
         def o(u):
-            h1, t1 = h[u], th[u] * np.sign(B.V[u, 0]); g = sum(np.sin(t1 * f + ph[i]) for i, f in enumerate((17, 29, 41))) / 3; e = smoothstep(0, .10, h1 - hl_[u]); return (.003 + off * e) + groove * g * e
+            h1, t1 = h[u], th[u] * np.sign(B.V[u, 0]); g = sum(np.sin(t1 * f + ph[i]) for i, f in enumerate((17, 29, 41))) / 3; e = smoothstep(0, .13, h1 - hl_[u]); return (.0012 + off * e) + groove * g * e
         p = s.shell(k, o, 'hair', slot, budget, 1, 2, None, None, 'hair', None, .002, 0, False); W = np.zeros_like(p.W); W[:, bi['Head']] = 1; p.W = W; return p
     def clumps(s, slot, roots, name='clump', n=5, sway=.0):
         """roots: list of (pos, [(dx,dy,dz)...] control offsets, width)"""

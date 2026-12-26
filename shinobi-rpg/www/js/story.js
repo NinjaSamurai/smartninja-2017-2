@@ -534,7 +534,7 @@ Object.assign(MAPS.castle, {
   spawnN: 9, noSpawn: [[7, 1, 16, 10], [8, 33, 14, 7]],
   exits: [{ x: 14, y: 39, w: 2, to: 'fortress', tx: 16, ty: 1, dir: 'down' }],
   chests: { '8,28': { item: 'nightsilk', n: 1 }, '5,17': { item: 'tonic', n: 2 }, '24,17': { item: 'karasu_giri', n: 1 } },
-  onEnter: async () => { if (!F('castleSeen')) { setF('castleSeen'); await chapter('Chapter V', "The Crow's Nest"); await vista(14.7, 33, { d: 10.5, p: -6, fy: 4, y: 0, mv: { fy: -1.9, p: 4.6, d: 2 } }, 'Karasu-jō squats on its crag like a carrion bird: black walls, black tiles. The gate stands open, and somebody has lit the lamps, all the way in, as if for a guest.'); } },
+  onEnter: async () => { if (!F('castleSeen')) { setF('castleSeen'); await chapter('Chapter V', "The Crow's Nest"); await vista(15, 33.6, { d: 16, p: -8.5, fy: 6.4, y: 0, mv: { fy: -2.7, p: 5, d: -2 } }, 'Karasu-jō squats on its crag like a carrion bird: black walls, black tiles. The gate stands open, and somebody has lit the lamps, all the way in, as if for a guest.'); } },
   npcs: [
     { id: 'yukimask', x: 15, y: 17, spr: 'yuki_mask', dir: 'down', cond: () => F('yukiAppear') && !F('yukiRevealed') },
     { id: 'gensai', x: 14, y: 3, spr: 'gensai', dir: 'down', cond: () => !F('end') },

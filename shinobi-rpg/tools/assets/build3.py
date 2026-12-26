@@ -8,6 +8,7 @@ SPAN = dict(plankdark=[(.0664, .1611), (.1748, .2725), (.2871, .3867), (.4004, .
  cedar=[(.0098, .0674), (.0811, .1396), (.1523, .2109), (.2236, .2822), (.2949, .3516), (.3643, .4248), (.4375, .4961), (.5088, .5684), (.5801, .6387), (.6514, .7139), (.7266, .7861), (.7988, .8564), (.8691, .9248), (.9365, .9951)])
 nz = lambda v: np.asarray(v, float) / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 def rotY(a): c, s = math.cos(a), math.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+def rotz(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.]])
 class B3:
     def __init__(s, seed=1): s.V = []; s.I = []; s.n = 0; s.r = np.random.RandomState(seed); s.X = [np.eye(4)]
     def push(s, x=0, y=0, z=0, ry=0): m = np.eye(4); m[:3, :3] = rotY(ry); m[:3, 3] = (x, y, z); s.X.append(s.X[-1] @ m); return s
@@ -171,7 +172,10 @@ class B3:
     def firewood(s, x, z, w=1.2, h=.8, ry=0):
         s.push(x, 0, z, ry); r = s.r
         for j in range(int(h / .12)):
-            for i in range(int(w / .13)): X = -w / 2 + (i + .5 + .5 * (j % 2)) * .13; ra = r.uniform(.05, .068); s.cyl((X, .07 + j * .115, -.22 + r.normal(0, .015)), (X, .07 + j * .115, .24 + r.normal(0, .02)), ra, n=6, lay='bark', tint=(1, .9, .8)); s.cyl((X, .07 + j * .115, .24), (X, .07 + j * .115, .262), ra * .93, n=6, lay='flat', tint=np.array((.62, .45, .28)) * r.uniform(.8, 1.1), rough=.9)
+            for i in range(int(w / .13)):
+                X = -w / 2 + (i + .5 + .5 * (j % 2)) * .13; ra = r.uniform(.05, .068); ra *= r.uniform(.72, 1.08); X += r.normal(0, .010); Y = .07 + j * .112 + r.normal(0, .008); zf = .24 + r.normal(0, .025); half = r.rand() < .38; wd = np.array((.40, .27, .155)) * r.uniform(.62, 1.15); s.push(X, Y, 0, 0); s.pushm(rotz(r.uniform(0, 6.28)), (0, 0, 0)); P = [(math.cos(a) * ra, math.sin(a) * ra) for a in (np.linspace(0, math.pi, 7) if half else np.linspace(0, 2 * math.pi, 10)[:-1])]; m_ = len(P)
+                for q in range(m_): (a0, b0), (a1, b1) = P[q], P[(q + 1) % m_]; split = half and q == m_ - 1; s.quad((a0, b0, -.24), (a0, b0, zf), (a1, b1, zf), (a1, b1, -.24), 'cedar' if split else 'bark', tint=wd * 2.4 if split else (.9, .8, .7))
+                c0 = (0, ra * .4 if half else 0); [s.quad((c0[0], c0[1], zf + .001), (P[q][0], P[q][1], zf), (P[(q + 1) % m_][0], P[(q + 1) % m_][1], zf), (c0[0], c0[1], zf + .001), 'flat', tint=wd * (1. if q % 3 else .86), rough=.95) for q in range(m_)]; s.pop(); s.pop()
         [s.box((m * (w / 2 + .06), h / 2, 0), (.06, h + .1, .3), 'cedar') for m in (-1, 1)]; s.pop()
     def basket(s, x, z, r=.26, h=.3, y=0, fill=None):
         s.lathe([(r * .75, 0), (r, h), (r * 1.04, h), (r * .92, h - .02), (r * .7, .05)], (x, y, z), 14, 'bamboo', tint=(1.05, .95, .65))
