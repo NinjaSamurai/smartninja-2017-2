@@ -51,7 +51,7 @@ const NAMECOL = { Ren: '#9fbaf0', Gonbei: '#f0dcae', Yuki: '#f09aaa', Tsubaki: '
 const PORTRAIT = { Ren: () => renKey(), Gonbei: 'gonbei', Yuki: 'yuki', Tsubaki: 'yuki_mask', 'Masked Woman': 'yuki_mask', Sota: 'sota', Gensai: 'gensai', Hanzaki: 'hanzaki', 'Tōzō': 'tozo',
   Sakichi: 'informant', Mizuno: 'magistrate', Priest: 'priest', 'Wandering Monk': 'monk_npc', Pilgrim: 'monk_npc', Blacksmith: 'smith', 'Old Woman': 'oldwoman', 'Herb Gatherer': 'oldwoman',
   Woodcutter: 'villager', Refugee: 'haru', Tadashi: 'villager2', Man: 'villager2', Kota: 'child', Child: 'child', 'Crow Assassin': 'crow2', 'Crow Scout': 'crow', Looter: 'looter', Bandit: 'bandit',
-  'Gate Guard': 'gate_guard', Ashigaru: 'ashigaru', Merchant: 'merchant', 'Drunk Rōnin': 'ronin', Prisoner: 'villager', Innkeeper: 'innkeep', Shopkeeper: 'merchant', Townswoman: 'woman', Kuro: 'kuro' };
+  'Gate Guard': 'gate_guard', Ashigaru: 'ashigaru', Porter: 'villager', Seller: 'oldwoman', Maid: 'woman', Reaper: 'haru', Merchant: 'merchant', 'Drunk Rōnin': 'ronin', Prisoner: 'villager', Innkeeper: 'innkeep', Shopkeeper: 'merchant', Townswoman: 'woman', Kuro: 'kuro' };
 class Dialog extends Widget {
   constructor(name, txt, o = {}) {
     super(); this.name = name; this.think = !!o.think; this.t = 0;

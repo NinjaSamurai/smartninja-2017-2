@@ -200,12 +200,21 @@ class Kit2(Kit):
         for q, b in ((1, 'l'), (-1, 'r')):
             y = s.yN + .005; V, F = grid(lambda u, v: V3(q * (.055 + (.12 + w) * u), y - .010 - .055 * u ** 1.6 + .028 * math.sin(u * 2.2) - .02 * abs(v - .5) * 2, s.B.j('neck_01')[2] + lerp(-.115, .125, v) * (1 - .35 * u)), 9, 9, .006); W = np.zeros((len(V), len(BN))); t = smoothstep(.10, .25, np.abs(V[:, 0])) * .45; W[:, bi['clavicle_' + b]] = t; W[:, bi['spine_03']] = 1 - t; s.add(V, F, 'silk', slot, W=W, name='wing')
         V, F = [], []
+    def tuck(s, name, to=.5):
+        """take away what an outer sleeve covers, so the inner one cannot work its way through"""
+        ax = abs(s.B.j('upperarm_l')[0]); hx = abs(s.B.j('hand_l')[0])
+        for p in s.parts:
+            if p.name == name: x = (np.abs(np.asarray(p.V)[:, 0]) - ax) / (hx - ax); m = (x > .03) & (x < to); p.F = [f for f in p.F if not all(m[i] for i in f)]
+    def throat(s, slot, mat='linen', off=.007):
+        """a cloth closed up to the jaw, under the armour"""
+        P = s.B.V; k = np.minimum.reduce([s.yN + .055 - P[:, 1], P[:, 1] - (s.yC - .06), .13 - np.abs(P[:, 0])]); k = np.where(s.wHead + (s.tArm * (s.arm > .4) > .02) < .85, k, -1)
+        s.shell(k, lambda u: np.full(len(u), off), mat, slot, 500, 1, 2, None, None, 'throat', None, .004, 3, False)
     def fur(s, slot, y0=None, y1=None, n=170, L=.075, w=.017, seed=6, budget=None, arms=.22):
         """fur mantle over the shoulders: overlapping tapered tufts"""
-        B = s.B; r = np.random.RandomState(seed); ob = s.outer_bvh({'jacket'}); y0 = y0 or s.yC + .02; k = (B.V[:, 1] > y0) & (B.V[:, 1] < s.yN + .03) & (s.tArm * (s.arm > .4) < arms) & (s.wHead < .2) & ~((np.abs(B.V[:, 0]) < .05) & (B.V[:, 2] > B.j('neck_01')[2] + .02)); I = np.flatnonzero(k); P = []; vf = []; wt = []
+        B = s.B; r = np.random.RandomState(seed); ob = s.outer_bvh({'jacket'}); y0 = y0 or s.yC + .02; k = (B.V[:, 1] > y0) & (B.V[:, 1] < s.yN + .03) & (s.tArm * (s.arm > .4) < arms) & (s.wHead < .2) & ~((np.abs(B.V[:, 0]) < .05) & (B.V[:, 2] > B.j('neck_01')[2] + .02)) & ~((s.N[:, 1] < .30) & (np.abs(B.V[:, 0]) > abs(B.j('upperarm_l')[0]) - .09) & (np.abs(s.N[:, 2]) < .93)); I = np.flatnonzero(k); P = []; vf = []; wt = []
         for i in r.permutation(I):
             p = B.V[i]
-            if all(np.linalg.norm(p - q) > .024 for q in P): P.append(p); nn = s.N[i]; d = V3(0, -1, 0) - nn * np.dot(V3(0, -1, 0), nn); d /= np.linalg.norm(d) + 1e-6; h = ob.ray_cast(Vector(p + nn * .16), Vector(-nn), .2); a = (np.array(h[0]) if h[0] is not None else p) + nn * .004; l = L * r.uniform(.7, 1.3); j = r.normal(0, .012, 3); vf.append(sweep([a, a + nn * .024 + d * l * .35 + j * .4, a + nn * .020 + d * l * .75 + j, a + nn * .004 + d * l * 1.1 + j * 1.6], [w, w * 1.05, w * .6, w * .05], 5, up=nn, flat=.55, cap=False)); wt += [s.A[i]] * len(vf[-1][0])
+            if all(np.linalg.norm(p - q) > .024 for q in P): P.append(p); nn = s.N[i]; ax = abs(B.j('upperarm_l')[0]); q_ = float(smoothstep(ax - .05, ax + .05, abs(p[0]))); d0 = V3(0, -1, 0) * (1 - q_) + V3(np.sign(p[0]), -.15, 0) * q_; d = d0 - nn * np.dot(d0, nn); d /= np.linalg.norm(d) + 1e-6; h = ob.ray_cast(Vector(p + nn * .16), Vector(-nn), .2); a = (np.array(h[0]) if h[0] is not None else p) + nn * .004; l = L * r.uniform(.7, 1.3); j = r.normal(0, .012, 3); vf.append(sweep([a, a + nn * .024 + d * l * .35 + j * .4, a + nn * .020 + d * l * .75 + j, a + nn * .004 + d * l * 1.1 + j * 1.6], [w, w * 1.05, w * .6, w * .05], 5, up=nn, flat=.55, cap=False)); wt += [s.A[i]] * len(vf[-1][0])
         V, F = merge(*vf); s.add(V, F, 'fur', slot, W=np.array(wt), two=True, name='fur', tint=lambda V, N: np.repeat(r.uniform(.65, 1.25, len(V))[:, None], 3, 1))
     def crownlocks(s, slot, h=.33, n=64, w=.0095, off=.0165, seed=9, part=.012, name='lock', **hl):
         """locks combed from the brow over the crown down to a low tie, parted in the middle"""
@@ -214,7 +223,7 @@ class Kit2(Kit):
             q = (i + .5 + r.uniform(-.4, .4)) / n * 2 - 1; th = q * 1.32; h0 = float(s.hairline(np.abs(th), **hl)) + r.uniform(0, .03) + (.10 * r.rand() if i % 3 == 0 else 0); A = s.onscalp(th, h0, .0015); d = (A - c) / np.linalg.norm(A - c); pA = math.atan2(d[2], d[1]); xA = d[0]; pts = [A]
             for t in np.linspace(.09, .95, 9):
                 f = lerp(pA, pT, t); x = np.interp(t, [0, .25, .5, .8, 1], [xA, xA * 1.10 + part * np.sign(xA), xA * 1.02, xA * .55, dT[0] + xA * .10]); k = math.sqrt(max(.05, 1 - x * x)); dd = V3(x, math.cos(f) * k, math.sin(f) * k); rr = s.rad(c, dd, s.body_bvh, .2); pts.append(c + dd * (rr + off * (.94 + .30 * r.rand()) * min(1, .55 + t * 3)))
-            pts.append(T); cc, _ = path(pts, 14); L.append(strand(cc, [w * f * (.8 + .4 * r.rand()) for f in (.12, .42, .78, .98, 1.05, 1.05, 1, .98, .95, .88, .78, .66, .52, .4)], 4, A - c, .26, r))
+            pts.append(T); cc, _ = path(pts, 14); g_ = r.choice([.6, .9, 1.25, 1.8], p=[.28, .30, .27, .15]); L.append(strand(cc, [w * g_ * f * (.8 + .4 * r.rand()) for f in (.12, .42, .78, .98, 1.05, 1.05, 1, .98, .95, .88, .78, .66, .52, .4)], 4, A - c, .26, r))
         return s.addhair(L, slot, name)
     def sagegami(s, slot, tie, h=.33, L=.46, w=.030, n=30, seed=4, tie2=True):
         """the way a woman wore her hair in 1580: gathered low at the nape and left to fall down the back (piled up hair is a century younger)"""

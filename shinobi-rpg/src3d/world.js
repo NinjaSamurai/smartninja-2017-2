@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mat, depthMat, U } from './glsl.js'; import { Ground, GU } from './ground.js';
 export const TILE = 1.6;
 const V = THREE.Vector3;
-export const WU = { uShZ: { value: -1e9 }, uHgt: { value: null }, uMisc: { value: null }, uMap: { value: new THREE.Vector4() }, uG: { value: null }, uGn: { value: null }, uB: { value: null }, uBn: { value: null }, uFol: { value: null }, uFoln: { value: null }, uWat: { value: null },
+export const WU = { uRf: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uRk: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWin: { value: 0 }, uShZ: { value: -1e9 }, uHgt: { value: null }, uMisc: { value: null }, uMap: { value: new THREE.Vector4() }, uG: { value: null }, uGn: { value: null }, uB: { value: null }, uBn: { value: null }, uFol: { value: null }, uFoln: { value: null }, uWat: { value: null },
   uSeason: { value: new THREE.Vector4(1, 1, 1, 0) }, uGrassA: { value: new THREE.Color('#2c3a14') }, uGrassB: { value: new THREE.Color('#8a8a3c') }, uMoss: { value: new THREE.Vector4(.16, .20, .07, .6) }, uWater: { value: new THREE.Vector4(-.2, 0, 0, 1) }, uWaterC: { value: new THREE.Color('#0d2b2a') }, uWaterK: { value: new THREE.Vector3(3.2, 1.6, 1.5) }, uLay: { value: new Int32Array(8) }, uLayS: { value: new Float32Array(8) }, uW0: { value: null }, uW1: { value: null }, uSign: { value: null }, uFall: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeaf: { value: null }, uLeafA: { value: new THREE.Color(.30, .035, .012) }, uLeafB: { value: new THREE.Color(.42, .19, .03) }, uGlow: { value: 1.5 } };
 const MAPF = `uniform sampler2D uHgt,uMisc; uniform vec4 uMap; vec2 muv(vec2 p){return (p-uMap.xy)*uMap.zw;}\n`;
 /* ------------------------------------------------ terrain */
@@ -78,10 +78,10 @@ void main(){ vec3 vP,vN; float vA; // aB: blade offset from its tuft (xy), rando
   vec4 hh=fract(sin(vec4(dot(aO,vec2(12.98,78.23)),dot(aO,vec2(39.34,11.13)),dot(aO,vec2(73.15,52.23)),dot(aO,vec2(9.15,83.15))))*43758.545); vec2 k0=aK.xy-.5*uGS,b0=aB.xy; if(hh.x>.5){ k0=k0.yx; b0=b0.yx; } if(hh.y>.5){ k0.x=-k0.x; b0.x=-b0.x; } if(hh.z>.5){ k0.y=-k0.y; b0.y=-b0.y; }
   vec2 kc=aO+.5*uGS+k0; vec4 mk=texture(uMisc,muv(kc)); float cl=textureLod(uNoise,kc*.09,0.).g, c2=textureLod(uNoise,kc*.31,0.).b, c3=textureLod(uNoise,kc*.047+.3,0.).g; float kr=fract(aK.z+hh.w); float dens=mk.g; float lush=smoothstep(.34,.66,cl*.6+c2*.4); float keep=step(kr*.92+.03,dens*(.66+.75*lush)); if(keep<.5){ vC=vec3(0.); gl_Position=vec4(0.,0.,-9.,1.); return; } float tall=mk.b;
   vec2 r=kc+b0*mix(.7,1.35,lush); float ts=aK.w; float h=uGH*mix((.42+.95*lush*ts)*(.62+.62*aB.w),2.3+.9*aB.w,tall*step(.5,fract(aB.z*37.)))*(.6+.4*dens)*keep; float y=textureLod(uHgt,muv(r),0.).r-.01; float t=position.y;
-  float an=aB.z*39.+aB.w*13.; vec2 od=b0/(length(b0)+.03); vec2 f=normalize(od*.9+vec2(cos(an),sin(an))*.55+vec2(.35,.1)); vec3 base=vec3(r.x,y,r.y); vec3 w=windAt(base); vec2 ln=f*(.30+.55*aB.w)*h+w.xz*h*(.60+.22*sin(uTime*4.3+an*3.+r.x))*.8; 
+  float an=aB.z*39.+aB.w*13.; vec2 od=b0/(length(b0)+.03); vec2 f=normalize(od*.9+vec2(cos(an),sin(an))*.55+vec2(.35,.1)); vec3 base=vec3(r.x,y,r.y); vec3 w=windAt(base); float gb=gustAt(r); w.xz+=uGust.xy*gb*1.9; vec2 ln=f*(.30+.55*aB.w)*h+w.xz*h*(.60+.22*sin(uTime*4.3+an*3.+r.x))*.8; 
   for(int i=0;i<6;i++){ vec2 d=r-uBend[i].xy; float l=length(d); float k=uBend[i].w*smoothstep(uBend[i].z,uBend[i].z*.25,l); ln+=d/(l+.02)*k*h*1.1; h*=1.-.55*k; }
   float wd=(.0085+.0085*aB.w)*(1.-t*t*.9)*mix(1.,1.35,tall)*step(.001,h)*uGW; vec2 sf=normalize(vec2(-f.y,f.x)+vec2(.55,0.)*sign(-f.y+.001)); vec3 side=vec3(sf.x,0.,sf.y); vec3 p=base+side*position.x*wd+vec3(ln.x*t*t,h*(t-.22*t*t*length(ln)/max(h,.01)),ln.y*t*t); vP=p; vec3 bn=normalize(vec3(-ln.x,h*1.1,-ln.y)); vN=normalize(mix(vec3(0.,1.,0.),bn+side*position.x*.4,.36)); 
-  float hue=clamp(.5+(cl-.5)*1.5+(c2-.5)*.9+(ts-.8)*.5+(aB.w-.5)*.35,0.,1.); vC=mix(uGrassA,uGrassB,hue)*mix(.42,1.22,t); float dry=smoothstep(.55,.75,c3)*.55+step(.90,fract(aB.w*17.))*.5; vC=mix(vC,vec3(.40,.31,.145)*mix(.35,1.05,t),clamp(dry,0.,.75)); vA=mk.r*mix(.40,1.,t); { Surf s=surf(); s.alb=vC; s.n=normalize(vN); s.gn=vec3(0.,1.,0.); s.rough=.7; s.spec=.22; s.ao=vA; s.sss=.8; s.sssc=vec3(1.,1.,.5); float um=length(vec3(uShM[0][0],uShM[1][0],uShM[2][0])); float sh=shadeSoft((base+vec3(0.,.10,0.)),um*.055)*cloudAt((base+vec3(0.,.10,0.)).xz); vec3 c=sunlit(s,normalize(uCam-vP),sh)+vC*lamps(vP,vec3(0.,1.,0.),.4)*mix(1.,vA,.5); vC=fog(c,vP); } gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`.replace('uniform float uGH,uGS;', 'uniform float uGH,uGS,uGW;');
+  float hue=clamp(.5+(cl-.5)*1.5+(c2-.5)*.9+(ts-.8)*.5+(aB.w-.5)*.35,0.,1.); vC=mix(uGrassA,uGrassB,hue)*mix(.42,1.22,t); float dry=smoothstep(.55,.75,c3)*.55+step(.90,fract(aB.w*17.))*.5; vC=mix(vC,vec3(.40,.31,.145)*mix(.35,1.05,t),clamp(dry,0.,.75)); vC=mix(vC,vC*1.5+vec3(.035,.04,.022),gb*t); vA=mk.r*mix(.40,1.,t); { Surf s=surf(); s.alb=vC; s.n=normalize(vN); s.gn=vec3(0.,1.,0.); s.rough=.7; s.spec=.22; s.ao=vA; s.sss=.8; s.sssc=vec3(1.,1.,.5); float um=length(vec3(uShM[0][0],uShM[1][0],uShM[2][0])); float sh=shadeSoft((base+vec3(0.,.10,0.)),um*.055)*cloudAt((base+vec3(0.,.10,0.)).xz); vec3 c=sunlit(s,normalize(uCam-vP),sh)+vC*lamps(vP,vec3(0.,1.,0.),.4)*mix(1.,vA,.5); vC=fog(c,vP); } gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`.replace('uniform float uGH,uGS;', 'uniform float uGH,uGS,uGW;');
 // fallen leaves and petals
 const litV = MAPF + `in vec3 position; in vec4 aB; in vec2 aO; out vec3 vC; uniform sampler2D uLeaf; uniform vec3 uLeafA,uLeafB; uniform float uGS,uLS;
 void main(){ vec3 vP,vN; float vA; vec4 hh=fract(sin(vec4(dot(aO,vec2(12.98,78.23)),dot(aO,vec2(39.34,11.13)),dot(aO,vec2(73.15,52.23)),dot(aO,vec2(9.15,83.15))))*43758.545); vec2 k0=aB.xy-.5*uGS; if(hh.x>.5) k0=k0.yx; if(hh.y>.5) k0.x=-k0.x; if(hh.z>.5) k0.y=-k0.y; vec2 r=aO+.5*uGS+k0; float kr=fract(aB.z+hh.w); float d=textureLod(uLeaf,muv(r),0.).r; float keep=step(kr+.02,d); if(keep<.5){ vC=vec3(0.); gl_Position=vec4(0.,0.,-9.,1.); return; } vec4 mk=texture(uMisc,muv(r)); float an=aB.w*39.+kr*17.; float q=fract(aB.w*7.3+hh.x);
@@ -115,7 +115,7 @@ export const archV = `in vec3 position; in vec3 normal; in vec2 uv; in vec4 colo
 #ifdef INST
 in mat4 aX; in vec4 aT;
 #endif
-out vec3 vP; out vec3 vN; out vec2 vU; out vec4 vC; flat out vec3 vM; out float vE; out float vH;
+uniform float uWin; out vec3 vP; out vec3 vN; out vec2 vU; out vec4 vC; flat out vec3 vM; out float vE; out float vH;
 void main(){ vec3 p=position,n=normal; vH=p.y; vE=0.;
 #ifdef INST
   p=(aX*vec4(p,1.)).xyz; n=mat3(aX)*n; vE=aT.w; vC=vec4(color.rgb*aT.rgb,color.a);
@@ -123,14 +123,19 @@ void main(){ vec3 p=position,n=normal; vH=p.y; vE=0.;
   vC=color;
 #endif
   if(aM.w>0.&&aM.w<200.){ vec3 w=windAt(p); float k=aM.w/100.; p.xz+=w.xz*k*.42; p.z+=k*(.05*sin(uTime*2.3+p.x*3.1+p.y*2.)+.02*sin(uTime*5.1+p.x*7.)); p.y+=k*length(w.xz)*.05; }
-  vP=p; vN=n; vU=uv; vM=aM.xyz; vE+=aM.w>=200.?(aM.w-199.)/55.:0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  vP=p; vN=n; vU=uv; vM=aM.xyz; vE+=aM.w==200.?uWin:aM.w>200.?(aM.w-199.)/55.:0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 export const archF = `uniform sampler2DArray uB,uBn; uniform sampler2D uSign,uMisc; uniform float uGlow; uniform vec4 uMap; in vec3 vP; in vec3 vN; in vec2 vU; in vec4 vC; flat in vec3 vM; in float vE; in float vH;
-void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); vec3 a=vec3(1.); vec3 n=N; float r=vM.y/255.,ao=1.; float L=vM.x; if(L<31.5){ float pl=step(abs(L-2.),.4)*3.; vec4 c=texture(uB,vec3(vU,L),pl),q=texture(uBn,vec3(vU,L),pl); a=c.rgb*c.rgb; if(pl>0.) a*=.90+.20*texture(uNoise,vU*2.7).b; n=nmap(N,vP,vU,(q.rg*2.-1.)*.95); r=clamp(q.b*vM.y/128.,.12,1.); ao=q.a; } else if(L<33.5){ vec4 c=texture(uSign,vU); a=c.rgb*c.rgb; } else { vec2 nq=abs(N.y)>.45?vP.xz:abs(N.x)>.6?vP.zy:vP.xy; a*=1.+(texture(uNoise,nq*.55).b-.5)*.36+(texture(uNoise,nq*1.9+.37).g-.5)*.26; } a*=vC.rgb*2.; if(L>=33.5||L<31.5) a*=mix(1.,.86+.28*texture(uNoise,vec2(vP.x+vP.z,vP.y)*.13).g,1.);
+uniform vec4 uRf[2]; uniform vec2 uRk[2];
+void main(){ float lift=0.;
+  #ifndef INST
+  for(int i=0;i<2;i++) if(uRk[i].y>0.&&vP.x>uRf[i].x&&vP.z>uRf[i].y&&vP.x<uRf[i].z&&vP.z<uRf[i].w){ lift=uRk[i].y; if(vP.y>uRk[i].x&&ign(gl_FragCoord.xy)<lift*1.01) discard; } // the whole roof comes off the house he walks behind
+  #endif
+  if(lift<.5) seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); vec3 a=vec3(1.); vec3 n=N; float r=vM.y/255.,ao=1.; float L=vM.x; if(L<31.5){ float pl=step(abs(L-2.),.4)*3.; vec4 c=texture(uB,vec3(vU,L),pl),q=texture(uBn,vec3(vU,L),pl); a=c.rgb*c.rgb; if(pl>0.) a*=.90+.20*texture(uNoise,vU*2.7).b; n=nmap(N,vP,vU,(q.rg*2.-1.)*.95); r=clamp(q.b*vM.y/128.,.12,1.); ao=q.a; } else if(L<33.5){ vec4 c=texture(uSign,vU); a=c.rgb*c.rgb; } else { vec2 nq=abs(N.y)>.45?vP.xz:abs(N.x)>.6?vP.zy:vP.xy; a*=1.+(texture(uNoise,nq*.55).b-.5)*.36+(texture(uNoise,nq*1.9+.37).g-.5)*.26; } a*=vC.rgb*2.; if(L>=33.5||L<31.5) a*=mix(1.,.86+.28*texture(uNoise,vec2(vP.x+vP.z,vP.y)*.13).g,1.);
   #ifndef INST
   float g=smoothstep(.55,.0,vP.y+(texture(uNoise,vP.xz*.6).g-.5)*.5); if(vM.x<31.5&&N.y<.6) a*=mix(vec3(1.),vec3(.62,.60,.52),g*.8); // rising damp and dirt
   #endif
   float wet=uWet*smoothstep(.2,.9,N.y); r=mix(r,.25,wet*.7); a*=1.-.35*wet;
-  Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=max(r,.08); s.metal=vM.z/255.; s.ao=ao*vC.a; s.spec=.8; vec3 c=shade(s,vP,normalize(uCam-vP),1.); if(vE>0.){ float fl=.86+.14*sin(uTime*9.+vP.x*3.+vP.z*2.)*sin(uTime*5.3+vP.z*4.); c+=a*vec3(1.,.60,.26)*vE*fl*uGlow; } oCol=vec4(fog(c,vP),gMark); }`;
+  Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=max(r,.08); s.metal=vM.z/255.; s.ao=ao*vC.a; s.spec=.8; vec3 c=shade(s,vP,normalize(uCam-vP),1.); c+=a*(uHor*.55+uSky*.35+uSunCol*.05)*lift*ao*vC.a; if(vE>0.){ float fl=.86+.14*sin(uTime*9.+vP.x*3.+vP.z*2.)*sin(uTime*5.3+vP.z*4.); c+=a*vec3(1.,.60,.26)*vE*fl*uGlow; } oCol=vec4(fog(c,vP),gMark); }`;
 export class World {
   constructor(eng) { this.e = eng; this.scene = new THREE.Group(); this.shs = [0, 1, 2].map(() => { const q = new THREE.Scene(); q.matrixWorldAutoUpdate = false; q.userData.n = 0; return q; }); this.groups = []; this.mats = {}; this.flora = eng.flora; }
   hAt(x, z) { // metres
@@ -138,7 +143,7 @@ export class World {
     return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v;
   }
   build(pk) {
-    this.dispose(); this.pk = pk; const m = this.map = pk.meta.map, e = this.e; WU.uSeason.value.w = m.id === 'spring' ? 1 : 0; WU.uShZ.value = { castle: 33.2 * TILE, fortress: 14 * TILE }[m.id] || -1e9; const [nx, ny] = m.grid, [W, H] = m.fine; this.nx = nx; this.ny = ny; const q = pk.arr(pk.meta.hgt), [lo, hi] = m.hr; const h = this.hf = new Float32Array(nx * ny); for (let i = 0; i < h.length; i++) h[i] = lo + q[i] / 65535 * (hi - lo); const qw = pk.arr(pk.meta.wlk), [l2, h2] = m.wr, wf = this.wf = new Float32Array(nx * ny); for (let i = 0; i < wf.length; i++) wf[i] = l2 + qw[i] / 65535 * (h2 - l2);
+    this.dispose(); this.pk = pk; const m = this.map = pk.meta.map, e = this.e; WU.uSeason.value.w = m.id === 'spring' ? 1 : 0; WU.uShZ.value = { castle: 33.2 * TILE, fortress: 14 * TILE }[m.id] || -1e9; U.uShP.value.w = WU.uShZ.value; this.rfI = null; for (const q of WU.uRk.value) q.set(0, 0); const [nx, ny] = m.grid, [W, H] = m.fine; this.nx = nx; this.ny = ny; const q = pk.arr(pk.meta.hgt), [lo, hi] = m.hr; const h = this.hf = new Float32Array(nx * ny); for (let i = 0; i < h.length; i++) h[i] = lo + q[i] / 65535 * (hi - lo); const qw = pk.arr(pk.meta.wlk), [l2, h2] = m.wr, wf = this.wf = new Float32Array(nx * ny); for (let i = 0; i < wf.length; i++) wf[i] = l2 + qw[i] / 65535 * (h2 - l2);
     const o = -m.margin * TILE; WU.uMap.value.set(o, o, 1 / (W * .2), 1 / (H * .2));
     const hh = new Uint16Array(nx * ny); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(h[i]);
     const T = (d, w, hgt, f, t) => { const x = new THREE.DataTexture(d, w, hgt, f, t); x.minFilter = x.magFilter = THREE.LinearFilter; x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; x.needsUpdate = true; this.tex.push(x); return x; }; this.tex = [];
@@ -180,6 +185,14 @@ export class World {
     for (const G of [this.gr, this.lt]) { if (!G) continue; const S = G.S; let k = 0; const cx = Math.round(c.x / S), cz = Math.round(c.z / S), nx = G.nx, nz = G.nz; for (let j = -nz; j <= nz; j++) for (let i = -nx; i <= nx; i++) { const x = (cx + i) * S, z = (cz + j) * S; s.center.set(x + S / 2, this.hAt(x + S / 2, z + S / 2), z + S / 2); s.radius = S; if (!fr.intersectsSphere(s)) continue; if (!(G === this.gr ? this.hasGrass(x, z, S) : this.hasLeaf(x, z, S))) continue; G.o.array[k * 2] = x; G.o.array[k * 2 + 1] = z; k++; if (k >= G.max) break; } G.ig.instanceCount = k; G.o.needsUpdate = true; }
   }
   // crowns that stand between the lens and somebody thin out as a whole, leaf by leaf, and grow back afterwards. T: [x, y, z, weight, ...]
+  /* which house hides the hero: its roof is lifted off as one piece, and put back when he comes out */
+  lift(on, x, y, z, cam, dt, snap) {
+    const R = this.pk && this.pk.meta.roofs; if (!R) return; const F = WU.uRf.value, Kk = WU.uRk.value; let hit = -1;
+    if (on) for (let i = 0; i < R.length && hit < 0; i++) { const r = R[i], hy = r[4] + 1.9; for (const [x0, z0, x1, z1, y0, y1] of [[r[0] + .5, r[1] + .5, r[2] - .5, r[3] - .5, r[4] + 1.25, hy], [r[0] + 1.1, r[1] + 1.1, r[2] - 1.1, r[3] - 1.1, 0, r[4] + 1.4]]) { let a = 0, b = 1; const seg = (p, d, lo, hi) => { if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) a = 2; return; } const u = (lo - p) / d, v = (hi - p) / d; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); }; seg(x, cam.x - x, x0, x1); seg(y, cam.y - y, y0, y1); seg(z, cam.z - z, z0, z1); if (a <= b) { hit = i; break; } } }
+    if (hit < 0) this.rfT = Math.max(0, (this.rfT || 0) - dt); else this.rfT = .35;
+    for (let q = 0; q < 2; q++) { const cur = this.rfI && this.rfI[q], want = cur != null && cur >= 0 && (cur === hit || hit < 0 && this.rfT > 0 && cur === this.rfH) ? 1 : 0; let k = Kk[q].y + (want ? 1 : -1) * dt * 4.5; k = snap ? want : Math.min(1, Math.max(0, k)); Kk[q].y = k; }
+    this.rfI = this.rfI || [-1, -1]; if (hit >= 0) { this.rfH = hit; if (!this.rfI.includes(hit)) { const q = Kk[0].y <= Kk[1].y ? 0 : 1, r = R[hit]; this.rfI[q] = hit; F[q].set(r[0], r[1], r[2], r[3]); Kk[q].set(r[4], snap ? 1 : 0); } }
+  }
   fade(T, cam, dt, snap) {
     for (const p of this.sp) { if (!p.tree) continue; let ch = 0; const a = p.src; for (let k = 0; k < p.k; k++) { const i = p.ix[k], o = i * 8, sc = a[o + 4], H = p.h * sc, R = p.r * sc, bx = a[o], by = a[o + 1], bz = a[o + 2]; let want = 0;
       for (let t = 0; t < T.length; t += 4) { const tx = T[t], ty = T[t + 1], tz = T[t + 2], dy = cam.y - ty; const s0 = Math.max(.02, (by + H * .16 - ty) / dy), s1 = Math.min(1, (by + H - ty) / dy); if (s1 <= s0) continue; const ax = tx + (cam.x - tx) * s0, az = tz + (cam.z - tz) * s0, ex = (cam.x - tx) * (s1 - s0), ez = (cam.z - tz) * (s1 - s0); const q = Math.min(1, Math.max(0, ((bx - ax) * ex + (bz - az) * ez) / (ex * ex + ez * ez + 1e-6))); const d = Math.hypot(bx - ax - ex * q, bz - az - ez * q), r1 = R * .98 + .75 + (p.fd[i] > .5 ? .55 : 0); if (d < r1 && T[t + 3] > .3) { want = 1; break; } } // a crown is either there or gone: half a crown looks like litter hanging in the air

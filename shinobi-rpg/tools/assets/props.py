@@ -240,4 +240,26 @@ for k in range(46):     # the cord: three strands of undyed and red cloth
     y0 = 2.22 - k * .030
     for j in range(3): a0, a1 = k * .42 + j * 2.094, (k + 1) * .42 + j * 2.094; sw = lambda q: .02 * math.sin(q * .05); g.cyl((math.cos(a0) * .020 + sw(k), y0, .62 + math.sin(a0) * .020), (math.cos(a1) * .020 + sw(k + 1), y0 - .032, .62 + math.sin(a1) * .020), .019, .019, 6, 'flat', caps=False, tint=((.50, .09, .07), (.72, .68, .58), (.72, .68, .58))[j], rough=.95)
 g.lathe([(0, 0), (.055, .004), (.050, .10), (.032, .15), (0, .155)], (.02, .72, .62), 10, 'flat', tint=(.50, .09, .07), rough=.95); out('shrine', g, False)
+g = G(231)     # tenbinbo: a springy pole over one shoulder, a bucket at each end. The origin is where it rests on the shoulder, the pole runs along z
+zs = np.linspace(-.98, .98, 13); py = lambda z: -.075 * (abs(z) / .98) ** 2
+for a, b in zip(zs[:-1], zs[1:]): g.beam((0, py(a), a), (0, py(b), b), .052, .026, 'flat', tint=(.40, .27, .13), rough=.5)
+for m in (-1, 1):
+    z = m * .93; y0 = -1.17; r = .165; H = .30
+    for q in (-1, 1): g.cyl((0, py(z) - .01, z), (q * r * .92, y0 + H + .06, z), .007, n=5, lay='flat', tint=(.44, .36, .20), rough=.95)
+    g.cyl((-r * .95, y0 + H + .06, z), (r * .95, y0 + H + .06, z), .013, n=6, lay='cedar', tint=(.9, .75, .55)); [g.box((q * r * .94, y0 + H - .01, z), (.022, .16, .05), 'cedar', .003, tint=(1.0, .85, .62), grain=1) for q in (-1, 1)]
+    g.lathe([(0, .012), (r * .86, .0), (r, H), (r * .90, H + .002), (r * .84, H - .05), (0, H - .055)], (0, y0, z), 22, 'cedar', tint=(1.15, .98, .74)); [g.cyl((0, y0 + yy, z), (0, y0 + yy + .022, z), r * (.862 + .14 * yy / H) + .006, n=22, lay='flat', tint=(.34, .25, .12), rough=.8) for yy in (.045, .20)]
+    g.cyl((0, y0 + H - .052, z), (0, y0 + H - .046, z), r * .85, n=22, lay='flat', tint=(.10, .12, .115), rough=.08)
+out('yoke', g, False)
+g = G(232)     # komedawara, a rice bale of plaited straw. Its axis runs along x through the origin
+g.push(0, 0, 0, 0); L, R_ = .33, .185
+sh = lambda t: R_ * (1 - .16 * abs(t) ** 6)
+def bl(u, v): a = u * 2 * math.pi; t = v * 2 - 1; q = sh(t) * (1 + .018 * np.sin(a * 34) + .012 * np.sin(t * 60 + a * 3)); return np.stack([t * L, np.cos(a) * q, np.sin(a) * q], -1)
+g.grid(bl, 60, 22, 'thatch', flip=True, tint=(1.75, 1.45, .92), uv=lambda u, v: (u * 3, v * 1.2)); 
+for m in (-1, 1): g.grid(lambda u, v, m=m: np.stack([m * (L + .018 * np.cos(v * 1.57) + .02 * np.sin(v * 9) * v), np.cos(u * 6.2832 * m) * sh(1) * v, np.sin(u * 6.2832 * m) * sh(1) * v], -1), 40, 8, 'thatch', flip=True, tint=(1.55, 1.28, .80))
+for x in (-.24, -.12, 0, .12, .24):
+    for j in range(24): a0, a1 = j / 24 * 6.2832, (j + 1) / 24 * 6.2832; q = sh(x / L) + .012; g.cyl((x, math.cos(a0) * q, math.sin(a0) * q), (x, math.cos(a1) * q, math.sin(a1) * q), .0105, n=5, lay='flat', caps=False, tint=(.46, .36, .18), rough=.95)
+out('bale', g, False)
+g = G(233)     # half a billet of firewood, standing. The split face looks towards -z, the bark towards +z
+g.grid(lambda u, v: np.stack([np.cos(u * math.pi) * .088, v * .30, np.sin(u * math.pi) * .088], -1), 12, 3, 'cedar', flip=True, tint=(.46, .32, .22))
+g.quad((.088, 0, 0), (-.088, 0, 0), (-.088, .30, 0), (.088, .30, 0), 'cedar', tint=(1.7, 1.35, .90)); g.grid(lambda u, v: np.stack([np.cos(u * math.pi) * .088 * v, np.full_like(u, .30), np.sin(u * math.pi) * .088 * v], -1), 12, 2, 'flat', flip=False, tint=(.60, .44, .25), rough=.9); out('half', g, False)
 pk.write(f'{O}/props.kgp'); print('\n', os.path.getsize(f'{O}/props.kgp') // 1024, 'KB')

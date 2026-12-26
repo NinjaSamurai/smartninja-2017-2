@@ -94,8 +94,10 @@ def gun():
 def tanto(): b = Bag(); V, F = blade(.26, .026, .020, .007, .004, .050, 10, .04); b.add(V, F, 'metal', 16, hamon, True); tsuka(b, -.09, wrapn=5); tsuba(b, .046, .026); return b
 def broom(): b = Bag(); pole(b, -.55, .55, .012); vf = [sweep([(0, -.52, 0), (math.sin(a) * .03, -.66, math.cos(a) * .02), (math.sin(a) * .09 * q, -.92, math.cos(a) * .045 * q)], [.006, .010, .004], 4) for a in np.linspace(0, TAU, 14) for q in (.5, 1)]; V, F = merge(*vf); b.add(V, F, 'straw', 18); return b
 def hammer(): b = Bag(); pole(b, -.12, .24, .013); V, F = lathe([(0, -.07), (.026, -.07), (.030, -.062), (.026, -.03), (.026, .03), (.032, .066), (.028, .075), (0, .075)], 8); V = np.c_[V[:, 0], V[:, 2] + .24, V[:, 1]]; b.add(V, F[::1], 'metal', 17, (.5, .5, .5)); return b
+def axe():
+    b = Bag(); pole(b, -.30, .46, .0135); V, F = sweep([(0, .43, -.040), (0, .43, .02), (0, .428, .075), (0, .425, .135)], [.016, .017, .011, .002], 6, up=[0, 1, 0], flat=1.0); V[:, 1] = .43 + (V[:, 1] - .43) * np.interp(V[:, 2], [-.04, .02, .135], [1.4, 1.5, 9]); b.add(V, F, 'metal', 16, (.9, .9, .9), True); return b
 def noh(): return None
-ALL = dict(nin=nin, nins=nins, kat=kat, kats=kats, nodachi=nodachi, spear=spear, naginata=naginata, staff=staff, kama=kama, weight=weight, kanabo=kanabo, gun=gun, tanto=tanto, broom=broom, hammer=hammer)
+ALL = dict(nin=nin, nins=nins, kat=kat, kats=kats, nodachi=nodachi, spear=spear, naginata=naginata, staff=staff, kama=kama, weight=weight, kanabo=kanabo, gun=gun, tanto=tanto, broom=broom, hammer=hammer, axe=axe)
 if __name__ == '__main__':
     import sys; reset(); out = {}
     for k, f in ALL.items(): d = f().build(); np.savez_compressed(f'{sys.argv[1]}/w_{k}.npz', **d); out[k] = d; print(k, len(d['P']), len(d['I']), end=' | ')

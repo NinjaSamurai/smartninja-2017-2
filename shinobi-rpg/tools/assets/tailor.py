@@ -172,6 +172,7 @@ class Char:
             nT = T; uv = getattr(p, 'UV', None); fc = uv is not None; hr = getattr(p, 'hair', False)
             if fc: uv = uv(V) if callable(uv) else uv; mm[:, 3] = (131 if getattr(p, 'hang', False) else 130) if hr else 128
             if p.name == 'eye': mm[:, 3] = 129
+            if hr and getattr(p, 'edge', None) is not None: mm[:, 3] = 132; mm[:, 2] = np.clip(p.edge(V), 0, 1) * 255      # how far inside the hairline: the shader frays the border with it
             out['P'].append(V); out['N'].append(N); out['L'].append((uv[:, [0, 0, 0]] * 0 + .5 if hr else np.c_[uv, uv[:, :1] * 0 + .5]) if fc else np.clip(c * .5, 0, 1)); out['C'].append(np.c_[pack_uv(uv) if fc else c * 0.5, ao]); out['M'].append(mm); out['W'].append(Q); out['J'].append(J); out['I'].append(nT + k); k += len(V)
         return {a: np.concatenate(b) for a, b in out.items()}
     def write(s, pk, name, **kw):

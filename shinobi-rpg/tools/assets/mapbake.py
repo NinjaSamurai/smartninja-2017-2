@@ -1,6 +1,6 @@
 """Bakes one tile map into a real landscape: heightfield, splat weights, vegetation, props, buildings, sky-visibility.
 usage: mapbake.py maps.json outDir id..."""
-import numpy as np, json, sys, math, os, time
+import re, numpy as np, json, sys, math, os, time
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from pack import Pack
@@ -37,7 +37,7 @@ class Baker:
         s.tg = tg
         s.up = lambda m: np.kron(m, np.ones((SUB, SUB)))
         s.lvl = (lambda y: 1.2 if y < 14 else 0. if y >= 16 else 1.2 * (16 - y) / 2) if mid == 'castle' else (lambda y: 0.)
-        s.fall = []; s.inst = {}; s.props = []; s.lights = []; s.emit = []; s.occ = []   # occ: spheres approximating crowns for AO
+        s.fall = []; s.inst = {}; s.props = []; s.lights = []; s.emit = []; s.occ = []; s.roofs = []   # occ: spheres approximating crowns for AO
     def noise(s, scale, seed=0, oct=3):
         """fbm in ~[-1,1]; scale in metres"""
         o = np.zeros((s.H, s.W)); a = 1; r = np.random.RandomState(s.th['seed'] * 100 + seed); t = 0
@@ -96,7 +96,7 @@ class Baker:
         wl = th['wood']; k = ss(-.2, .8, n1 - .3 * n2); add(wl[0], wood * (1 - cover) * (1 - k * .75)); add(wl[-1], wood * (1 - cover) * k * .75)
         edge = np.clip(1 - np.abs(path_ - .5) * 2, 0, 1); p2 = th.get('path2', 'mud'); v = ss(-.15, .8, n2 * .8 + n1 * .5) * .75; add(th['path'], path_ * (1 - .35 * edge) * (1 - v) + edge * .15); add(p2, path_ * (1 - .35 * edge) * v + edge * .10); 
         if s.id in ('town', 'village', 'pass', 'fortress', 'otogi'):      # bare earth where feet pass every day: doorsteps, the well, between the houses
-            near = nd.gaussian_filter(s.up((np.isin(s.t, list('HRDuKt')) | (nd.binary_dilation(np.isin(s.t, list('D')), iterations=2))) * 1.), 1.5 / CELL); yard = ss(.10, .42, near + .16 * s.noise(1.5, 73) + .05 * s.noise(.5, 74)) * (1 - path_) * (.85 if s.id == 'town' else .5); base = base * (1 - yard); [W.__setitem__(k_, W[k_] * (1 - yard)) for k_ in (b0, b1, b2) if k_ in W]; add(th['path'], yard * .62); add('mud', yard * .38); s.yard = yard
+            near = nd.gaussian_filter(s.up((np.isin(s.t, list('HRDuKt')) | (nd.binary_dilation(np.isin(s.t, list('D')), iterations=2))) * 1.), 1.5 / CELL); yard = ss(.10, .42, near + .16 * s.noise(1.5, 73) + .05 * s.noise(.5, 74)) * (1 - path_) * (.85 if s.id == 'town' else .5); yard = s.trodden(yard, path_) if s.id == 'town' else yard; base = base * (1 - yard); [W.__setitem__(k_, W[k_] * (1 - yard)) for k_ in (b0, b1, b2) if k_ in W]; add(th['path'], yard * .62); add('mud', yard * .38); s.yard = yard
         rt = s.ruts(path_); add('mud', path_ * rt * 1.6)
         if 'leaves' in W: add('leaves', path_ * ss(.35, 1.0, n1 + .4 * n2) * .8)
         if burn.max() > 0: add('burn', burn)
@@ -112,6 +112,11 @@ class Baker:
         order = sorted(W, key=lambda k: -W[k].sum())[:8]; tot = sum(W[k] for k in order) + 1e-6; s.layers = order; s.wt = np.stack([W[k] / tot for k in order] + [np.zeros_like(n1)] * (8 - len(order)), -1); s.path_ = path_
         # grass density: off paths, off stone, thinner under trees and near water edge
         g = th['grass'] * (1 - ss(.22, .80, path_ + .22 * s.noise(.5, 15, 2))) * (1 - np.clip(burn * 1.3 + grav + stone * (2 if s.id != 'fortress' else .72) + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); vg = ss(.05, .3, path_) * (1 - ss(.75, 1.0, path_)); weed = ss(.35, 1.0, s.noise(.8, 16, 2)); g = np.maximum(g, th['grass'] * weed * (vg * .75 + .16 * path_) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1))); g = g * (1 - .92 * ss(.15, .75, getattr(s, 'yard', 0) * np.ones_like(g))); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up((ins_ := np.isin(s.t, list('tUCKX')) & (s.id == 'castle')) * 1.) + up(s.mask('FeqncDG#HRC' + ('' if s.id == 'fortress' else 'S'))), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
+    def trodden(s, yard, path_):
+        """a market town in the dry weeks: earth from wall to wall, grass only where nobody has a reason to walk"""
+        X, Z = np.meshgrid((np.arange(s.W) + .5) * CELL / T - M, (np.arange(s.H) + .5) * CELL / T - M); n = .9 * s.noise(2.6, 75) + .45 * s.noise(.8, 76); box = lambda x0, z0, x1, z1: np.minimum.reduce([X - x0, x1 - X, Z - z0, z1 - Z])
+        k = ss(-.4, 1.3, np.maximum(box(3.2, 4.2, 36.6, 19.2), box(18.0, .6, 24.4, 27)) - .55 + n); k *= 1 - ss(-.2, .7, np.maximum(box(3.2, 18.8, 9.8, 24.2), box(25.2, 19.8, 36.4, 24.2)) + .3 * n)
+        return np.maximum(yard, k * (1 - path_) * .96)
     # ---------------------------------------------------------------- vegetation
     def hat(s, x, z): return float(nd.map_coordinates(s.hgt, [[(z / T + M) * SUB - .5], [(x / T + M) * SUB - .5]], order=1, mode='nearest')[0])
     def smp(s, a, x, z): return a[min(max(int((z / T + M) * SUB), 0), s.H - 1), min(max(int((x / T + M) * SUB), 0), s.W - 1)]
@@ -154,7 +159,7 @@ class Baker:
         if th['grass'] > 0:
             ed = np.clip(1 - np.abs(s.wood - .5) * 2, 0, 1)
             lone = .035 if s.id in ('town', 'village', 'spring') else .07      # clearings stay mostly open; stones gather along the wood's edge in families
-            for x, z in s.poisson('TPb.f"', .85, 10, allow=lambda x, z: r.rand() < lone + .78 * s.smp(ed, x, z) and s.smp(s.path_, x, z) < .15 and s.smp(s.ws, x, z) < .1):
+            for x, z in s.poisson('TPb.f"', .85, 10, allow=lambda x, z: r.rand() < lone + .78 * s.smp(ed, x, z) and s.smp(s.path_, x, z) < .15 and (s.id != 'town' or s.smp(s.yard, x, z) < .45) and s.smp(s.ws, x, z) < .1):
                 q = r.rand(); ek = s.smp(ed, x, z)
                 if q >= .80 and ek > .3:
                     k_ = r.uniform(.4, .8); s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .08, sc=k_)
@@ -199,7 +204,7 @@ class Baker:
         lf = np.zeros((s.H, s.W)); zz, xx = (np.arange(s.H) + .5) * CELL - M * T, (np.arange(s.W) + .5) * CELL - M * T
         for x, z, R in s.fall: lf += R / 1.9 * np.outer(np.exp(-((zz - z - .5) / (R * 1.15)) ** 2), np.exp(-((xx - x - .8) / (R * 1.35)) ** 2))
         lf = np.clip(lf, 0, 1.2) * (.45 + .9 * ss(-.4, .9, s.noise(1.1, 21))) + (.10 * ss(.2, 1, s.noise(2.5, 22)) if s.fall else 0); lf *= 1 - np.clip(nd.gaussian_filter(s.up(s.mask('HR#cFenDG=')), 1) * 1.5 + s.ws * 3, 0, 1); e['leaf'] = pk.arr(np.round(np.clip(lf, 0, 1)[::2, ::2] * 255), 'u1')
-        e['inst'] = {k: [pk.arr(np.array(v, np.float32), 'f4', 8), len(v)] for k, v in s.inst.items()}; e['lights'] = s.lights; e['fall'] = getattr(s, 'fallr', None); e['emit'] = s.emit; e['props'] = s.props
+        e['inst'] = {k: [pk.arr(np.array(v, np.float32), 'f4', 8), len(v)] for k, v in s.inst.items()}; e['lights'] = s.lights; e['fall'] = getattr(s, 'fallr', None); e['emit'] = s.emit; e['props'] = s.props; e['roofs'] = s.roofs
         if getattr(s, 'static', None): s.static(pk)
         os.makedirs(out, exist_ok=True); pk.write(f'{out}/{s.id}.kgp'); print(s.id, 'layers', s.layers, 'inst', {k: len(v) for k, v in s.inst.items()}, os.path.getsize(f'{out}/{s.id}.kgp') // 1024, 'KB')
 def bake(mid, rows, out):
@@ -207,4 +212,4 @@ def bake(mid, rows, out):
     import arch; ex = arch.dress(b)
     b.ao(ex); b.write(out); print(round(time.time() - t, 1), 's'); return b
 if __name__ == '__main__':
-    M_ = json.load(open(sys.argv[1])); [bake(i, [r.replace('%', 'z') for r in M_[i]['rows']], sys.argv[2]) for i in (sys.argv[3:] or TH)]
+    M_ = json.load(open(sys.argv[1])); [bake(i, [re.sub(r'(.)(%+)', lambda q: q[1] * (1 + len(q[2])), r) for r in M_[i]['rows']], sys.argv[2]) for i in (sys.argv[3:] or TH)]

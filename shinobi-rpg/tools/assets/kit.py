@@ -197,7 +197,7 @@ class Kit(Char):
         r = np.random.RandomState(seed); ph = r.rand(5) * TAU
         def o(u):
             h1, t1 = h[u], th[u] * np.sign(B.V[u, 0]); g = sum(np.sin(t1 * f + ph[i]) for i, f in enumerate((17, 29, 41))) / 3; e = smoothstep(0, .13, h1 - hl_[u]); return (.0012 + off * e) + groove * g * e
-        p = s.shell(k, o, 'hair', slot, budget, 1, 2, None, None, 'hair', None, .002, 0, False); W = np.zeros_like(p.W); W[:, bi['Head']] = 1; p.W = W; p.UV = s.polar(*((math.pi, .93) if shave else tie)); p.hair = True; return p
+        p = s.shell(k, o, 'hair', slot, budget, 1, 2, None, None, 'hair', None, .002, 0, False); W = np.zeros_like(p.W); W[:, bi['Head']] = 1; p.W = W; p.UV = s.polar(*((math.pi, .93) if shave else tie)); p.hair = True; p.edge = lambda V: interp(s.body_bvh, B.V, B.F, np.clip(k, -.02, .06), V) / .020; return p
     def clumps(s, slot, roots, name='clump', n=4, sway=.0, split=1, fine=1.0, W=None):
         """roots: list of (pos, [(dx,dy,dz)...] control offsets, width); split: every clump becomes a few finer ones that part towards the tip"""
         L = []; r = np.random.RandomState(len(roots) + len(name)); ws = []
@@ -215,7 +215,7 @@ class Kit(Char):
             th = lerp(-2.6, 2.6, (i + .5 + r.uniform(-.45, .45)) / n) * spread; h0 = float(s.hairline(np.abs(th), **hl)) + r.uniform(-.004, .045); A = s.onscalp(th, h0, .0015); pts = [A]
             for t in (.2, .42, .65, .86):
                 d = (A - c) * (1 - t) + (T - c) * t; d = d / np.linalg.norm(d); d = d + V3(0, .55 * math.sin(math.pi * t) * (1 if h0 > .5 else .15), 0); d /= np.linalg.norm(d); rr = s.rad(c, d, s.body_bvh, .2); pts.append(c + d * (rr + off * (.92 + .42 * r.rand())))
-            pts.append(T); cc, _ = path(pts, 10); L.append(strand(cc, [w * f * (.8 + .4 * r.rand()) for f in (.10, .38, .72, .95, 1, .95, .85, .7, .55, .4)], 4, A - c, .30, r))
+            pts.append(T); cc, _ = path(pts, 10); g_ = r.choice([.55, .85, 1.25, 1.9], p=[.28, .30, .27, .15]); L.append(strand(cc, [w * g_ * f * (.8 + .4 * r.rand()) for f in (.10, .38, .72, .95, 1, .95, .85, .7, .55, .4)], 4, A - c, .30, r))
         return s.addhair(L, slot, name)
     def hc(s): return s.B.j('head') + V3(0, .075, .012)
     def onscalp(s, th, h, off=.012):

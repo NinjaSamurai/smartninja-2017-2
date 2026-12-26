@@ -28,7 +28,7 @@ function loadMap(id, tx, ty, dir, px, py) {
   G.mapId = id; G.map = m; G.flags['seen_' + id] = 1;
   G.pl = mkPlayer(px != null ? px : tx * 16 + 8, py != null ? py : ty * 16 + 13, dir || G.dir);
   worldEnter(m);
-  for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dirN || n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; }
+  for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dirN || n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; if (n.route) { n.ri = 0; n.rd = 1; if (n.load) n.hold = n.load; } }
   G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0; G.bombs = []; G.hazards = []; G.slides = []; G.gateAnims = []; G.decals = []; G.noises = []; G.swing = null; G.slowmo = 1; G.slowmoT = 0;
   buildLightSources(m);
   m.dyn = {}; m.lit = {}; m.litSeq = 0; applyPersistent(m);
@@ -118,11 +118,16 @@ function faceTo(n) { face(n, G.pl.x - n.px, G.pl.y - n.py); }
 function updateNpcs(dt) {
   for (const n of G.map.npcs) {
     if (!visibleNpc(n)) continue;
-    if (n.mv && (n.mv.res || !G.busy && !UI.stack.length || !n.wander)) {
-      const dx = n.mv.x - n.px, dy = n.mv.y - n.py, d = Math.hypot(dx, dy), s = (n.mv.speed || 40) * dt;
+    if (n.mv && (n.mv.res && !n.route || !G.busy && !UI.stack.length || !n.wander && !n.route)) {
+      const dx = n.mv.x - n.px, dy = n.mv.y - n.py, d = Math.hypot(dx, dy), s = (n.mv.speed || 40) * dt; if (n.route && d > 0) { const ax = G.pl.x - n.px, ay = G.pl.y - n.py, a = Math.hypot(ax, ay); if (a < 24 && ax * dx + ay * dy > a * d * .5) continue; } // he will not walk through you
       n.af += s / 6;
       if (d <= s) { n.px = n.mv.x; n.py = n.mv.y; const r = n.mv.res; n.mv = null; if (r) r(); } else { n.px += dx / d * s; n.py += dy / d * s; face(n, dx, dy); }
       continue;
+    }
+    if (n.route && !G.busy && !UI.stack.length) { // carriers: to the end of their road, a breather, and back again
+      n.wt = (n.wt || 0) - dt; if (n.wt > 0) continue;
+      const r = n.route, i = n.ri || 0, d = n.rd || 1; let j = i + d; if (j < 0 || j >= r.length) { n.rd = -d; n.wt = n.rest || 5; if (n.load) n.hold = d > 0 ? null : n.load; continue; }
+      n.ri = j; n.mv = { x: r[j][0] * 16 + 8, y: r[j][1] * 16 + 13, speed: n.pace || 15, res: () => {} }; continue;
     }
     if (n.wander && !G.busy && !UI.stack.length) {
       n.wt -= dt;
