@@ -101,6 +101,8 @@ function shot(x, y, o) { if (typeof R3 === 'undefined' || !R3.ok) return; R3.cam
 const kneel = (d = .9) => { G.pl.poseA = { c: 'kneel', a: .45, b: 2.3, d, t: 0 }; }, rise = (d = .9) => { G.pl.poseA = { c: 'kneel', a: 2.3, b: .45, d, t: 0, end: 1 }; };
 // put a person beside Ren for a scene (tiles from Ren, kept inside the room)
 function stage(id, dx, dy, o = {}) { const n = npcById(id); if (!n) return null; const p = G.pl; let x = p.x + dx * 16, y = p.y + dy * 16; if (o.box) { x = clamp(x, o.box[0] * 16 + 8, o.box[2] * 16 + 8); y = clamp(y, o.box[1] * 16 + 12, o.box[3] * 16 + 12); } n.px = x; n.py = y; n.x0 = Math.floor(x / 16); n.y0 = Math.floor(y / 16); n.hidden = false; n.pose = o.pose || null; n.dir = o.dir || (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down'); if (o.face !== false) face(p, x - p.x, y - p.y); return n; }
+/* companions take their marks for a scene: Yuki at (yx, yy) and Kuro at (kx, ky), in tiles from the person `id` */
+function beside(id, yx, yy, kx, ky) { const n = npcById(id) || { px: G.pl.x, py: G.pl.y }; for (const c of G.party || []) { const dog = c.kind === 'kuro'; c.x = n.px + (dog ? kx : yx) * 16; c.y = n.py + (dog ? ky : yy) * 16; c.vx = c.vy = 0; face(c, n.px - c.x, n.py - c.y); } }
 function rally() { for (const c of G.party || []) if (c.down) { c.down = false; c.hp = Math.max(c.hp || 1, Math.round((c.maxhp || 10) * .5)); c.t = 0; } }
 async function lootersScene() {
   if (F('looters')) return;
@@ -611,7 +613,9 @@ async function finalScene() {
   await say('Sota', 'My brother was away on some lord\'s errand. My sister ran. Father sold me to pay his debts. Sensei is the only one who came for me.');
   await say('Ren', 'Father died at the gate with his sword in his hand.');
   await say('Gensai', 'He did. At a gate someone had already opened for me.');
-  await say('He smiles, gently, the way a teacher smiles at a slow student.');
+  { const n = npcById('gensai'); if (n) n.poseA = { c: 'arms', a: .1, b: 1.1, d: 1.1 }; }
+  await say('He folds his arms and waits, gently, the way a teacher waits for a slow student.');
+  { const n = npcById('gensai'); if (n) n.poseA = null; }
   await say('Gensai', 'Ask your old man Gonbei who lifted the bar. Ask him what I promised in return.');
   await say('Gensai', 'I promised him the children would live. And look — I kept my word. Here you all are.');
   await think("\"He bites me. Thirty years, and he never once bit me.\" ...Oh, Gonbei.");
@@ -631,7 +635,7 @@ async function finalScene() {
     endWhen: B => B.enemies[0].hp < B.enemies[0].maxhp * 0.5 });
   Music.play('reunion');
   await fadeOut(.3); rally(); G.ents = G.ents.filter(e => e.id !== 'sota' && !e.dead); if (typeof R3 !== 'undefined') R3.snap = true;
-  G.pl.x = clamp(G.pl.x, 11 * 16, 18 * 16); G.pl.y = clamp(G.pl.y, 8 * 16, 11 * 16); stage('sota', .3, -1.5, { box: [10, 6, 19, 11] }); await fadeIn(.4);
+  G.pl.x = clamp(G.pl.x, 11 * 16, 18 * 16); G.pl.y = clamp(G.pl.y, 8 * 16, 11 * 16); stage('sota', .3, -1.5, { box: [10, 6, 19, 11] }); beside('sota', -1.7, .5, 1.5, 1.0); await fadeIn(.4);
   await say('Sota staggers back, chest heaving. You lower your blade.');
   await say('Ren', 'Sota. Look at me. Touch your left ear.');
   await say('Sota', '...?');

@@ -75,6 +75,8 @@ class Baker:
         if (s.t == 'p').any(): b = nd.gaussian_filter(up(s.mask('p')), .12 / CELL); s.pad = b; h = h * (1 - b) + (-.33 + .03 * n3) * b; h += .13 * np.clip(1 - np.abs(b - .5) * 2.4, 0, 1)
         ins = np.isin(s.t, list('tUCKX')) * (s.id == 'castle'); fl = nd.gaussian_filter(np.maximum(up(s.mask('SFeqnDcG#')), up(ins * 1.)), 1.0); h = h * (1 - np.clip(fl * 1.4, 0, 1)); h += .012 * n3 * (1 - np.clip(fl * 2, 0, 1)); 
         lv = np.array([s.lvl((i + .5) / SUB - M) if 0 <= i / SUB - M < s.h else s.lvl(-1 if i / SUB < M else 99) for i in range(s.H)])[:, None]; inside = nd.gaussian_filter(up(s.mask('cFeqntUCKX')), 2) if s.id == 'castle' else 1; h = h + lv * inside; s.hgt = nd.gaussian_filter(h, .7) if not cl.any() else h; s.walkh()
+        if s.id in ('castle', 'fortress'):      # under wooden floors the ground stays well below the boards, so that no moss shows at the foot of a wall
+            rm = np.isin(s.t, list('cFeqntUCKX')) if s.id == 'castle' else np.isin(s.t, list('cFentUCkKX')) & ((np.arange(s.t.shape[0]) - M)[:, None] < 14); rm = nd.maximum_filter(up(rm * 1.), 5) > .5; low = nd.minimum_filter1d(np.repeat(lv, s.W, 1), 7, axis=0) - .14; s.hgt = np.where(rm, np.minimum(s.hgt, low), s.hgt)
     def walkh(s):
         w = s.hgt.copy(); xs = (np.arange(s.W) + .5) * CELL - M * T; zs = (np.arange(s.H) + .5) * CELL - M * T
         import arch

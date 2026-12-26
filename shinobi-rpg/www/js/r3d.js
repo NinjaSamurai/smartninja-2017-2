@@ -28736,6 +28736,8 @@ void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); 
         this.add(g2, tm, td);
       }
       for (const k of pk.meta.static || []) this.add(pk.geo(k), this.m("arch", () => mat({ v: archV, f: archF, u: WU, shq: e.Q.shq, side: DoubleSide })), this.m("archD", () => depthMat({ v: archV, u: WU, side: DoubleSide })), 0, false);
+      this.hi = pk.meta.hi ? this.add(pk.geo("hi"), this.m("archHi", () => mat({ v: archV, f: archF, u: WU, shq: e.Q.shq, side: FrontSide })), null, 0, false) : null;
+      if (this.hi) this.hi.visible = false;
       this.buildFlora(pk);
       WU.uLeaf.value = pk.meta.leaf ? T2(pk.arr(pk.meta.leaf), nx, ny, RedFormat, UnsignedByteType) : null;
       this.buildGrass();
@@ -29530,7 +29532,7 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
     pass: { sun: D(112, 50), sunC: C2("#f4f4e6", 3.6), sky: C2("#aec4d2", 1.45), hor: C2("#b2c2c0", 1.1), gnd: C2("#5c6856", 0.6), fog: C2("#a9bab9", 0.78), fd: [0.011, 0.1, 0.9], cloud: 0.42, rays: 1.1, expo: 1.05, sat: 0.92, con: 1.05, tint: [0.97, 1.01, 1.01], st: [0, 8e-3, 0.012], wind: [0.5, 0.8, 0.5], gA: "#26361a", gB: "#667a3a", moss: [0.06, 0.085, 0.03, 0.7], bloom: 0.5, vig: 0.36, flow: [-1, 0.05, 0.75, 1.25], rap: 0.55, foam: 0.8 },
     fortress: { keep: [-0.17, 0.085, 0.15, 1], sun: D(-118, 44), sunC: C2("#bccbee", 2.3), sky: C2("#4c5f86", 0.74), hor: C2("#565f74", 0.56), gnd: C2("#302b2a", 0.42), fog: C2("#2c3444", 0.3), fd: [0.013, 0.15, 0.7], cloud: 0.4, rays: 0.9, expo: 1.4, sat: 0.96, con: 1.07, tint: [1, 1, 1.03], st: [0, 3e-3, 0.012], wind: [0.7, 0.6, 0.6], gA: "#1a2212", gB: "#4a5230", moss: [0.05, 0.065, 0.03, 0.5], bloom: 0.8, vig: 0.46 },
     castle: { keep: [0.015, 0.165, 0.215, 1], sun: D(-115, 42), sunC: C2("#a8b6e6", 1.1), sky: C2("#7a6a78", 1.15), hor: C2("#8a6450", 1), gnd: C2("#4a2c20", 0.8), fog: C2("#2a1c20", 0.28), fd: [0.012, 0.2, 0.8], cloud: 0, rays: 0.9, expo: 1.35, sat: 1, con: 1.08, tint: [1.03, 0.99, 0.97], st: [0.01, 0, 0.01], wind: [0.5, 0.5, 0.3], gA: "#1a1f12", gB: "#434a2c", moss: [0.07, 0.08, 0.04, 0.4], bloom: 0.85, vig: 0.5 },
-    cave: { sun: D(16, 74), sunC: C2("#cfe2ee", 2.6), holes: 8.2, sky: C2("#587894", 2.1), hor: C2("#44586a", 1.3), gnd: C2("#2a2622", 0.5), fog: C2("#101a24", 0.24), fd: [0.03, 0.25, 0.6], cloud: 0, rays: 1.8, expo: 1.95, sat: 0.95, con: 1.06, tint: [0.98, 1, 1.04], st: [0, 3e-3, 0.01], wind: [0.3, 0.3, 0.06], gA: "#141a10", gB: "#2c3420", moss: [0.05, 0.07, 0.04, 0.25], bloom: 0.9, vig: 0.55, flow: [0.3, 0.2, 0.05, 0.4], rap: 0, wet: 0.6 },
+    cave: { sun: D(16, 74), sunC: C2("#cfe2ee", 2.6), holes: 8.2, sky: C2("#587894", 2.1), hor: C2("#44586a", 1.3), gnd: C2("#2a2622", 0.5), fog: C2("#101a24", 0.24), fd: [0.03, 0.25, 0.6], cloud: 0, rays: 1.8, expo: 2.12, sat: 0.95, con: 1.06, tint: [0.98, 1, 1.04], st: [0, 3e-3, 0.01], wind: [0.3, 0.3, 0.06], gA: "#141a10", gB: "#2c3420", moss: [0.05, 0.07, 0.04, 0.25], bloom: 0.9, vig: 0.55, flow: [0.3, 0.2, 0.05, 0.4], rap: 0, wet: 0.6 },
     spring: { zen: C2("#6f9fd8", 0.95), hz: C2("#ffe6d6", 1.12), sun: D(-115, 42), sunC: C2("#ffe4c4", 5.6), sky: C2("#a6c8f4", 1.5), hor: C2("#f0dce0", 1.15), gnd: C2("#7f8a58", 0.7), fog: C2("#e6d6dc", 0.78), fd: [7e-3, 0.12, 0.8], cloud: 0.25, rays: 0.9, expo: 1, sat: 1.05, con: 1, tint: [1.01, 1, 1], st: [8e-3, 2e-3, 0.012], wind: [0.9, 0.4, 0.45], gA: "#35501a", gB: "#8fae46", moss: [0.09, 0.13, 0.04, 0.5], bloom: 0.55, vig: 0.26, flow: [1, 0.2, 0.2, 0.6], rap: 0, leaf: [[0.62, 0.36, 0.42], [0.74, 0.58, 0.6], 0.021] }
   };
   function applyEnv(e, eng) {
@@ -30632,6 +30634,8 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
     }
   };
   var TS = new Float32Array(6);
+  var CP = [["pelvis", "spine_03", 0.185], ["spine_03", "Head", 0.135], ["thigh_l", "calf_l", 0.115], ["thigh_r", "calf_r", 0.115]];
+  var RC = 7;
   var Ribbon = class {
     constructor(st, col, w, len2, n2, mt, tails) {
       this.st = st;
@@ -30643,21 +30647,21 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       this.p = new Float32Array(N * 3);
       this.o = new Float32Array(N * 3);
       this.init = false;
-      const g2 = this.g = new BufferGeometry(), V4 = N * 3 + 24 * 2;
+      const g2 = this.g = new BufferGeometry(), V4 = N * RC + 24 * 2;
       this.pos = new BufferAttribute(new Float32Array(V4 * 3), 3);
       this.nor = new BufferAttribute(new Float32Array(V4 * 3), 3);
       this.pos.setUsage(DynamicDrawUsage);
       this.nor.setUsage(DynamicDrawUsage);
       const c = new Uint8Array(V4 * 4), I2 = [];
-      for (let t2 = 0; t2 < tails; t2++) for (let i = 0; i < n2; i++) for (let k = 0; k < 3; k++) {
-        const a = (t2 * n2 + i) * 3 + k;
-        c[a * 4] = k * 18;
+      for (let t2 = 0; t2 < tails; t2++) for (let i = 0; i < n2; i++) for (let k = 0; k < RC; k++) {
+        const a = (t2 * n2 + i) * RC + k;
+        c[a * 4] = k * 9;
         c[a * 4 + 1] = i / n2 * 255;
-        c[a * 4 + 2] = 255 * (k === 1 ? 1 : 0.86);
+        c[a * 4 + 2] = 255 * (k % (RC - 1) ? 1 : 0.86);
         c[a * 4 + 3] = 235;
-        if (i < n2 - 1 && k < 2) I2.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+        if (i < n2 - 1 && k < RC - 1) I2.push(a, a + 1, a + RC, a + 1, a + RC + 1, a + RC);
       }
-      const B2 = N * 3;
+      const B2 = N * RC;
       for (let k = 0; k < 24; k++) {
         for (const r of [0, 1]) {
           const a = B2 + k * 2 + r;
@@ -30719,7 +30723,8 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
               continue;
             }
             const wv = 1 + 0.9 * sin2(tm * 6.1 + i * 0.75 + t2 * 2.1) + 0.5 * sin2(tm * 9.7 + i * 1.3 + t2);
-            const ax = W.x * W.z * 5.2 * wv - f[0] * 0.6 + r[0] * sin2(tm * 5.3 + i * 0.6 + t2 * 3) * 2.2, az = W.y * W.z * 5.2 * wv - f[1] * 0.6 + r[1] * sin2(tm * 5.3 + i * 0.6 + t2 * 3) * 2.2;
+            const wf = max2(0, W.x * f[0] + W.y * f[1]) * 0.85, wx = W.x - f[0] * wf, wy = W.y - f[1] * wf;
+            const ax = wx * W.z * 5.2 * wv - f[0] * 0.6 + r[0] * sin2(tm * 5.3 + i * 0.6 + t2 * 3) * 2.2, az = wy * W.z * 5.2 * wv - f[1] * 0.6 + r[1] * sin2(tm * 5.3 + i * 0.6 + t2 * 3) * 2.2;
             const ay = -6.8 + 1.6 * sin2(tm * 7.3 + i * 0.8 + t2);
             const dr = 0.955;
             const x = p[a], y2 = p[a + 1], z = p[a + 2];
@@ -30749,15 +30754,24 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
           }
           for (let i = 1; i < n2; i++) {
             const a = (t2 * n2 + i) * 3;
-            for (const [bn2, rad] of [["spine_03", 0.19], ["spine_01", 0.19], ["Head", 0.13]]) {
-              const k = b[bn2] * 3;
-              const cy = pw[k + 1] + (bn2 === "spine_03" ? 0.06 : 0.05);
-              const dx = p[a] - pw[k], dy = (p[a + 1] - cy) * 0.6, dz = p[a + 2] - pw[k + 2], L = hypot2(dx, dy, dz);
+            for (let c = 0; c < 4; c++) {
+              const A2 = CP[c], k0 = b[A2[0]] * 3, k1 = b[A2[1]] * 3;
+              const ux = pw[k1] - pw[k0], uy = pw[k1 + 1] - pw[k0 + 1], uz = pw[k1 + 2] - pw[k0 + 2], q3 = min2(1, max2(0, ((p[a] - pw[k0]) * ux + (p[a + 1] - pw[k0 + 1]) * uy + (p[a + 2] - pw[k0 + 2]) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
+              const cx = pw[k0] + ux * q3, cy = pw[k0 + 1] + uy * q3, cz = pw[k0 + 2] + uz * q3;
+              const dx = p[a] - cx, dy = p[a + 1] - cy, dz = p[a + 2] - cz, L = hypot2(dx, dy, dz), rad = A2[2] * min2(1, 0.55 + i * 0.16);
               if (L < rad) {
                 const e = rad / (L || 1e-4);
-                p[a] = pw[k] + dx * e;
-                p[a + 2] = pw[k + 2] + dz * e;
-                p[a + 1] = cy + dy * e / 0.6;
+                p[a] = cx + dx * e;
+                p[a + 1] = cy + dy * e;
+                p[a + 2] = cz + dz * e;
+              }
+            }
+            {
+              const fd = (p[a] - nx) * f[0] + (p[a + 2] - nz) * f[1], sd = abs2((p[a] - nx) * r[0] + (p[a + 2] - nz) * r[1]), lim = -0.1 + max2(0, sd - 0.16) * 1.6;
+              if (fd > lim) {
+                const e = (fd - lim) * min2(1, h * 14 / sub2);
+                p[a] -= f[0] * e;
+                p[a + 2] -= f[1] * e;
               }
             }
             const gy = W0.map ? W0.hAt(p[a], p[a + 2]) + 0.03 : 0.03;
@@ -30780,22 +30794,23 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
         sy -= ty * d;
         sz -= tz * d;
         const l2 = hypot2(sx, sy, sz) || 1;
-        const ww = this.w * 0.5 * (i === 0 ? 0.45 : i > n2 - 3 ? 0.92 : 0.75 + 0.35 * i / n2);
-        sx *= ww / l2;
-        sy *= ww / l2;
-        sz *= ww / l2;
+        const ww = this.w * 0.5 * (i === 0 ? 0.4 : i === 1 ? 0.62 : 0.74 + 0.34 * i / n2);
+        sx /= l2;
+        sy /= l2;
+        sz /= l2;
         const mx = ty * sz - tz * sy, my = tz * sx - tx * sz, mz = tx * sy - ty * sx, ml = hypot2(mx, my, mz) || 1;
-        for (let k = -1; k <= 1; k++) {
-          const v = ((t2 * n2 + i) * 3 + k + 1) * 3, cu = (1 - k * k) * 0.018;
-          P3[v] = p[a] + sx * k + mx / ml * cu;
-          P3[v + 1] = p[a + 1] + sy * k + my / ml * cu;
-          P3[v + 2] = p[a + 2] + sz * k + mz / ml * cu;
-          N[v] = mx / ml + sx / ww * k * 0.5;
-          N[v + 1] = my / ml + sy / ww * k * 0.5;
-          N[v + 2] = mz / ml + sz / ww * k * 0.5;
+        const am = ww * (0.13 + 0.1 * (1 - i / n2)), ph = i * 0.42 + t2 * 1.9 + tm * 1.1;
+        for (let k = 0; k < RC; k++) {
+          const u2 = k / (RC - 1) * 2 - 1, v = ((t2 * n2 + i) * RC + k) * 3, cu = am * sin2(u2 * 4.3 + ph) + (1 - u2 * u2) * 0.014, du = (am * 4.3 * cos2(u2 * 4.3 + ph) - u2 * 0.028) / ww, w = u2 * ww * (1 - am * 1.2), e = i === n2 - 1 ? u2 * 0.035 : 0;
+          P3[v] = p[a] + sx * w + mx / ml * cu + tx * e;
+          P3[v + 1] = p[a + 1] + sy * w + my / ml * cu + ty * e;
+          P3[v + 2] = p[a + 2] + sz * w + mz / ml * cu + tz * e;
+          N[v] = mx / ml - sx * du;
+          N[v + 1] = my / ml - sy * du;
+          N[v + 2] = mz / ml - sz * du;
         }
       }
-      const B2 = n2 * this.T * 3;
+      const B2 = n2 * this.T * RC;
       for (let k = 0; k < 24; k++) {
         const an2 = k / 24 * PI2 * 2, c = cos2(an2), s = sin2(an2);
         const wx = r[0] * s + f[0] * c, wz = r[1] * s + f[1] * c;
@@ -33151,6 +33166,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     S3.f.copy(F0);
     const e = S3.e;
     e.setCam(F0, C4.d, C4.p, C4.y, C4.fov);
+    if (W.hi) W.hi.visible = C4.p < 27;
     e.pp.dof = S3.q > 0 && S3.lens > 0 ? C4.dof * (S3.lens > 1 ? 1.2 : 0.8) : 0;
     {
       const n2 = D2 && S3.spk, c = e.cam.position;

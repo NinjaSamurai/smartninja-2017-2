@@ -148,8 +148,15 @@ function checkTileEvents() {
   const ev = eventsAt(tx, ty, 'step')[0];
   if (ev) run(ev.run);
 }
+/* while a story scene holds the controls nobody keeps running on the spot or glowing from the last hit */
+function calm(dt) {
+  const p = G.pl, k = Math.exp(-14 * dt);
+  for (const o of [p, ...(G.party || []), ...(G.ents || [])]) { if (!o) continue; if (o.flash > 0) o.flash = Math.max(0, o.flash - dt * 3); if (o.dead) continue; if (o.vx) o.vx = Math.abs(o.vx) < 2 ? 0 : o.vx * k; if (o.vy) o.vy = Math.abs(o.vy) < 2 ? 0 : o.vy * k; }
+  if (p.state !== 'normal' && p.state !== 'dead' && p.state !== 'lift' && !p.pose && !p.poseA) { p.calmT = (p.calmT || 0) + dt; if (p.calmT > .3) { p.state = 'normal'; p.t = 0; p.calmT = 0; } } else p.calmT = 0;
+}
 function mapUpdate(dt) {
   updateNpcs(dt);
+  if (G.busy && !G.inFight) calm(dt);
   if (UI.stack.length) return;
   updateFx(dt);
   if (G.slowmoT > 0) { G.slowmoT -= dt; if (G.slowmoT <= 0) G.slowmo = 1; }

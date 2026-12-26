@@ -215,7 +215,7 @@ async function battle(ids, o = {}) {
   G.bossBar = o.boss ? (list.find(e => e.boss) || list[0]) : null;
   const prevBusy = G.busy; G.busy = false; G.inFight = true;
   const res = await new Promise(r => { G.fightRes = { r, o, list }; G.fightDone = 0; });
-  G.inFight = false; G.bossBar = null; G.busy = prevBusy;
+  G.inFight = false; G.bossBar = null; G.busy = prevBusy; bannerMsgs.length = 0;
   if (res === 'special') { for (const e of list) { const i = G.ents.indexOf(e); if (i >= 0) G.ents.splice(i, 1); } }
   G.proj = G.proj.filter(p => p.owner !== 'enemy');
   if (o.restore) (o.replace || []).forEach(id => { const n = npcById(id); if (n) n.hidden = false; });

@@ -64,7 +64,7 @@ const ENEMIES = {
   bandit: { name: 'Mountain Bandit', hp: 36, atk: 9, def: 3, agi: 5, xp: 10, mon: 12, spr: 'bandit', spd: 46, moves: [['slash', 3], ['heavy', 1]], wind: 0.5, cd: 1.4, drop: ['onigiri', 0.2] },
   wolf: { name: 'Starving Wolf', hp: 26, atk: 8, def: 1, agi: 10, xp: 9, mon: 3, spr: 'wolf', spd: 72, moves: [['pounce', 1]], cd: 1.5, beast: 1 },
   ronin: { tough: 1, name: 'Masterless Rōnin', hp: 58, atk: 11, def: 5, agi: 7, xp: 18, mon: 28, spr: 'ronin', spd: 48, moves: [['slash', 3], ['heavy', 2]], wind: 0.45, cd: 1.2, drop: ['salve', 0.15] },
-  tozo: { name: 'Onibi Tōzō', hp: 390, atk: 11, def: 6, agi: 6, xp: 90, mon: 150, spr: 'tozo', boss: 1, scale: 2, spd: 44, moves: [['heavy', 3], ['leap', 2], ['spin', 1]], wind: 0.6, cd: 1.1, reach: 30 },
+  tozo: { name: 'Onibi Tōzō', hp: 360, atk: 11, def: 6, agi: 6, xp: 90, mon: 150, spr: 'tozo', boss: 1, scale: 2, spd: 44, moves: [['heavy', 3], ['leap', 2], ['spin', 1]], wind: 0.6, cd: 1.1, reach: 30 },
 
   ashigaru: { name: 'Oda Ashigaru', hp: 82, atk: 19, def: 11, agi: 8, xp: 32, mon: 24, spr: 'ashigaru', spd: 44, moves: [['thrust', 1]], wind: 0.5, cd: 1.5, drop: ['onigiri', 0.25] },
   gunner: { name: 'Teppō Gunner', hp: 58, atk: 18, def: 8, agi: 6, xp: 36, mon: 32, spr: 'gunner', spd: 34, moves: [['shoot', 1]], pref: 110, cd: 2.2 },
@@ -76,7 +76,7 @@ const ENEMIES = {
   shinobi: { name: 'Crow Shinobi', hp: 120, atk: 23, def: 15, agi: 20, xp: 105, mon: 70, spr: 'crow', spd: 68, moves: [['slash', 2], ['throw', 2], ['powder', 1]], pref: 60, wind: 0.38, cd: 1.2, poison: 0.35, drop: ['gedoku', 0.3] },
   dog: { name: 'War Hound', hp: 100, atk: 22, def: 11, agi: 18, xp: 85, mon: 8, spr: 'dog', spd: 82, moves: [['pounce', 1]], cd: 1.2, beast: 1 },
   sniper: { name: 'Matchlock Sniper', hp: 110, atk: 25, def: 14, agi: 10, xp: 115, mon: 80, spr: 'gunner', spd: 34, moves: [['shoot', 1]], pref: 130, cd: 2.0, drop: ['horoku', 0.15] },
-  hanzaki: { name: 'Hanzaki, the Iron Crow', hp: 900, atk: 22, def: 22, agi: 12, xp: 600, mon: 400, spr: 'hanzaki', boss: 1, scale: 2, spd: 46, moves: [['heavy', 3], ['spin', 2], ['leap', 2], ['guard', 1]], wind: 0.55, cd: 1.0, reach: 32 },
+  hanzaki: { name: 'Hanzaki, the Iron Crow', hp: 780, atk: 22, def: 22, agi: 12, xp: 600, mon: 400, spr: 'hanzaki', boss: 1, scale: 2, spd: 46, moves: [['heavy', 3], ['spin', 2], ['leap', 2], ['guard', 1]], wind: 0.55, cd: 1.0, reach: 32 },
 
   elite: { tough: 1, name: 'Yatagarasu Elite', hp: 230, atk: 36, def: 25, agi: 22, xp: 175, mon: 110, spr: 'crow2', spd: 74, moves: [['slash', 3], ['fan', 1], ['vanish', 1], ['powder', 1]], pref: 50, wind: 0.36, cd: 1.1, poison: 0.3, drop: ['hyorogan', 0.3] },
   monk: { tough: 1, name: 'Renegade Sōhei', hp: 280, atk: 38, def: 27, agi: 12, xp: 195, mon: 100, spr: 'monk', spd: 42, moves: [['thrust', 2], ['spin', 2]], wind: 0.55, cd: 1.3, drop: ['salve', 0.3] },

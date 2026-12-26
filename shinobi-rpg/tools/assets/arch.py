@@ -115,13 +115,27 @@ class Dress:
         """castle/fortress rooms: timber frame + plaster, cut away where they would hide the floor to the north"""
         g, r = s.g, s.r; t = s.t; H_, W_ = t.shape; walk = ~np.isin(t, list('cm#THRP')); lv = s.b.lvl; gold = s.id == 'castle'
         w_ = lambda x, y: 0 <= y < H_ and 0 <= x < W_ and walk[y, x]; clear = lambda x, y: 0 <= x < W_ and t[y, x] == 'c' and not w_(x, y - 1) and not w_(x, y - 2); back = lambda x, y: clear(x, y) and w_(x, y + 1); high = lambda x, y: back(x, y) or (clear(x, y) and (back(x - 1, y) or back(x + 1, y)))      # only back walls stand full height, every other wall is cut at one level
+        # the part of the cut walls that is only shown in low story shots: single faces that look into the room, with posts, rails, lit paper windows and a ceiling
+        g2 = s.g2 = B3(77)
+        def upper(a, b, nx_, nz_, base, k):       # a -> b: left to right as seen from inside the room
+            A, B = np.array([a[0], 0, a[1]]), np.array([b[0], 0, b[1]]); n = np.array([nx_, 0, nz_]); e = lambda u, y, o=0.: tuple(A + (B - A) * u + n * o + [0, base + y, 0]); q = lambda u0, u1, y0, y1, o, lay, **kw: g2.quad(e(u0, y0, o), e(u1, y0, o), e(u1, y1, o), e(u0, y1, o), lay, **kw); dk = (.80, .68, .62)
+            q(0, 1, .84, 3.5, .0, 'plaster', sub=.55, tint=(1.0, .97, .90) if not gold else (.95, .82, .62)); [q(max(0, u - .055), min(1, u + .055), .84, 3.5, .03, 'cedar', tint=dk) for u in (0, 1)]; [q(0, 1, yy, yy + hh, .035, 'cedar', tint=dk) for yy, hh in ((.92, .12), (2.32, .14), (3.36, .16))]
+            if k % 3 == 1: q(.14, .86, 1.12, 2.26, .02, 'flat', tint=(1.2, 1.05, .8), rough=.95, flag=206); [q(.14 + .72 * i / 5 - .01, .14 + .72 * i / 5 + .01, 1.12, 2.26, .03, 'cedar') for i in range(6)]; [q(.14, .86, 1.12 + 1.14 * i / 4 - .015, 1.12 + 1.14 * i / 4 + .015, .03, 'cedar') for i in range(5)]
+        for y in range(H_):
+            for x in range(W_):
+                if walk[y, x] and not s.outer(x, y) and (s.id == 'castle' or y < 14): b_ = lv(y) + 3.55; g2.quad((x * T, b_, y * T), ((x + 1) * T, b_, y * T), ((x + 1) * T, b_, (y + 1) * T), (x * T, b_, (y + 1) * T), 'boards', sub=1.7, tint=(.55, .42, .36)); (x % 2 == 0) and g2.box(((x + .5) * T, b_ - .10, (y + .5) * T), (.20, .20, T), 'cedar', tint=(.5, .4, .35), grain=2); (y % 3 == 0) and g2.box(((x + .5) * T, b_ - .16, y * T), (T, .28, .24), 'cedar', tint=(.5, .4, .35), grain=0)
         for y in range(H_):
             for x in range(W_):
                 if t[y, x] != 'c' or s.outer(x, y): continue
-                N = y > 0 and walk[y - 1, x]; S = y < H_ - 1 and walk[y + 1, x]; E = x < W_ - 1 and walk[y, x + 1]; We = x > 0 and walk[y, x - 1]; base = lv(y); n2 = y > 1 and walk[y - 2, x]; h = 3.5 if high(x, y) else .95
+                N = y > 0 and walk[y - 1, x]; S = y < H_ - 1 and walk[y + 1, x]; E = x < W_ - 1 and walk[y, x + 1]; We = x > 0 and walk[y, x - 1]; base = min(lv(y), lv(y + 1)) if S else lv(y); n2 = y > 1 and walk[y - 2, x]; h = 3.5 if high(x, y) else .95
                 near = any(0 <= y + b < H_ and 0 <= x + a < W_ and walk[y + b, x + a] for a in (-1, 0, 1) for b in (-1, 0, 1))
                 X, Z = x * T, y * T; tp = base + h
                 if not near: continue
+                if h < 3:
+                    if S: upper((X, Z + T - .10), (X + T, Z + T - .10), 0, 1, base, x)
+                    if N: upper((X + T, Z + .10), (X, Z + .10), 0, -1, lv(y - 1), x)
+                    if E: upper((X + T - .10, Z + T), (X + T - .10, Z), 1, 0, base, y)
+                    if We: upper((X + .10, Z), (X + .10, Z + T), -1, 0, base, y)
                 dk = (.80, .68, .62); g.quad((X, tp, Z + T), (X + T, tp, Z + T), (X + T, tp, Z), (X, tp, Z), 'flat', tint=(.020, .014, .011), rough=1.); [g.box(c_, d_, 'cedar', .01, tint=(.62, .50, .44), grain=k_) for f_, c_, d_, k_ in ((S, (X + T / 2, tp - .03, Z + T - .07), (T, .09, .16), 0), (N, (X + T / 2, tp - .03, Z + .07), (T, .09, .16), 0), (E, (X + T - .07, tp - .03, Z + T / 2), (.16, .09, T), 2), (We, (X + .07, tp - .03, Z + T / 2), (.16, .09, T), 2)) if f_]
                 if S:      # face towards the camera
                     z = Z + T - .10; g.quad((X, base, z), (X + T, base, z), (X + T, tp - .1, z), (X, tp - .1, z), 'plaster' if not gold or h < 1 else 'plaster', sub=.55, tint=(1.0, .97, .90) if not gold else (.95, .82, .62)); g.box((X, base + h / 2, z + .02), (.17, h, .17), 'cedar', tint=dk); (not (x < W_ - 1 and t[y, x + 1] == 'c')) and g.box((X + T, base + h / 2, z + .02), (.17, h, .17), 'cedar', tint=dk)
@@ -191,11 +205,11 @@ class Dress:
         if len(ce):
             for x0, y0, x1, y1 in regions(t, 'e', 0, 0):
                 z0, z1, a, b = y0 * T, y1 * T, x0 * T + .55, x1 * T - .55; yy = lambda z: lv(z / T)
-                for (p, q, ti, dy) in ((a, b, (.27, .036, .036), .04),): g.grid(lambda u, v: np.stack([p + (q - p) * u, np.full_like(u, lv(y0) + dy) + .006 * np.sin(v * (z1 - z0) * 2.2 + u * 5) * (dy < .045), z1 + (z0 - z1) * v], -1), 6, max(2, int((z1 - z0) / .8)), 'linen', tint=ti, rough=1.0)
+                for (p, q, ti, dy) in ((a, b, (.21, .034, .017), .04),): g.grid(lambda u, v: np.stack([p + (q - p) * u, np.full_like(u, lv(y0) + dy) + .006 * np.sin(v * (z1 - z0) * 2.2 + u * 5) * (dy < .045), z1 + (z0 - z1) * v], -1), 6, max(2, int((z1 - z0) / .8)), 'linen', tint=ti, rough=1.0)
     def stairs(s):
         for x0, y0, x1, y1 in regions(s.t, 'q', 0, 0):
             g = s.g; n = 8; hi, lo = s.b.lvl(y0 - 1), s.b.lvl(y1); d = (y1 - y0) * T / n
-            for k in range(n): y = lo + (hi - lo) * (k + 1) / n; z = y1 * T - (k + .5) * d; g.box(((x0 + x1) / 2 * T, y / 2 - .0 + .01, z), ((x1 - x0) * T, y + .02, d + .02), 'cedar', .015, tint=np.array((.85, .68, .58)) * (.95 + .1 * (k % 2)), grain=0); g.box(((x0 + x1) / 2 * T, y + .022, z), (2 * T - 1.1, .02, d + .015), 'linen', .004, tint=(.27, .036, .036), grain=0)
+            for k in range(n): y = lo + (hi - lo) * (k + 1) / n; z = y1 * T - (k + .5) * d; g.box(((x0 + x1) / 2 * T, y / 2 - .0 + .01, z), ((x1 - x0) * T, y + .02, d + .02), 'cedar', .015, tint=np.array((.85, .68, .58)) * (.95 + .1 * (k % 2)), grain=0); g.box(((x0 + x1) / 2 * T, y + .022, z), (2 * T - 1.1, .02, d + .015), 'linen', .004, tint=(.21, .034, .017), grain=0)
             for x in (x0 * T + .1, x1 * T - .1): g.beam((x, lo + .62, y1 * T), (x, hi + .62, y0 * T), .10, .10, tint=(.6, .2, .12)); [g.box((x, (lo + (hi - lo) * q) + .38, y1 * T - q * (y1 - y0) * T), (.11, .78, .11), 'cedar', tint=(.6, .2, .12)) for q in (0, .33, .66, 1)]
     def bridge(s):
         for x0, y0, x1, y1 in regions(s.t, '=', 0, 0):
@@ -519,5 +533,7 @@ def dress(b):
     def static(pk):
         cen = V[F].mean(1)[:, [0, 2]]; key = np.floor(cen / 14.4).astype(int); u, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1); pk.meta['static'] = []
         for k in range(len(u)): f = F[inv == k]; ids, fi = np.unique(f, return_inverse=True); v = V[ids]; pk.mesh(f's{k}', v[:, :3], fi.reshape(-1, 3), v[:, 3:6], v[:, 6:8], v[:, 8:12], M=np.round(v[:, 12:16])); pk.meta['static'].append(f's{k}')
+        g2 = getattr(s, 'g2', None)
+        if g2 is not None and g2.V: U, UF = g2.data(); U[:, 11] = np.where(U[:, 15] >= 200, 1, .72); pk.mesh('hi', U[:, :3], UF, U[:, 3:6], U[:, 6:8], U[:, 8:12], M=np.round(U[:, 12:16])); pk.meta['hi'] = 1; print('hi', len(UF))
         print('static', len(V), 'verts', len(F), 'tris', len(u), 'chunks', len(b.lights), 'lights')
     b.static = static; return V[:, :3], F
