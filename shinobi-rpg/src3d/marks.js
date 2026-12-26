@@ -13,6 +13,9 @@ const DRAW = {
   pit(S, q, X, y, Z) { S.pr.add('pit', X, y, Z, { ry: .08 }); },
   mound(S, q, X, y, Z, r) { S.pr.add('mound', X, y, Z, { ry: (r - .5) * .16, s: q.s || 1 }); },
   hearth(S, q, X, y, Z, r, dt) { S.pr.add('hearth', X, y, Z, { ry: r * 6 }); S.ps.fire('hm' + r, X, y + .14, Z, .55, dt); S.glow(X, y + .45, Z, 1.0, [1.5, .55, .14], .34); S.LL.push({ id: 'hm' + r, x: X, y: y + .85, z: Z + .3, r: 6.5, c: S.dim ? [5.4, 2.5, .85] : [2.6, 1.2, .42], f: .4, pri: -3 }); },
+  lamp(S, q, X, y, Z, r) { if (!S.dim) return; const n = S.env.part === 'night' ? 1 : .6, f = .94 + .06 * sin(S.time * 7 + r * 20) * sin(S.time * 3.1 + r * 9), h = y + 2.02; S.ps.Q.add(X, h, Z + .19, .150, .235, [2.3, 1.42, .62], .80 * n * f, SH.GLOW, 1); S.glow(X, h, Z + .1, .95, [1.4, .74, .28], .42 * n * f); S.LL.push({ id: 'lp' + r, x: X, y: h - .25, z: Z + .35, r: 8.5, c: [11 * n, 6.0 * n, 2.3 * n], f: .12, pri: -1 }); },
+  cat(S, q, X, y, Z) { const b = sin(S.time * 1.9) * .012, f = sin(S.time * .9) + sin(S.time * 2.3) * .5; S.pr.add('cat', X, y, Z, { ry: .35, s: 1 + b }); S.pr.add('cattail', X - .06, y + .03, Z - .16, { ry: .35 + .28 * f }); S.blob(X, Z, .24, .42); },
+  biwa(S, q, X, y, Z) { S.pr.add('biwa', X - .75, y, Z, { ry: -.5 }); },
   cloth(S, q, X, y, Z) { S.pr.add('laundry', X, y, Z, { ry: -.12 }); },
   rice(S, q, X, y, Z, r) { S.pr.add('riceleaf', X, y, Z, { ry: r * 6 }); S.pr.add('riceheap', X, y + .004, Z, { ry: r * 9, c: q.c.map(v => v * 1.22) }); S.blob(X, Z, .26, .30); },
   kiln(S, q, X, y, Z, r, dt) { S.pr.add('kiln', X, y, Z); S.ps.rate('kl' + r, 2.6 * S.e.Q.parts, dt, () => S.ps.add({ k: 'smoke', x: X + R0(-.06, .06), y: y + 1.35, z: Z - 1.02, vx: 0, vy: R0(.7, 1.1), vz: 0, wd: .8, w: R0(.20, .34), gr: 3.4, c: [.42, .42, .44], a: .30, life: R0(3.5, 6), rot: R0(0, 6), rv: R0(-.3, .3), fi: .5 })); S.glow(X, y + .16, Z + 1.4, .42, [1.5, .5, .12], .30 + .06 * sin(S.time * 6)); if (S.dim) S.LL.push({ id: 'kl' + r, x: X, y: y + .5, z: Z + 1.9, r: 4, c: [2.6, 1.0, .3], f: .4, pri: -2 }); },
@@ -28,14 +31,14 @@ const DRAW = {
   smoke(S, q, X, y, Z, r, dt) { S.ps.rate('sk' + r, 1.8 * S.e.Q.parts, dt, () => S.ps.add({ k: 'smoke', x: X + R0(-.1, .1), y: y + (q.h || 0), z: Z, vx: 0, vy: R0(.6, 1), vz: 0, wd: .9, w: R0(.22, .36), gr: 3.4, c: [.55, .56, .60], a: .24, life: R0(4, 7), rot: R0(0, 6), rv: R0(-.3, .3), fi: .8 })); },
 };
 export function marks(S, dt) {
-  const M = typeof MARKS !== 'undefined' && MARKS[G.map.id]; S.dim = !!(S.env.part && S.env.part !== 'day') || G.map.dark > .3; if (!M) return;
-  for (const q of M) { const X = q.x * T, Z = q.y * T; if (abs(X - S.f.x) > 25 || abs(Z - S.f.z) > 21) continue; if (q.cond && !q.cond()) continue; const f = DRAW[q.k]; if (f) f(S, q, X, S.e.world.hAt(X, Z), Z, hash(q.x, q.y), dt); }
+  const M = typeof MARKS !== 'undefined' && MARKS[G.map.id]; S.dim = !!(S.env.part && S.env.part !== 'day') || G.map.dark > .3; if (G.campfire) DRAW.hearth(S, null, G.campfire.x * K, S.e.world.hAt(G.campfire.x * K, G.campfire.y * K), G.campfire.y * K, .37, dt); if (!M) return;
+  for (const q of M) { let x = q.x, y_ = q.y; if (q.pos) { if (q.cond && !q.cond()) continue; [x, y_] = q.pos(); } const X = x * T, Z = y_ * T; if (abs(X - S.f.x) > 25 || abs(Z - S.f.z) > 21) continue; if (q.cond && !q.cond()) continue; const f = DRAW[q.k]; if (f) f(S, q, X, S.e.world.hAt(X, Z), Z, hash(x, y_), dt); }
 }
 /* the wind: trees and grass lean toward the lead, a skein of leaves goes ahead */
 const g0 = { x: 0, y: 0 };
 export function guide(S, dt) {
   const L = typeof Lead !== 'undefined' ? Lead : null, d = L && L.d, on = d ? min(1, (5 - L.on) * 1.2) * min(1, L.on * .8) : 0, k = 1 - exp(-2.2 * dt), g = U.uGust.value; g0.x += ((d ? d[0] * on : 0) - g0.x) * k; g0.y += ((d ? d[1] * on : 0) - g0.y) * k; g.x = g0.x * 1.15; g.y = g0.y * 1.15;
   if (!d || on < .15) return; const x0 = G.pl.x * K, z0 = G.pl.y * K, W = S.e.world, q = S.e.Q.parts, px = -d[1], pz = d[0], kind = Parts.kind === 'petals' ? 'petals' : Parts.kind === 'embers' ? 'ash' : 'leaves', P = LEAF[kind];
-  S.ps.rate('gleaf', 26 * q * on, dt, () => { const a = R0(-6, 2.5), b = R0(-1, 1) * 1.7, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b; S.ps.add({ k: 'leaf', sh: kind === 'petals' ? SH.PETAL : SH.LEAF, x, y: W.hAt(x, z) + R0(.35, 1.9), z, vx: d[0] * R0(5.5, 8), vy: R0(-.1, .35), vz: d[1] * R0(5.5, 8), fl: 1.6, ph: R0(0, 6), rot: R0(0, 6), rv: R0(2, 5), w: R0(.040, .068), c: P[floor(Math.random() * P.length)], life: R0(1.6, 2.6), fi: .25, fo: .7 }); });
-  S.ps.rate('gline', 5 * on, dt, () => { const a = R0(-5, 1), b = R0(-1, 1) * 2.6, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b, w = R0(1.7, 3); S.ps.add({ k: 'wind', x, y: W.hAt(x, z) + R0(.5, 2.1), z, dx: d[0], dz: d[1], vx: d[0] * 7, vy: 0, vz: d[1] * 7, L: w, w: R0(.008, .014), c: [.72, .74, .74], life: R0(.7, 1.1) }); });
+  S.ps.rate('gleaf', 30 * q * on, dt, () => { const a = R0(-6, 2.5), b = R0(-1, 1) * 1.9, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b; S.ps.add({ k: 'leaf', sh: kind === 'petals' ? SH.PETAL : SH.LEAF, x, y: W.hAt(x, z) + R0(.35, 1.9), z, vx: d[0] * R0(5.5, 8), vy: R0(-.1, .35), vz: d[1] * R0(5.5, 8), fl: 1.6, ph: R0(0, 6), rot: R0(0, 6), rv: R0(2, 5), w: R0(.075, .125), c: P[floor(Math.random() * P.length)].map(v => v * 1.5), life: R0(1.6, 2.6), fi: .25, fo: .7 }); });
+  S.ps.rate('gline', 3.4 * on, dt, () => { const a = R0(-3.5, 1), b = R0(-1, 1) * 2.8, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b; S.ps.add({ k: 'wind', x, y: W.hAt(x, z) + R0(.6, 2.0), z, ox: x, oz: z, ph: R0(0, 6), dx: d[0], dz: d[1], vx: 0, vy: 0, vz: 0, w: R0(.016, .030), c: S.dim ? [.50, .56, .68] : [.95, .93, .86], life: R0(1.0, 1.5) }); });
 }

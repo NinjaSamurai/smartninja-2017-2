@@ -89,7 +89,9 @@ export class Parts3 {
       case 'ripple': this.D.add(p.x, p.z, p.w * (.3 + k), p.w * (.3 + k), p.c, (1 - k) * .5, 5); break;
       case 'flare': Q.add(p.x, p.y, p.z, p.w * (.5 + k * .6), p.w * (.5 + k * .6), p.c, (1 - k) * (1 - k), SH.FLARE, p.s0 * 6, p.s0); break;
       case 'cut': { const e = 1 - (1 - min(1, k * 3.2)) ** 3; Q.add(p.x, p.y, p.z, p.w * (1 - k) * 1.4, p.L * e, p.c, (1 - k) * (1 - k) * 1.3, SH.SPARK, 0, 0, 1, p.dx, .35, p.dy); break; }
-      case 'wind': { const a = sin(k * PI); Q.add(p.x, p.y, p.z, p.w, p.L * (.35 + .65 * a), p.c, a * .34, SH.SPARK, 0, 0, 1, p.dx, 1e-3, p.dz); break; }
+      case 'wind': { // a stroke of wind: drawn out from its head, thin at both ends, never quite straight
+        const n = 11, sp = 4.6, px = -p.dz, pz = p.dx, at = u => { const s = u * 1.35 + p.ph, o = sin(s) * .20 + sin(s * .43 + 1) * .26; return [p.ox + p.dx * u + px * o, p.y + sin(s * .7) * .10, p.oz + p.dz * u + pz * o]; }, head = k * sp * 1.55, env = sin(min(1, k * 1.05) * PI);
+        for (let i = 0; i < n; i++) { const u0 = head - sp * (i + 1) / n, u1 = head - sp * i / n; if (u0 < 0) continue; const A = at(u0), B = at(u1), dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], l = Math.hypot(dx, dy, dz) || 1, t = sin((i + .6) / n * PI); Q.add((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2, p.w * (.45 + .55 * t), l * .62, p.c, env * t * .62, SH.LINE, 0, 0, 1, dx / l, dy / l, dz / l); } break; }
       case 'ring': Q.add(p.x, p.y, p.z, p.w * (.15 + .85 * (1 - (1 - k) * (1 - k))), p.w * (.15 + .85 * (1 - (1 - k) * (1 - k))), p.c, 1 - k, SH.RING, 0, .10 * (1 - k) + .02); break;
       case 'gring': { const s = p.w * (.1 + .9 * (1 - (1 - k) ** 2.4)); this.D.add(p.x, p.z, s, s, p.c, 1 - k, 5); break; }
       case 'heal': Q.add(p.x, p.y, p.z, .03, .10, p.c, fi * fo, SH.SPARK, 0, 0, 0); Q.add(p.x, p.y, p.z, .10, .10, p.c, fi * fo * .3, SH.GLOW); break;

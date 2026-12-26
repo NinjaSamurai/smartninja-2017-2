@@ -28729,7 +28729,7 @@ void main(){ if(vH<vF*1.02||(vK>0.&&vH*.9<vK)) discard; vec4 t=texture(uFol,vU);
   var woodV = INST + `in vec3 position; in vec3 normal; in vec2 uv; in vec4 color; out vec3 vP; out vec3 vN; out vec2 vU; out vec4 vC; flat out float vF; void main(){ vec3 n; vec3 p=place(position,n,normal,0.); vF=aF; vP=p; vN=n; vU=uv; vC=color; vC.a*=smoothstep(-.2,.55,position.y)*.5+.5; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
   var noSh = (v) => "uniform float uShZ; " + v.replace(/\}\s*$/, " if(aI0.z<uShZ) gl_Position=vec4(0.,0.,-9.,1.); }");
   var woodF = `uniform sampler2DArray uB,uBn; uniform float uBark; in vec3 vP; in vec3 vN; in vec2 vU; in vec4 vC; flat in float vF;
-void main(){ seeThrough(vP,.8); if(vF>0.){ float k=smoothstep(.1,.7,vF)*smoothstep(.80,1.05,vP.y-uHero.y); if(k>0.){ gMark=0.; if(ign(gl_FragCoord.xy)<k) discard; } } vec3 N=normalize(vN); vec3 a; vec3 n=N; float r=.85,ao=1.; if(uBark<15.5){ vec4 c=texture(uB,vec3(vU,uBark)); vec4 q=texture(uBn,vec3(vU,uBark)); a=c.rgb*c.rgb; n=nmap(N,vP,vU,(q.rg*2.-1.)*1.2); r=q.b; ao=q.a; } else { float g=fract(vU.y*2.8); a=vec3(.75)*(1.-.5*smoothstep(.07,.0,abs(g-.5)))*(1.+.25*smoothstep(.0,.06,abs(g-.56)-.03)*0.); r=.42; }
+void main(){ seeThrough(vP,.8); if(vF>0.){ float k=smoothstep(.1,.7,vF)*smoothstep(.0,.46,vP.y-uHero.y); if(k>0.){ gMark=0.; if(ign(gl_FragCoord.xy)<k) discard; } } vec3 N=normalize(vN); vec3 a; vec3 n=N; float r=.85,ao=1.; if(uBark<15.5){ vec4 c=texture(uB,vec3(vU,uBark)); vec4 q=texture(uBn,vec3(vU,uBark)); a=c.rgb*c.rgb; n=nmap(N,vP,vU,(q.rg*2.-1.)*1.2); r=q.b; ao=q.a; } else { float g=fract(vU.y*2.8); a=vec3(.75)*(1.-.5*smoothstep(.07,.0,abs(g-.5)))*(1.+.25*smoothstep(.0,.06,abs(g-.56)-.03)*0.); r=.42; }
   a*=vC.rgb*2.; float mo=smoothstep(.25,.9,texture(uNoise,vP.xz*.4+vP.y*.13).g+N.z*-.25+smoothstep(1.8,0.,vP.y)*.35-.35); a=mix(a,vec3(.055,.075,.022),mo*.7*step(uBark,15.5)); Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=r; s.ao=ao*vC.a; s.spec=.7; vec3 c=shade(s,vP,normalize(uCam-vP),1.); oCol=vec4(fog(c,vP),gMark); }`;
   var rockV = MAPF + `in vec4 aI0; in vec4 aI1; in vec3 position; in vec3 normal; out vec3 vP; out vec3 vN; out vec3 vL; flat out vec2 vK; flat out float vZ; out float vH; void main(){ float c=cos(aI0.w),s=sin(aI0.w); mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c); float a=aI1.z,b=aI1.w; mat3 X=mat3(1.,0.,0.,0.,cos(a),sin(a),0.,-sin(a),cos(a))*mat3(cos(b),sin(b),0.,-sin(b),cos(b),0.,0.,0.,1.); vec3 q=R*X*(position*aI1.x); vP=aI0.xyz+q; vP.y-=aI1.x*.13*smoothstep(.40,.26,aI1.x); vZ=min(1.,aI1.x*1.5); vN=R*X*normal; vL=q; vK=vec2(aI1.y,aI0.x); vH=vP.y-textureLod(uHgt,muv(vP.xz),0.).r; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
   var rockF = `uniform sampler2DArray uB,uBn; uniform sampler2D uMisc; uniform vec4 uMoss,uMap,uWater; in vec3 vP; in vec3 vN; in vec3 vL; flat in vec2 vK; flat in float vZ; in float vH;
@@ -30318,8 +30318,16 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
             break;
           }
           case "wind": {
-            const a = sin(k * PI);
-            Q3.add(p.x, p.y, p.z, p.w, p.L * (0.35 + 0.65 * a), p.c, a * 0.34, SH.SPARK, 0, 0, 1, p.dx, 1e-3, p.dz);
+            const n2 = 11, sp = 4.6, px = -p.dz, pz = p.dx, at = (u2) => {
+              const s = u2 * 1.35 + p.ph, o = sin(s) * 0.2 + sin(s * 0.43 + 1) * 0.26;
+              return [p.ox + p.dx * u2 + px * o, p.y + sin(s * 0.7) * 0.1, p.oz + p.dz * u2 + pz * o];
+            }, head = k * sp * 1.55, env = sin(min(1, k * 1.05) * PI);
+            for (let i = 0; i < n2; i++) {
+              const u0 = head - sp * (i + 1) / n2, u1 = head - sp * i / n2;
+              if (u0 < 0) continue;
+              const A2 = at(u0), B2 = at(u1), dx = B2[0] - A2[0], dy = B2[1] - A2[1], dz = B2[2] - A2[2], l = Math.hypot(dx, dy, dz) || 1, t2 = sin((i + 0.6) / n2 * PI);
+              Q3.add((A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2, (A2[2] + B2[2]) / 2, p.w * (0.45 + 0.55 * t2), l * 0.62, p.c, env * t2 * 0.62, SH.LINE, 0, 0, 1, dx / l, dy / l, dz / l);
+            }
             break;
           }
           case "ring":
@@ -30427,6 +30435,22 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       S4.glow(X2, y2 + 0.45, Z, 1, [1.5, 0.55, 0.14], 0.34);
       S4.LL.push({ id: "hm" + r, x: X2, y: y2 + 0.85, z: Z + 0.3, r: 6.5, c: S4.dim ? [5.4, 2.5, 0.85] : [2.6, 1.2, 0.42], f: 0.4, pri: -3 });
     },
+    lamp(S4, q, X2, y2, Z, r) {
+      if (!S4.dim) return;
+      const n2 = S4.env.part === "night" ? 1 : 0.6, f = 0.94 + 0.06 * sin2(S4.time * 7 + r * 20) * sin2(S4.time * 3.1 + r * 9), h = y2 + 2.02;
+      S4.ps.Q.add(X2, h, Z + 0.19, 0.15, 0.235, [2.3, 1.42, 0.62], 0.8 * n2 * f, SH.GLOW, 1);
+      S4.glow(X2, h, Z + 0.1, 0.95, [1.4, 0.74, 0.28], 0.42 * n2 * f);
+      S4.LL.push({ id: "lp" + r, x: X2, y: h - 0.25, z: Z + 0.35, r: 8.5, c: [11 * n2, 6 * n2, 2.3 * n2], f: 0.12, pri: -1 });
+    },
+    cat(S4, q, X2, y2, Z) {
+      const b = sin2(S4.time * 1.9) * 0.012, f = sin2(S4.time * 0.9) + sin2(S4.time * 2.3) * 0.5;
+      S4.pr.add("cat", X2, y2, Z, { ry: 0.35, s: 1 + b });
+      S4.pr.add("cattail", X2 - 0.06, y2 + 0.03, Z - 0.16, { ry: 0.35 + 0.28 * f });
+      S4.blob(X2, Z, 0.24, 0.42);
+    },
+    biwa(S4, q, X2, y2, Z) {
+      S4.pr.add("biwa", X2 - 0.75, y2, Z, { ry: -0.5 });
+    },
     cloth(S4, q, X2, y2, Z) {
       S4.pr.add("laundry", X2, y2, Z, { ry: -0.12 });
     },
@@ -30478,13 +30502,19 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
   function marks(S4, dt2) {
     const M = typeof MARKS !== "undefined" && MARKS[G.map.id];
     S4.dim = !!(S4.env.part && S4.env.part !== "day") || G.map.dark > 0.3;
+    if (G.campfire) DRAW.hearth(S4, null, G.campfire.x * K, S4.e.world.hAt(G.campfire.x * K, G.campfire.y * K), G.campfire.y * K, 0.37, dt2);
     if (!M) return;
     for (const q of M) {
-      const X2 = q.x * T, Z = q.y * T;
+      let x = q.x, y_ = q.y;
+      if (q.pos) {
+        if (q.cond && !q.cond()) continue;
+        [x, y_] = q.pos();
+      }
+      const X2 = x * T, Z = y_ * T;
       if (abs2(X2 - S4.f.x) > 25 || abs2(Z - S4.f.z) > 21) continue;
       if (q.cond && !q.cond()) continue;
       const f = DRAW[q.k];
-      if (f) f(S4, q, X2, S4.e.world.hAt(X2, Z), Z, hash(q.x, q.y), dt2);
+      if (f) f(S4, q, X2, S4.e.world.hAt(X2, Z), Z, hash(x, y_), dt2);
     }
   }
   var g0 = { x: 0, y: 0 };
@@ -30496,13 +30526,13 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     g2.y = g0.y * 1.15;
     if (!d || on2 < 0.15) return;
     const x0 = G.pl.x * K, z0 = G.pl.y * K, W = S4.e.world, q = S4.e.Q.parts, px = -d[1], pz = d[0], kind = Parts.kind === "petals" ? "petals" : Parts.kind === "embers" ? "ash" : "leaves", P3 = LEAF[kind];
-    S4.ps.rate("gleaf", 26 * q * on2, dt2, () => {
-      const a = R0(-6, 2.5), b = R0(-1, 1) * 1.7, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b;
-      S4.ps.add({ k: "leaf", sh: kind === "petals" ? SH.PETAL : SH.LEAF, x, y: W.hAt(x, z) + R0(0.35, 1.9), z, vx: d[0] * R0(5.5, 8), vy: R0(-0.1, 0.35), vz: d[1] * R0(5.5, 8), fl: 1.6, ph: R0(0, 6), rot: R0(0, 6), rv: R0(2, 5), w: R0(0.04, 0.068), c: P3[floor2(Math.random() * P3.length)], life: R0(1.6, 2.6), fi: 0.25, fo: 0.7 });
+    S4.ps.rate("gleaf", 30 * q * on2, dt2, () => {
+      const a = R0(-6, 2.5), b = R0(-1, 1) * 1.9, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b;
+      S4.ps.add({ k: "leaf", sh: kind === "petals" ? SH.PETAL : SH.LEAF, x, y: W.hAt(x, z) + R0(0.35, 1.9), z, vx: d[0] * R0(5.5, 8), vy: R0(-0.1, 0.35), vz: d[1] * R0(5.5, 8), fl: 1.6, ph: R0(0, 6), rot: R0(0, 6), rv: R0(2, 5), w: R0(0.075, 0.125), c: P3[floor2(Math.random() * P3.length)].map((v) => v * 1.5), life: R0(1.6, 2.6), fi: 0.25, fo: 0.7 });
     });
-    S4.ps.rate("gline", 5 * on2, dt2, () => {
-      const a = R0(-5, 1), b = R0(-1, 1) * 2.6, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b, w = R0(1.7, 3);
-      S4.ps.add({ k: "wind", x, y: W.hAt(x, z) + R0(0.5, 2.1), z, dx: d[0], dz: d[1], vx: d[0] * 7, vy: 0, vz: d[1] * 7, L: w, w: R0(8e-3, 0.014), c: [0.72, 0.74, 0.74], life: R0(0.7, 1.1) });
+    S4.ps.rate("gline", 3.4 * on2, dt2, () => {
+      const a = R0(-3.5, 1), b = R0(-1, 1) * 2.8, x = x0 + d[0] * a + px * b, z = z0 + d[1] * a + pz * b;
+      S4.ps.add({ k: "wind", x, y: W.hAt(x, z) + R0(0.6, 2), z, ox: x, oz: z, ph: R0(0, 6), dx: d[0], dz: d[1], vx: 0, vy: 0, vz: 0, w: R0(0.016, 0.03), c: S4.dim ? [0.5, 0.56, 0.68] : [0.95, 0.93, 0.86], life: R0(1, 1.5) });
     });
   }
 

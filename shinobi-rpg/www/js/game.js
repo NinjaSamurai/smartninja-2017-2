@@ -369,10 +369,11 @@ let lastDraw = performance.now();
 function draw() {
   const now = performance.now(), rdt = Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
   const r3 = (G.mode === 'map' || G.mode === 'title') && G.map;
-  if (r3 && Fade.a < 1) { try { R3.render(rdt * (G.hitstop > 0 ? 0.12 : 1)); } catch (e) { if (!R3.err) { R3.err = e; console.error(e); } } }
+  if (r3 && Fade.a < 1 && !G.valley) { try { R3.render(rdt * (G.hitstop > 0 ? 0.12 : 1)); } catch (e) { if (!R3.err) { R3.err = e; console.error(e); } } }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (r3) ctx.clearRect(0, 0, cv.width, cv.height);
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (G.valley) { ctx.setTransform(SCALE, 0, 0, SCALE, OX, OY); G.valley.draw(rdt); ctx.setTransform(1, 0, 0, 1, 0, 0); }
   if (Fade.a > 0) { ctx.globalAlpha = Fade.a; ctx.fillStyle = Fade.col; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
   ctx.setTransform(SCALE, 0, 0, SCALE, OX, OY);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
