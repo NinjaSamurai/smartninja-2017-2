@@ -35,11 +35,11 @@ function useTech(p) {
   switch (id) {
     case 'breath': p.state = 'cast'; p.t = 0; break;
     case 'smoke':
-      Snd.sfx('smoke'); puff(p.x, p.y - 8, 26, '#b4b4bc'); p.smokeT = 4.5;
+      Snd.sfx('smoke'); fxAdd('cloud', { x: p.x, y: p.y, life: .3 }); p.smokeT = 4.5;
       for (const e of G.ents) if (!e.dead && e.state !== 'idle' && e.state !== 'broken') { e.state = 'search'; e.t = 0; e.aware = 0.4; e.token = false; e.lastSeen = { x: p.x + R.f(-40, 40), y: p.y + R.f(-40, 40) }; e.move = null; }
       banner('You vanish into the smoke.'); break;
     case 'blind':
-      Snd.sfx('smoke'); for (let i = 0; i < 14; i++) { const a = Math.atan2(dy, dx) + R.f(-0.6, 0.6), sp = R.f(40, 110); G.fx.push({ type: 'puff', x: p.x, y: p.y - 9, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: R.f(2, 4), col: '#c8b490', t: 0, life: 0.6 }); }
+      Snd.sfx('smoke'); fxAdd('dust', { x: p.x + dx * 5, y: p.y - 6 + dy * 4, a: Math.atan2(dy, dx), life: .3 });
       for (const e of G.ents) if (!e.dead && inArc(p.x, p.y - 9, [dx, dy], e.x, e.y - 8, 60 + e.rad, 0.7)) { e.st.blind = e.boss ? 2.5 : 5; e.state = 'blind'; e.t = 0; e.move = null; e.token = false; num(e.x, e.y - 30, 'Blinded', '#e0d090'); }
       break;
     case 'iai': p.state = 'dash'; p.t = 0; p.inv = 0.3; p.hits = new Set(); Snd.sfx('slash'); Flash.go('#ffffff', 0.25); break;
@@ -48,10 +48,9 @@ function useTech(p) {
     case 'stitch': Snd.sfx('throw'); G.proj.push({ x: p.x + dx * 6, y: p.y - 9, vx: dx * 300, vy: dy * 300, owner: 'player', kind: 'kunai', mult: 1.2, stun: true, life: 0.9, t: 0 }); break;
     case 'camellia': {
       const together = (G.party || []).some(c => c.kind === 'yuki' && !c.down) && F('yukiRevealed');
-      Flash.go('#c02030', 0.7); Shake.go(0.4, 3); Snd.sfx('crit'); G.hitstop = 0.2;
+      Flash.go('#c02030', 0.16); fxAdd('camellia', { x: p.x, y: p.y, life: .5 }); Shake.go(0.4, 3); Snd.sfx('crit'); G.hitstop = 0.2;
       banner(together ? 'Ren and Yuki strike as one — Tsubaki-otoshi!' : 'Tsubaki-otoshi!', '#f0a0b0');
-      for (let i = 0; i < 40; i++) G.fx.push({ type: 'petal', x: R.f(0, VW) + G.cam.x, y: R.f(-20, VH) + G.cam.y, vx: R.f(-20, 20), vy: R.f(30, 70), t: 0, life: R.f(1, 2) });
-      for (const e of G.ents) if (!e.dead && Math.abs(e.x - p.x) < VW / 2 + 20 && Math.abs(e.y - p.y) < VH / 2 + 20) damageEnemy(e, together ? 3.6 : 3.0, { heavy: true, critBonus: 0.15, noBlock: true });
+      for (const e of G.ents) if (!e.dead && Math.abs(e.x - p.x) < VW / 2 + 20 && Math.abs(e.y - p.y) < VH / 2 + 20) fxAdd('cut', { x: e.x, y: e.y - 6, a: R.f(-.4, .4), life: .3 }), damageEnemy(e, together ? 3.6 : 3.0, { heavy: true, critBonus: 0.15, noBlock: true });
       break;
     }
   }
@@ -285,7 +284,7 @@ function useTool(p, id) {
   else if (id === 'smokeball') { takeItem(id); P.ki += SKILLS.smoke.ki; P.active = 'smoke'; useTech(p); P.active = 'smokeball'; }
 }
 function explode(x, y) {
-  Snd.sfx('boom', { x, y }); makeNoise(x, y, 260, 'gun'); addDecal({ kind: 'scorch', x, y, life: 30 }); Shake.go(0.45, 4); Flash.go('#ffd080', 0.5); G.hitstop = 0.06;
+  Snd.sfx('boom', { x, y }); makeNoise(x, y, 260, 'gun'); addDecal({ kind: 'scorch', x, y, life: 30 }); Shake.go(0.45, 4); Flash.go('#ffd080', 0.16); G.hitstop = 0.06;
   G.fx.push({ type: 'boom', x, y: y - 6, t: 0, life: 0.45 });
   for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, sp = R.f(30, 90); G.fx.push({ type: 'puff', x, y: y - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: R.f(2, 5), col: R.pick(['#ffb040', '#e06020', '#5a5050']), t: 0, life: R.f(0.4, 0.8) }); }
   for (const e of G.ents) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 34 + e.rad) damageEnemy(e, 2.2, { heavy: true, noBlock: true, fromX: x, fromY: y });

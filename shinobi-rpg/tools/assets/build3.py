@@ -64,13 +64,18 @@ class B3:
                 t = np.arange(n) / n * math.tau; P = np.r_[[e], e + (a * np.cos(t)[:, None] + b * np.sin(t)[:, None]) * rr]; I = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]; I = [x[::-1] for x in I] if np.dot(no, d) < 0 else I; s.add(P, np.tile(no, (n + 1, 1)), np.r_[[[.5, .5]], np.c_[np.cos(t), np.sin(t)] * .04 + .5], I, lay, **kw)
     def lathe(s, prof, c=(0, 0, 0), n=16, lay='flat', wob=0, sq=0, **kw):
         """prof: list of (radius, y); smooth shaded, optional squareness"""
-        pr = np.array(prof, float); t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))]; t /= t[-1]; m = len(pr) - 1; c = np.asarray(c, float)
+        pr = np.array(prof, float); c = np.asarray(c, float); sc = SC.get(lay, 1)
+        for k, up in ((-1, 1), (0, -1)):      # flat ends become discs with a planar texture
+            if len(pr) > 2 and pr[k][0] == 0 and pr[k + (-1 if k else 1)][0] > .02 and abs(pr[k][1] - pr[k + (-1 if k else 1)][1]) < .30 * pr[k + (-1 if k else 1)][0]:
+                r1, y1 = pr[k + (-1 if k else 1)]; y0 = pr[k][1]; a = np.arange(n) / n * math.tau; q = r1 / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))) ** sq if sq else np.full(n, r1); P = np.r_[[[0, y0, 0]], np.c_[np.cos(a) * q, np.full(n, y1), np.sin(a) * q]]; o = s.r.rand(2); I = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]; I = I if up > 0 else [x[::-1] for x in I]; s.add(P + c, np.tile([0, up, 0], (n + 1, 1)), P[:, [0, 2]] * sc + o, I, lay, **{k_: v_ for k_, v_ in kw.items() if not callable(v_)}); pr = pr[:-1] if k else pr[1:]
+        if len(pr) < 2: return
+        t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))]; m = len(pr) - 1
         def F(u, v):
             r = np.interp(v, np.linspace(0, 1, m + 1), pr[:, 0]); y = np.interp(v, np.linspace(0, 1, m + 1), pr[:, 1]); a = u * math.tau
             if sq: r = r / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))) ** sq
             if wob: r = r * (1 + wob * np.sin(a * 3 + y * 7) * np.sin(y * 9 + 1))
             return np.stack([c[0] + np.cos(a) * r, c[1] + y, c[2] + np.sin(a) * r], -1)
-        sc = SC.get(lay, 1); s.grid(F, n, m, lay, uv=lambda u, v: (u * max(1, round(math.tau * pr[:, 0].max() * sc)), np.interp(v, np.linspace(0, 1, m + 1), pr[:, 1]) * sc), flip=True, **kw)
+        s.grid(F, n, m, lay, uv=lambda u, v: (u * max(1, round(math.tau * pr[:, 0].max() * sc)), np.interp(v, np.linspace(0, 1, m + 1), t) * sc), flip=True, **kw)
     # ------------------------------------------------------------ roofs (local: ridge along x, centre 0,0)
     def slope(s, w, run, ye, yr, sg, curve=.22, up=.16, hip=0, lift=0.):
         """returns F(u in [-1,1] across, t 0 ridge..1 eave)"""

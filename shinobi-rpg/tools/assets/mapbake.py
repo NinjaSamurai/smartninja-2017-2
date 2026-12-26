@@ -83,6 +83,7 @@ class Baker:
         edge = np.clip(1 - np.abs(path_ - .5) * 2, 0, 1); p2 = th.get('path2', 'mud'); v = ss(-.15, .8, n2 * .8 + n1 * .5) * .75; add(th['path'], path_ * (1 - .35 * edge) * (1 - v) + edge * .15); add(p2, path_ * (1 - .35 * edge) * v + edge * .10); 
         if 'leaves' in W: add('leaves', path_ * ss(.35, 1.0, n1 + .4 * n2) * .8)
         if burn.max() > 0: add('burn', burn)
+        s.grav_ = grav
         if grav.max() > 0: add('gravel', grav)
         if stone.max() > 0 and s.id == 'fortress': v = ss(-.35, .7, n1 + .5 * n2); add('mud', stone * (1 - v)); add('dirt', stone * v * .8); add('gravel', stone * v * ss(-.1, .9, s.noise(.9, 31)) * .55)
         elif stone.max() > 0: add('cobble', stone)
@@ -140,14 +141,16 @@ class Baker:
             for x, z in s.poisson('TPb', 1.1, 8): s.put('fern%d' % r.randint(2), x, z, sc=r.uniform(.7, 1.3))
         if s.id != 'cave':      # gravel and stones kicked to the side of the road
             for x, z in s.poisson(',.az', .42, 12, allow=lambda x, z: r.rand() < .55 * math.exp(-((s.smp(s.path_, x, z) - .45) / .22) ** 2) + .03): s.put('rs%d' % r.randint(7), x, z, sc=float(np.clip(r.lognormal(-2.3, .45), .05, .3)), tint=r.uniform(.2, .8))
+        if (s.t == 'z').any() and s.id == 'grove':
+            for x, z in s.poisson('z.,g', .24, 60, allow=lambda x, z: abs(s.smp(s.grav_, x, z) - .42) < .16): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .03, sc=r.uniform(.13, .21), tint=r.uniform(.3, .8))
         for x, z in s.poisson('"', .62, 24): s.put('susuki0', x, z, sc=r.uniform(.75, 1.15))
         if s.ws.max() > 0:       # stones in and along the water
             e = np.clip(1 - np.abs(s.ws - .45) * 3.2, 0, 1)
             for x, z in s.poisson('~.",f', .75, 26, allow=lambda x, z: tn(x, z) != '=' and s.smp(s.path_, x, z) < .2 and r.rand() < .9 * s.smp(e, x, z) + .05 * (s.smp(s.ws, x, z) > .6)): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .12, sc=r.uniform(.35, .95), tint=.2)
         for y, x in zip(*np.nonzero(s.t == 'r')): X, Z = (x - M + .5) * T, (y - M + .5) * T; s.put('rk%d' % r.randint(6), X, Z, y=s.hat(X, Z) - .22, sc=r.uniform(.66, .8)); [s.put('rs%d' % r.randint(7), X + r.normal(0, .7), Z + r.normal(0, .5), sc=r.uniform(.25, .5)) for _ in range(2)]
         if (s.t == 'm').any():   # scanned rock dressing at the foot and on the face of the cliffs
-            e = nd.distance_transform_edt(s.up(s.mask('mW')) > .5) * CELL; big = [f'rk{i}' for i in range(6)] + ['bo0']
-            for x, z in s.poisson('m', 1.25, 16, allow=lambda x, z: .15 < s.smp(e, x, z) < 1.6 and s.smp(s.dz, x, z) > .1 and (s.id != 'castle' or tf(x, z) > 1.5) and tn(x, z) != 'W' and tn(x, z + 1.0) not in 'WQ'): d = s.smp(e, x, z); s.put(str(r.choice(big)), x, z, y=s.hat(x, z) - .75, sc=r.uniform(.75, 1.25) * (1 if southgap(x, z) > 2.5 else .55), tilt=(r.normal(0, .25), r.normal(0, .25)))
+            e = nd.distance_transform_edt(s.up(s.mask('mW')) > .5) * CELL; key = nd.distance_transform_edt(~(s.up(np.isin(s.t, list('CDQKV_UlLti'))) > .5)) * CELL; big = [f'rk{i}' for i in range(6)] + ['bo0']
+            for x, z in s.poisson('m', 1.25, 16, allow=lambda x, z: .15 < s.smp(e, x, z) < 1.6 and s.smp(s.dz, x, z) > .1 and (s.id != 'castle' or tf(x, z) > 1.5) and tn(x, z) != 'W' and tn(x, z + 1.0) not in 'WQ'): d = s.smp(e, x, z); q = min(1, (d + .5) / 1.15) * min(1, max(.3, (s.smp(key, x, z) - .15) / 1.7)); s.put(str(r.choice(big)), x, z, y=s.hat(x, z) - .75 * q, sc=r.uniform(.75, 1.25) * q * (1 if southgap(x, z) > 2.5 else .55), tilt=(r.normal(0, .25), r.normal(0, .25)))
             if s.id == 'cave':       # one-tile walls are piled boulders, not a terrain fold
                 for y, x in zip(*np.nonzero(s.thint & (s.t == 'm'))):
                     X, Z = (x - M + .5) * T, (y - M + .5) * T

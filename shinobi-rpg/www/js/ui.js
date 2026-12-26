@@ -28,7 +28,7 @@ const Fade = {
 };
 const fadeOut = (d = 0.5, c) => Fade.to(1, d, c || '#000');
 const fadeIn = (d = 0.5) => Fade.to(0, d);
-const Flash = { a: 0, col: '#fff', go(col, a = 0.8) { this.col = col; this.a = a * (OPT.flash ? 0.22 : 1); }, update(dt) { this.a = Math.max(0, this.a - dt * 2.5); }, draw() { if (this.a > 0) { ctx.globalAlpha = this.a; ctx.fillStyle = this.col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } } };
+const Flash = { a: 0, col: '#fff', go(col, a = 0.8) { this.col = col; this.a = a * (OPT.flash ? 0.15 : 0.4); }, update(dt) { this.a = Math.max(0, this.a - dt * 2.5); }, draw() { if (this.a > 0) { ctx.globalAlpha = this.a; ctx.fillStyle = this.col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } } };
 const Shake = { t: 0, mag: 0, off_: (() => { try { return localStorage.getItem('kagenuma_shake') === '0'; } catch (e) { return false; } })(),
   go(t = 0.3, m = 4) { if (this.off_) return; this.t = t; this.mag = m; }, update(dt) { this.t = Math.max(0, this.t - dt); }, off() { return this.t > 0 ? [R.f(-1, 1) * this.mag, R.f(-1, 1) * this.mag] : [0, 0]; } };
 

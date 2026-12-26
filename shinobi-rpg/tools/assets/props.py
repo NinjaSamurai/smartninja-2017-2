@@ -71,6 +71,15 @@ g = G(108); [g.stone((g.r.normal(0, .1), .03, g.r.normal(0, .08)), g.r.uniform(.
 # debris shards for breakables
 g = G(110); P = np.array([[0, .10, 0], [.09, -.05, .02], [-.08, -.06, .03], [.01, 0, -.03]]); g.add(P, nz_ if False else [[0, .3, 1], [.5, -.2, 1], [-.5, -.2, 1], [0, 0, -1]], P[:, :2], [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)], 'flat', tint=(1, 1, 1), rough=.6); out('shard', g, False)
 g = G(111); g.box((0, 0, 0), (.09, .025, .42), 'cedar', tint=(1.2, 1.05, .9)); out('splinter', g, False)
+g = G(109)    # folded clothes under a tied sash
+for i, (w_, t_) in enumerate(((.40, (.07, .10, .20)), (.385, (.09, .12, .24)), (.37, (.06, .085, .17)))): g.box((g.r.normal(0, .006), .03 + i * .052, g.r.normal(0, .006)), (w_, .05, .29), 'linen', .02, tint=t_)
+g.box((0, .085, 0), (.07, .178, .305), 'linen', .012, tint=(.5, .05, .04)); g.box((0, .18, 0), (.10, .035, .07), 'linen', .014, tint=(.55, .06, .05)); [g.box((m * .055, .176, .03), (.07, .012, .035), 'linen', .005, ry=m * .5, tint=(.5, .05, .04)) for m in (-1, 1)]; out('p_cloth', g)
+g = G(110)    # amulet pouch with a knotted cord
+g.box((0, .095, 0), (.13, .19, .035), 'linen', .012, tint=(.55, .05, .06)); g.box((0, .10, .0185), (.055, .12, .004), 'flat', .001, tint=(.62, .42, .10), rough=.35, metal=1); g.lathe([(.03, 0), (.036, .012), (.03, .024)], (0, .188, 0), 10, 'linen', tint=(1.1, 1, .8))
+for m in (-1, 1): g.cyl((m * .012, .20, 0), (m * .05, .27, 0), .006, n=6, lay='linen', tint=(1.1, 1, .8)); g.cyl((m * .05, .27, 0), (0, .315, 0), .006, n=6, lay='linen', tint=(1.1, 1, .8))
+out('p_charm', g)
+g = G(111)    # raw iron bloom, bright where it broke
+g.rock((0, .10, 0), (.15, .105, .12), 3, 3, (.13, .125, .13), 'flat', rough=.22, cuts=14); g.V[-1][:, 13] = 90; g.V[-1][:, 14] = 200; g.box((0, .008, 0), (.36, .016, .30), 'linen', .006, tint=(.7, .62, .45)); out('p_iron', g)
 # push boulder: a weathered river stone with rope burn and a mossy crown
 moss = lambda P, N: np.where((np.clip((N[:, 1] - .45) * 2.2 + np.sin(P[:, 0] * 7 + 1) * np.sin(P[:, 2] * 6) * .35, 0, 1) > .5)[:, None], (.78, .92, .52), (1.10, 1.06, 1.0)) * (1 - .25 * np.clip(.35 - P[:, 1:2] * .5, 0, .6))
 g = G(120); g.rock((0, .60, 0), (.74, .66, .70), 4, 5, rough=.13, cuts=12, ry=0, tintf=lambda P, N: moss(P, N))
