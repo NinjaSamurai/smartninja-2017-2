@@ -1,6 +1,6 @@
 """Dresses a tile map with buildings, walls, floors, bridges and props. dress(b) returns (V,F) occluders for the ground AO."""
 import numpy as np, math
-from build3 import B3, bake_ao, nz, SPAN
+from build3 import B3, bake_ao, nz, SPAN, rotz
 T = 1.6
 WARM = (1.0, .55, .22)
 def regions(t, chars, x0, y0):
@@ -300,12 +300,18 @@ class Dress:
             for k in range(8): a0 = k / 8 * math.tau + .2; g.beam((.06 * math.cos(a0), .12 + .06 * math.sin(a0), m), ((R - .02) * math.cos(a0), .12 + (R - .02) * math.sin(a0), m), .038, .038, tint=wd * .9)
             g.cyl((0, .12, m - .09), (0, .12, m + .09), .085, n=10, lay='cedar', tint=wd * .7)
         wheel(-.62); wheel(.62); g.cyl((0, .12, -.6), (0, .12, .6), .035, n=8, lay='cedar', tint=wd * .7); g.pop(); g.pop(); used.append((X, Z))
-        for k in range(5): a = r.uniform(0, 6.28); q = r.uniform(.9, 1.6); x, z = X + math.cos(a) * q, Z + .5 + abs(math.sin(a)) * q * .7; g.push(x, hat(x, z), z, r.uniform(0, 3)); (g.rock((0, .11, 0), (.30, .15, .20), 2, None, (.60, .52, .38), 'linen', rough=.10, cuts=0) if k < 3 else g.basket(0, 0, .20, .20, fill=[(.55, .42, .20), (.35, .45, .12)][k - 3])); g.pop()
+        for k in range(5): a = r.uniform(0, 6.28); q = r.uniform(.9, 1.6); x, z = X + math.cos(a) * q, Z + .5 + abs(math.sin(a)) * q * .7; x, z, ry = ((X - .95, Z + 1.0, .35), (X - .10, Z + 1.35, 1.35), (X + 1.05, Z + .95, 2.6), (X - 1.6, Z + .55, 0), (X + .45, Z + .85, 1))[k]; g.push(x, hat(x, z), z, ry); (s.bale() if k < 3 else g.basket(0, 0, .20, .20, fill=[(.34, .17, .05), (.17, .22, .045)][k - 3])); g.pop()
         # small things on the road
         for cx, cz in ((12.6, 7.7), (16.6, 14.6), (5.6, 13.0), (14.3, 9.3)):
             x, z = cx * T, cz * T; y = hat(x, z)
             for m in (0, .22): g.push(x + m, y, z + m * .5, r.uniform(-.6, .6)); g.box((0, .045, 0), (.095, .02, .22), 'cedar', .006, tint=(1.2, 1.05, .9)); [g.box((0, .02, q), (.095, .04, .022), 'cedar', tint=(1.1, .95, .8)) for q in (-.05, .06)]; g.pop()
             for k in range(6): a = r.rand() * 6.28; g.stone((x + .7 + math.cos(a) * r.uniform(.05, .4), y + .01, z - .2 + math.sin(a) * r.uniform(.05, .3)), r.uniform(.03, .075), (.16, .10, .07), 'flat', .22, 6, 4)
+    def bale(s):
+        """a straw rice bale (tawara) lying on its side, tied with five ropes"""
+        g = s.g; r = .235; L = .72; tn = s.r.uniform(.9, 1.1); g.pushm(rotz(-math.pi / 2), (-L / 2, r * .92, 0))
+        g.lathe([(0, .03), (r * .55, .035), (r * .80, 0), (r * .93, .05), (r, L * .3), (r * 1.02, L * .5), (r, L * .7), (r * .93, L - .05), (r * .80, L), (r * .55, L - .035), (0, L - .03)], (0, 0, 0), 18, 'thatch', tint=(1.15 * tn, 1.0 * tn, .66 * tn), wob=.012)
+        for k in (.09, .25, L / 2, L - .25, L - .09): R = r * (.955 if k in (.09, L - .09) else 1.0); g.lathe([(R * .98, k - .022), (R * 1.07, k - .010), (R * 1.07, k + .010), (R * .98, k + .022)], (0, 0, 0), 18, 'thatch', tint=(.62, .48, .28))
+        g.pop()
     def small(s):
         g, r = s.g, s.r; H_, W_ = s.t.shape; lv = s.b.lvl
         for y in range(H_):
