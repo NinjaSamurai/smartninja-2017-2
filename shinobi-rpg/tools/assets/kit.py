@@ -106,7 +106,7 @@ class Kit(Char):
         cf = np.where(yk + .06 > yk - .16, 1 - smoothstep(yk - .16, yk + .06, V[:, 1]), 0) * .9
         for q, l in (('l', L), ('r', 1 - L)): W[:, bi[f'thigh_{q}']] += l * (1 - hip) * (1 - cf); W[:, bi[f'calf_{q}']] += l * (1 - hip) * cf
         W[:, bi['pelvis']] += hip; return laplace(W, edges(F), it)
-    def jacket(s, slot, sleeve=0.9, loose=0.045, hem=0.16, mat='linen', budget=2800, open_=0.055, body=0.012, name='jacket', bend=.35, tint=None, wide=0.0, vdepth=.20, cuffpin=True, sim=True, collar=None, collar_mat='linen', cw=.034):
+    def jacket(s, slot, sleeve=0.9, loose=0.045, hem=0.16, mat='linen', budget=2800, open_=0.055, body=0.012, name='jacket', bend=.35, tint=None, wide=0.0, vdepth=.20, cuffpin=True, sim=True, collar=None, collar_mat='linen', cw=.034, skirt=.05):
         """kosode top: torso + sleeves to `sleeve` (0 shoulder .. 1 wrist), V neck, skirt to waist-hem"""
         B = s.B; y = B.V[:, 1]; yV = s.yN - vdepth * B.H / 1.74; nk = s.yN + 0.028
         front = B.V[:, 2] > B.j('neck_01')[2] - 0.01
@@ -116,7 +116,7 @@ class Kit(Char):
         def off(u):
             a = s.arm[u]; t = s.tArm[u]; ar = smoothstep(.3, .9, a); o = body + 0.006 * smoothstep(s.yW + .05, s.yC, y[u])
             under = smoothstep(.2, 1, -s.N[u, 1]) * ar; o = o + ar * (loose * (.62 if cuffpin else .85) * smoothstep(.12, .5, t) * (1 - (smoothstep(sleeve - .16, sleeve - .02, t) * .8 if cuffpin else 0)) + 0.008) + under * wide * smoothstep(.25, .7, t)
-            return o + 0.05 * (1 - smoothstep(s.yW - hem, s.yW - .02, y[u])) * (a < .3)
+            return o + skirt * (1 - smoothstep(s.yW - hem, s.yW - .02, y[u])) * (a < .3)
         def pin(u):
             c = smoothstep(sleeve - .07, sleeve - .03, s.tArm[u]) * (s.arm[u] > .5) if cuffpin else 0
             return np.maximum.reduce([c * np.ones(len(u)), np.exp(-((y[u] - s.yW) / .035) ** 2) * (s.arm[u] < .3), smoothstep(s.yN - .045, s.yN - .01, y[u]) * (s.arm[u] < .3), (np.abs(np.abs(B.V[u, 0]) - vline[u]) < .02) * front[u] * (y[u] > yV) * 1.0])
@@ -140,21 +140,21 @@ class Kit(Char):
             for i in range(m):
                 t = pts[min(i + 1, m - 1)] - pts[max(i - 1, 0)]; t /= np.linalg.norm(t); nrm = pts[i] - V3(0, pts[i][1], cz - .02); nrm = nrm - t * np.dot(nrm, t); nrm /= np.linalg.norm(nrm); sd = np.cross(t, nrm) * q
                 ww = w * (1 if i < 13 else 1.05)
-                for e, f in ((-.5, 0.0), (-.42, .009), (0, .012), (.42, .009), (.5, 0)): V.append(pts[i] + sd * ww * e + nrm * f)
+                for e, f in ((-.5, -.002), (-.475, .0050), (-.16, .0062), (.16, .0062), (.475, .0050), (.5, -.002)): V.append(pts[i] + sd * ww * e + nrm * f)      # a flat folded band, not a rope
             for i in range(m - 1):
-                for k in range(4): F.append((i * 5 + k, i * 5 + k + 1, (i + 1) * 5 + k + 1, (i + 1) * 5 + k))
+                for k in range(5): F.append((i * 6 + k, i * 6 + k + 1, (i + 1) * 6 + k + 1, (i + 1) * 6 + k))
             W = s.bodyW(np.array(V), 2, F); s.add(V, F, mat, slot, W=W, two=True, name='collar')
     def belt(s, slot, y=None, h=.075, th=.012, mat='linen', knot=None, tilt=.0, budget=None, name='belt', n=36, tint=None):
-        B = s.B; y = y or s.yW; ob = s.outer_bvh(); prof = [(-.5, 0), (-.46, .8), (-.2, 1), (.2, 1), (.46, .8), (.5, 0)]; m = len(prof)
+        B = s.B; y = y or s.yW; ob = s.torso_bvh(); prof = [(-.5, 0), (-.46, .8), (-.2, 1), (.2, 1), (.46, .8), (.5, 0)]; m = len(prof)
         cs = np.array([[0, y + e * h, B.j('spine_01')[2] + .012] for e, _ in prof])
-        V, F = s.rings(cs, lambda i, a: prof[i][1] * th + .001, n, ob, tilt=lambda i, a: tilt * math.cos(a), smooth=8)
+        V, F = s.rings(cs, lambda i, a: prof[i][1] * th + .001, n, ob, tilt=lambda i, a: tilt * math.cos(a), smooth=8, clamp=5)
         W = s.bodyW(V, 3, F); s.add(V, F, mat, slot, W=W, name=name, two=True, tint=tint)
         if knot:   # hanging tails + bow
             c = V.reshape(m, n, 3); kx = {'back': n // 2, 'front': 0, 'left': n // 6}[knot]; p = c[2:4, kx].mean(0); d = p - V3(0, p[1], cs[0][2]); d /= np.linalg.norm(d); sd = np.cross(V3(0, 1, 0), d)
             ks, kf = sweep([p + sd * -.03 + d * .012, p + d * .024, p + sd * .03 + d * .012], [.012, .022, .012], 7); parts = [(ks, kf)]
             for q in (-1, 1):
                 pts = [p + d * .018, p + sd * q * .03 + d * .03 - V3(0, .05, 0), p + sd * q * .045 + d * .022 - V3(0, .13, 0), p + sd * q * .055 + d * .03 - V3(0, .22, 0)]; parts.append(sweep(pts, [.014, .02, .022, .024], 6, up=d, flat=.18))
-            V2, F2 = merge(*parts); W2 = np.zeros((len(V2), len(BN))); W2[:, bi['pelvis']] = 1; s.add(V2, F2, mat, slot, W=W2, name='knot', tint=tint, sway=np.clip((p[1] - V2[:, 1]) / .22, 0, 1) * .5)
+            V2, F2 = merge(*parts); W2 = np.tile(np.asarray(W).reshape(m, n, -1)[2:4, kx].mean(0), (len(V2), 1)); s.add(V2, F2, mat, slot, W=W2, name='knot', tint=tint, sway=np.clip((p[1] - V2[:, 1]) / .22, 0, 1) * .5)
     def rope(s, slot, y, r=.007, mat='cord', turns=1, tilt=0): 
         ob = s.outer_bvh(); 
         for t in range(turns):

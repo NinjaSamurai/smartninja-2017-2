@@ -31440,6 +31440,14 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
         r("neck_01", -hu * 0.35);
         r("Head", -hu * 0.4);
       }
+      if ((L.m === "woman" || L.m === "oldwoman") && !act) {
+        this.robe = damp(this.robe || 0, s.idle === "formal" && v < 0.3 ? 1 : 0, 6, dt2);
+        if (this.robe > 0.01) {
+          const e = this.robe, w2 = window.__rb || [-0.1, 0.22];
+          sk.turn(po, b.upperarm_r, qaxis(R[0], 0, R[2], w2[0] * e));
+          sk.turn(po, b.lowerarm_r, qaxis(0, 1, 0, w2[1] * e));
+        }
+      }
       this.ease = damp(this.ease || 0, act || s.idle && s.idle !== "idle" ? 0 : (1 - this.sneakK) * (1 - this.cbt) * (1 - sm(0.1, 0.9, v)), 8, dt2);
       if (this.ease > 0.01) {
         const e = this.ease, t2 = (n2, a) => sk.turn(po, b[n2], qaxis(F[0], 0, F[1], a * e));
@@ -34230,7 +34238,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
     }
     ps.draw(this.pr);
     {
-      const q = (talker() || this.camO ? 0 : 1) / this.e.pp.expo, set = (id, a) => {
+      const q = (talker() || this.camO ? 0 : S3.dim ? 0.55 : 1) / this.e.pp.expo, set = (id, a) => {
         if (!a.silh) return;
         if (id[0] === "e") {
           const e2 = this.eById && this.eById.get(id), on2 = e2 && !e2.dead && e2.state !== "dead";

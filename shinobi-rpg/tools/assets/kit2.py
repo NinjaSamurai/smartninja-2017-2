@@ -168,10 +168,10 @@ class Kit2(Kit):
     # ------------------------------------------------ robes
     def robe(s, slot, end=.95, flare=.03, mat='linen', budget=2400, name='robe', tint=None, wrap=True, wear=.02, sim=True):
         """kimono skirt from the obi to the ankles with the front overlap"""
-        B = s.B; yT = s.yW + .05; yB = lerp(B.j('thigh_l')[1], B.j('foot_l')[1], end); m = 28; n = 80; V = []; cz = B.j('pelvis')[2]
+        B = s.B; yT = s.yW + .05; yB = lerp(B.j('thigh_l')[1], B.j('foot_l')[1], end); m = 28; n = 80; V = []; cz = B.j('pelvis')[2]; tw = (s.arm < .3) & (np.abs(B.V[:, 1] - s.yW) < .03); w0 = np.abs(B.V[tw, 0]).max() + .010; d0 = np.abs(B.V[tw, 2] - cz - .012).max() + .008      # cinched to the waist it hangs from
         for i in range(m):
             t = i / (m - 1); y = lerp(yT, yB, t)
-            for k in range(n): a = k / n * TAU; dx, dz = math.sin(a), math.cos(a); w = lerp(.155, .185 + flare, smoothstep(0, .5, t)); d = lerp(.125, .145 + flare, smoothstep(0, .5, t)); f = .012 * t * math.sin(a * 9 + 1.3) + .010 * t * math.sin(a * 5); ov = .020 * smoothstep(.55, .75, a / TAU * 2 if a < math.pi else 0) * 0; V.append((dx * (w + f), y, cz + .012 + dz * (d + f)))
+            for k in range(n): a = k / n * TAU; dx, dz = math.sin(a), math.cos(a); w = lerp(min(w0, .155), .185 + flare, smoothstep(0, .5, t)); d = lerp(min(d0, .125), .145 + flare, smoothstep(0, .5, t)); f = .012 * t * math.sin(a * 9 + 1.3) + .010 * t * math.sin(a * 5); ov = .020 * smoothstep(.55, .75, a / TAU * 2 if a < math.pi else 0) * 0; V.append((dx * (w + f), y, cz + .012 + dz * (d + f)))
         V = np.array(V); F = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(m - 1) for k in range(n)]; s.pushout(V, .014)
         if sim: o = mkobj('rb', V, F); pin = np.zeros(m * n); pin[:n * 4] = 1; V = cloth(o, s.colliders, pin, frames=20, bending=1.0, tension=18); s.pushout(V, .008); s.colliders.append(o)
         tt = np.repeat(np.linspace(0, 1, m), n); W = s.skirtW(V, F, tt, 60); s.parts.append(Part(V, F, mat, slot, budget, tint or dirt(.7, .02, .3), W, True, name=name, sway=tt ** 2 * .45))
@@ -188,7 +188,7 @@ class Kit2(Kit):
         def off(u): a = smoothstep(.3, .9, s.arm[u]); return loose + .012 * (1 - a) + a * sl_loose * smoothstep(.1, .5, s.tArm[u]) + wide * a * smoothstep(.2, 1, -s.N[u, 1]) * smoothstep(.25, .7, s.tArm[u])
         p = s.shell(k, off, mat, slot, budget, 1, 8, dict(frames=16, bending=1.2, tension=14) if sim else None, (lambda u: np.maximum(smoothstep(s.yN - .06, s.yN - .02, y[u]), .0)) if sim else None, name, tint, .02)
         if hem > .2:
-            ob = s.outer_bvh(); n = 60; m = 16; cz = B.j('pelvis')[2]; a0 = math.atan2(open_ * 1.05, .16); V = []
+            ob = s.torso_bvh(); n = 60; m = 16; cz = B.j('pelvis')[2]; a0 = math.atan2(open_ * 1.05, .16); V = []
             for i in range(m):
                 t = i / (m - 1); yy = lerp(s.yW + .02, yB, t)
                 for q in range(n): a = lerp(a0 * (1 - .25 * t), TAU - a0 * (1 - .25 * t), q / (n - 1)); d = V3(math.sin(a), 0, math.cos(a)); r = s.rad(V3(0, max(yy, s.yW - .16), cz), d, ob, .34); V.append(V3(0, yy, cz) + d * (max(r, .13) + .020 + .055 * t + .010 * t * math.sin(a * 8)))
@@ -207,6 +207,31 @@ class Kit2(Kit):
             p = B.V[i]
             if all(np.linalg.norm(p - q) > .024 for q in P): P.append(p); nn = s.N[i]; d = V3(0, -1, 0) - nn * np.dot(V3(0, -1, 0), nn); d /= np.linalg.norm(d) + 1e-6; h = ob.ray_cast(Vector(p + nn * .16), Vector(-nn), .2); a = (np.array(h[0]) if h[0] is not None else p) + nn * .004; l = L * r.uniform(.7, 1.3); j = r.normal(0, .012, 3); vf.append(sweep([a, a + nn * .024 + d * l * .35 + j * .4, a + nn * .020 + d * l * .75 + j, a + nn * .004 + d * l * 1.1 + j * 1.6], [w, w * 1.05, w * .6, w * .05], 5, up=nn, flat=.55, cap=False)); wt += [s.A[i]] * len(vf[-1][0])
         V, F = merge(*vf); s.add(V, F, 'fur', slot, W=np.array(wt), two=True, name='fur', tint=lambda V, N: np.repeat(r.uniform(.65, 1.25, len(V))[:, None], 3, 1))
+    def crownlocks(s, slot, h=.33, n=64, w=.0095, off=.0165, seed=9, part=.012, name='lock', **hl):
+        """locks combed from the brow over the crown down to a low tie, parted in the middle"""
+        r = np.random.RandomState(seed); L = []; T = s.onscalp(math.pi, h, off); c = s.hc(); dT = (T - c) / np.linalg.norm(T - c); pT = -math.atan2(-dT[2], dT[1])
+        for i in range(n):
+            q = (i + .5 + r.uniform(-.4, .4)) / n * 2 - 1; th = q * 1.32; h0 = float(s.hairline(np.abs(th), **hl)) + r.uniform(0, .03) + (.10 * r.rand() if i % 3 == 0 else 0); A = s.onscalp(th, h0, .0015); d = (A - c) / np.linalg.norm(A - c); pA = math.atan2(d[2], d[1]); xA = d[0]; pts = [A]
+            for t in np.linspace(.09, .95, 9):
+                f = lerp(pA, pT, t); x = np.interp(t, [0, .25, .5, .8, 1], [xA, xA * 1.10 + part * np.sign(xA), xA * 1.02, xA * .55, dT[0] + xA * .10]); k = math.sqrt(max(.05, 1 - x * x)); dd = V3(x, math.cos(f) * k, math.sin(f) * k); rr = s.rad(c, dd, s.body_bvh, .2); pts.append(c + dd * (rr + off * (.94 + .30 * r.rand()) * min(1, .55 + t * 3)))
+            pts.append(T); cc, _ = path(pts, 14); L.append(strand(cc, [w * f * (.8 + .4 * r.rand()) for f in (.12, .42, .78, .98, 1.05, 1.05, 1, .98, .95, .88, .78, .66, .52, .4)], 4, A - c, .26, r))
+        return s.addhair(L, slot, name)
+    def sagegami(s, slot, tie, h=.33, L=.46, w=.030, n=30, seed=4, tie2=True):
+        """the way a woman wore her hair in 1580: gathered low at the nape and left to fall down the back (piled up hair is a century younger)"""
+        r = np.random.RandomState(seed); p = s.onscalp(math.pi, h, .010); ob = s.torso_bvh(); ys = np.linspace(p[1], p[1] - L, 12); zs = []; zm = p[2] - .004
+        for y in ys:      # it hangs from whatever sticks out furthest, and does not go back in quickly
+            q = ob.ray_cast(Vector((0, y, -.8)), Vector((0, 0, 1)), 1.2); z = q[0][2] - .012 if q[0] is not None else zm; zm = min(z, zm + .010); zs.append(zm)
+        zs = np.array(zs); L_ = []; ws = []; J = {b: s.B.j(b)[1] for b in ('spine_01', 'spine_02', 'spine_03')}
+        for i in range(n):
+            q = math.sqrt((i + .5) / n); a = i * 2.4; o = V3(math.cos(a) * q, 0, math.sin(a) * q * .42) * w * .62; ln = r.uniform(.80, 1.06); pts = []
+            for k, (y, z) in enumerate(zip(ys, zs)): t = k / 11; f = np.interp(t, [0, .06, .22, .5, .8, 1], [.62, .60, 1.0, 1.15, 1.0, .72]); pts.append(V3(o[0] * f + r.normal(0, .0012) * t, p[1] + (y - p[1]) * ln, z - .010 * min(1, t * 6) + o[2] * f - abs(o[0]) * .05))
+            c, _ = path(pts, 12); L_.append(strand(c, [w * (.30 if i % 4 else .18) * f for f in (.72, .86, 1, 1.05, 1.05, 1.05, 1, .95, .85, .66, .40, .04)], 4, [0, 0, 1], .55, r))
+        Y = np.concatenate([v[:, 1] for v, _, _ in L_]); W = np.zeros((len(Y), len(BN))); K = [('Head', p[1] - .015), ('neck_01', p[1] - .07), ('spine_03', J['spine_03'] + .02), ('spine_02', J['spine_02']), ('spine_01', J['spine_01'] - .1)]
+        yy = [k[1] for k in K][::-1]; pos = np.interp(Y, yy, np.arange(len(K))[::-1])
+        for i, (b, _) in enumerate(K): W[:, bi[b]] = np.clip(1 - np.abs(pos - i), 0, 1)
+        s.addhair(L_, slot, 'tail', W=W, sway=np.clip((p[1] - .05 - Y) / L, 0, 1) * .45)
+        V, F = sweep([p + V3(0, .010, .002), p + V3(0, -.004, -.010), V3(p[0], p[1] - .024, zs[1] - .010)], [w * .60, w * .66, w * .58], 10, flat=.72); s.add(V, F, 'cord', tie, 'Head', name='tie')
+        if tie2: k = 6; V, F = sweep([V3(0, ys[k] + e, zs[k] - .012) for e in (.011, .004, -.004, -.011)], [w * .70, w * .78, w * .78, w * .70], 10, flat=.50); q = s.add(V, F, 'cord', tie, 'spine_03', name='tie')
     def bun(s, slot, pin=None, style='shimada'):
         """nihongami: swept volume with a folded topknot and combs"""
         p = s.onscalp(math.pi, .86, .006); vf = [lathe([(0, -.03), (.022, -.028), (.034, -.012), (.036, .004), (.028, .020), (.012, .028), (0, .030)], 14)]; V, F = vf[0]; V = V * [1.15, 1, 1.35] + p + V3(0, .022, -.012); q = s.add(V, F, 'hair', slot, 'Head', name='bun'); q.UV = (lambda P, o=p: np.c_[np.abs(np.arctan2(P[:, 0] - o[0], P[:, 2] - o[2])) / math.pi * .45, np.abs(P[:, 1] - o[1]) / 1.4]); q.hair = True

@@ -26,9 +26,9 @@ def gonbei(c):
 def man(c):
     c.skin(forearm=True); c.brows(7); c.pants(1, .05, .72, thigh=.024); c.jacket(2, collar=3, sleeve=.70, loose=.05, hem=.26, cuffpin=False, wide=.03); c.belt(4, h=.055, knot='back'); feet(c); c.hair(7, .009, shave=True); c.topknot(7, 8); c.locks(7, n=24, h=1) if False else None
 def merchant(c):
-    c.skin(); c.brows(7); c.jacket(2, collar=3, sleeve=.88, loose=.06, cuffpin=False, wide=.10, hem=.10); c.robe(2, .92); c.belt(4, h=.085, knot='back'); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.coat(15, .55, .42, .085, .030, 'linen', trim=3, wide=.05); c.pouch(13, .8, size=.05)
+    c.skin(); c.brows(7); c.jacket(2, collar=3, sleeve=.88, loose=.045, cuffpin=False, wide=.05, hem=.032, skirt=.004); c.robe(2, .92); c.belt(4, h=.07, th=.014, knot='back'); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.coat(15, .62, .42, .085, .034, 'linen', trim=3, wide=.085, sl_loose=.07); c.pouch(13, .8, size=.05)
 def woman(c):
-    c.skin(); c.brows(7, .0042, .08, .615); c.jacket(2, collar=3, sleeve=.84, loose=.055, cuffpin=False, wide=.16, hem=.06, open_=.045, vdepth=.15); c.robe(2, .97, .02); c.belt(4, h=.18, y=c.yW + .06, th=.016, mat='silk', knot='back'); c.rope(8, c.yW + .06, .006); c.tabi(6, 9, straps=8); c.hair(7, .020, swept='up', front=.86); c.bun(7, 13); c.locks(7, off=.026, tie_h=.86, n=26)
+    c.skin(); c.brows(7, .0042, .08, .615); c.jacket(2, collar=3, sleeve=.84, loose=.055, cuffpin=False, wide=.075, hem=.032, skirt=.004, open_=.045, vdepth=.15); c.robe(2, .97, .02); c.belt(4, h=.064, th=.014, mat='silk', knot='front'); c.tabi(6, 9, straps=8); c.hair(7, .012, front=.86, tie=(math.pi, .33), groove=.0030); c.sagegami(7, 13); c.locks(7, off=.0155, tie_h=.33, n=70, w=.0078); c.crownlocks(7); c.clumps(7, [(c.onscalp(q * 1.05, .74, .006), [(q * .010, -.014, .012), (q * .013, -.045, .010), (q * .013, -.062, .010)], .0078) for q in (-1, 1)], 'side')
 def oldwoman(c):
     c.skin(); c.brows(7, .0045, -.05); c.jacket(2, collar=3, sleeve=.80, loose=.05, cuffpin=False, wide=.07, hem=.08); c.robe(2, .92, .01); c.belt(4, h=.11, mat='linen', knot='front'); c.tabi(6, 9, straps=10); c.hair(7, .012); c.hood(14, .022, (.05, .80), 1.18, drape=.012, face=False); c.apron(15, length=.50, w=.22)
 def child(c):
@@ -36,7 +36,7 @@ def child(c):
 def smith(c):
     c.skin(arms=True, torso=True); c.brows(7, .0075, .15, thick=1.2); c.pants(1, .06, .80); c.belt(4, h=.09, knot='back'); feet(c, True, False); c.apron(15, length=.46, w=.24, bib=True); c.wraps(5, .74, .96, 'arm', turns=5, off=.008); c.hair(7, .009, front=.86); c.topknot(7, 8); c.band(3, .76, .036); c.beard(7, .035, 30, .0062)
 def priest(c):
-    c.skin(); c.brows(7, .006, 0); c.hakama(1, .10, .96); c.jacket(2, collar=3, sleeve=.92, loose=.07, cuffpin=False, wide=.20, hem=.05, mat='silk'); c.belt(4, h=.05, knot='front'); c.tabi(6, 9, straps=3); c.hair(7, .008); c.eboshi(14); c.beard(7, .06, 14, .006, False)
+    c.skin(); c.brows(7, .006, 0); c.hakama(1, .10, .96); c.jacket(2, collar=3, sleeve=.92, loose=.07, cuffpin=False, wide=.11, hem=.030, skirt=.002, mat='silk'); c.belt(4, h=.05, knot='front'); c.tabi(6, 9, straps=3); c.hair(7, .008); c.eboshi(14); c.beard(7, .06, 14, .006, False)
 def kasaman(c):
     c.skin(); c.brows(7); c.hakama(1, .09, .92); c.jacket(2, collar=3, sleeve=.80, loose=.06, cuffpin=False, wide=.10, hem=.10); c.belt(4, h=.07, knot='left'); feet(c, True, True); c.hair(7, .010); c.ponytail(7, 8, .70, .16, .022, n=7); c.kasa(14, .27, .13, -.10, 10); c.beard(7, .030, 22, .0055)
 def pilgrim(c):
@@ -76,7 +76,7 @@ CAST = {  # mesh: (builder, body, palette)
  'gonbei': (gonbei, dict(height=1.62, gender=1, age=.88, muscle=.38, weight=.45), pal(_0='c08f6c', _1='4c463e', _2='75654e', _3='9c9282', _4='3c342c', _5='c8bfae', _7='aaa49a', _8='5c5448')),
  'man': (man, dict(height=1.66, gender=1, muscle=.50, weight=.46), pal(_0='c08e6a', _1='54503f', _2='84704e', _3='a89c84', _4='3c3226', _5='7a7262')),
  'merchant': (merchant, dict(height=1.66, gender=1, age=.62, muscle=.40, weight=.66), pal(_2='5c6c42', _3='d4ccb8', _4='3a2a1c', _6='d8d0c0', _13='8a6a34', _15='3c4630')),
- 'woman': (woman, dict(height=1.57, gender=0, muscle=.42, weight=.44), pal(_0='dab296', _2='9a5048', _3='e2d8c8', _4='c8b06c', _6='e0d8ca', _8='6a2430', _13='b88a3c')),
+ 'woman': (woman, dict(flat=.85, height=1.57, gender=0, muscle=.42, weight=.44), pal(_0='dab296', _2='9a5048', _3='e2d8c8', _4='c8b06c', _6='e0d8ca', _8='6a2430', _13='b88a3c')),
  'oldwoman': (oldwoman, dict(height=1.48, gender=0, age=.92, muscle=.35, weight=.46), pal(_0='c79a7a', _2='655a52', _3='9a9080', _4='4a4038', _6='c8c0b0', _7='b4aea4', _14='8e8a80', _15='4c5660')),
  'child': (child, dict(height=1.18, gender=.7, age=.26, muscle=.45, weight=.48), pal(_0='d4a482', _2='b07238', _3='dccdb0', _4='4a3a6a', _8='8a2a22')),
  'smith': (smith, dict(height=1.74, gender=1, age=.58, muscle=.88, weight=.56), pal(_0='b57f58', _1='3c3a40', _3='e2dac8', _4='4a4038', _5='7a7060', _15='4a3424')),
