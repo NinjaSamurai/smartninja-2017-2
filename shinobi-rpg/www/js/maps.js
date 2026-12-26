@@ -6,6 +6,39 @@
   Itorii-pillar itorii-beam price-paddy uwell ntatami-dais
 */
 const MAPS = {
+  otogi: {
+    name: 'Otogi Pass', music: 'falls', dark: 0.1, darkCol: '#141a2c', parts: 'leaves', enc: 'forest', encTiles: '.', spawnN: 3,
+    rows: [
+      'mmmmmmmmmmmmmmmm,,mmmmmmmmmmmmmmmm',
+      'mmmmmmmmmmmmmmPP,,PPmmmmmmmmmmmmmm',
+      'mmmmmmmmmmmmmP.o,,o..Pmmmmmmmmmmmm',
+      'mmmmmmmmPPPP...o,,o...PPPmmmmmmmmm',
+      'mmmmmmmP........,,.......Pmmmmmmmm',
+      'mmmmmmP..RRRR...,,........Pmmmmmmm',
+      'mmmmmmP..RRRR...,,....r....Pmmmmmm',
+      'mmmmmmP..HDHH...,,.....,,,..Pmmmmm',
+      'mmmmmmP...,.....,,...,,,.l...mmmmm',
+      'mmmmmmP...,,,,,,,,,,,,..P.C..mmmmm',
+      'mmmmmP..."......,,........r.mmmmmm',
+      'mmmmmP..""......,,.........mmmmmmm',
+      'mmmmP....jjjjjj.,,........mmmmmmmm',
+      'mmmmP...........,,.......Pmmmmmmmm',
+      'mmmP......g.....,,...t....Pmmmmmmm',
+      'mmmP............,,.........Pmmmmmm',
+      'mmP....f........,,,........."Pmmmm',
+      'mmP......,,,,,,,,,,,,,......."Pmmm',
+      'mP.....,,,......,,...,,,,,......mm',
+      'mP...,,,...PP...,,.......,,,,,,,,,',
+      'm...,,...PPPP...,,.........,,,,,,,',
+      ',,,,,......PP..".,..t...........Pm',
+      ',,,......."......,,...........PPmm',
+      'mP........r......,,,.......PPPmmmm',
+      'mmPP..............,,.....PPmmmmmmm',
+      'mmmmPPP...........,,...PPmmmmmmmmm',
+      'mmmmmmmPPP......PP,,PPPmmmmmmmmmmm',
+      'mmmmmmmmmmmmmmmmmm,,mmmmmmmmmmmmmm',
+    ],
+  },
   grove: {
     name: 'Moon Shrine Grove', music: 'falls', dark: 0.35, darkCol: '#101830', parts: 'fireflies', enc: 'forest', encTiles: '.', spawnN: 3, noSpawn: [[5, 0, 17, 15]],
     rows: [
@@ -121,7 +154,7 @@ const MAPS = {
     ],
   },
   town: {
-    name: 'Ueno Castle Town', music: 'town', dark: 0, parts: 'leaves', bg: 'town',
+    name: 'Ueno Market Town', music: 'town', dark: 0, parts: 'leaves', bg: 'town',
     rows: [
       'TTTTTTTTTTTTTTTTTT##GG##TTTTTTTTTTTTTTTT',
       'TTT..............l.,,,,.l.............TT',
@@ -160,7 +193,7 @@ const MAPS = {
       'mmmmmmmmmmmmmmmPP,,PPmmmmmmmmmmmmmmm',
       'mmmmmmmmmmmmmmP..,,..Pmmmmmmmmmmmmmm',
       'mmmmmmmmmPPPP....,,....PPmmmmmmmmmmm',
-      'mmmmmmmmP........,,.......PPmmmmmmmm',
+      'mmmmmmmmP.L...L..,,..L...LPPmmmmmmmm',
       'mmmmmmmP....j...,,....r.....Pmmmmmmm',
       'mmmmmmP.......,,,...........Pmmmmmmm',
       'mmmmmmP."...,,,.....C.......PPmmmmmm',

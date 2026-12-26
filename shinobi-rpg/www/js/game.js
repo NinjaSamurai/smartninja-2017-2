@@ -27,7 +27,8 @@ function loadMap(id, tx, ty, dir, px, py) {
   const m = parseMap(id);
   G.mapId = id; G.map = m; G.flags['seen_' + id] = 1;
   G.pl = mkPlayer(px != null ? px : tx * 16 + 8, py != null ? py : ty * 16 + 13, dir || G.dir);
-  for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; }
+  worldEnter(m);
+  for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dirN || n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; }
   G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0; G.bombs = []; G.hazards = []; G.slides = []; G.gateAnims = []; G.decals = []; G.noises = []; G.swing = null; G.slowmo = 1; G.slowmoT = 0;
   buildLightSources(m);
   m.dyn = {}; m.lit = {}; m.litSeq = 0; applyPersistent(m);
@@ -36,7 +37,7 @@ function loadMap(id, tx, ty, dir, px, py) {
   buildParty();
   Music.play(m.music); Parts.set(m.weather === 'rain' && !G.flags.noRain ? 'rain' : m.parts); Amb.set(id);
   G.mode = 'map';
-  G.banner = { s: m.name, t: 0 };
+  G.banner = { s: (clockOn() && m.sky ? 'Hour of the ' + HOUR_BEAST[hour()] + ' — ' : '') + m.name, t: 0 };
   G.lastTileKey = Math.floor(G.pl.x / 16) + ',' + Math.floor((G.pl.y - 2) / 16);
   snapCamera();
   return R3.prepare(id);   // builds the 3D scene; await it while the screen is black
@@ -55,7 +56,7 @@ async function run(fn) {
   finally { G.busy = false; Input.clear(); }
 }
 
-const visibleNpc = n => !n.hidden && (!n.cond || n.cond());
+const visibleNpc = n => !n.hidden && !n.off && (!n.cond || n.cond());
 function tileAt(x, y) { const m = G.map; if (x < 0 || y < 0 || x >= m.w || y >= m.h) return null; const d = m.dyn && m.dyn[x + ',' + y]; return d || m.grid[y][x]; }
 function groundAt(m, x, y) { const g = m.grid[y][x]; if (BASE_TILES.indexOf(g) >= 0 && g !== '_') return m.base[y][x] || '.'; return g; }
 function setTile(x, y, ch) { G.map.dyn[x + ',' + y] = ch; G.flowKey = null; }
@@ -142,7 +143,7 @@ function updateNpcs(dt) {
 function checkTileEvents() {
   const p = G.pl, tx = Math.floor(p.x / 16), ty = Math.floor((p.y - 2) / 16), key = tx + ',' + ty;
   if (key === G.lastTileKey) return;
-  G.lastTileKey = key;
+  G.lastTileKey = key; worldTile(tx, ty);
   const ex = exitAt(tx, ty);
   if (ex && (!ex.cond || ex.cond())) { run(() => warp(ex.to, ex.tx, ex.ty, ex.dir || G.dir)); return; }
   const ev = eventsAt(tx, ty, 'step')[0];
@@ -165,6 +166,7 @@ function mapUpdate(dt) {
   if (!G.busy || G.inFight || G.pl.state === 'dead') { updatePlayer(dt); updateCombat(dt); }
   else if (G.pl.state !== 'dead' && G.pl.state !== 'lift') { G.pl.anim = G.pl.anim === 'walk' || G.pl.anim === 'push' ? 'idle' : G.pl.anim === 'atk' ? 'idle' : G.pl.anim; if (G.pl.anim !== 'cast') { G.pl.state = 'normal'; G.pl.af = Math.floor(G.time / 0.7) % 2; } }
   if (!G.busy && !G.inFight && G.pl.state !== 'dead') checkTileEvents();
+  worldTick(dt);
   checkPuzzles();
   for (const ga of G.gateAnims) ga.t += dt;
   updateCamera(dt);
@@ -182,7 +184,7 @@ function updateCamera(dt) { const [x, y] = camTarget(); const k = 1 - Math.pow(0
 /* ----- drawing ----- */
 function drawMap() { R3.drawOverlay(); drawMapUI(); }
 function drawMapUI() {
-  if (UI.stack.some(w => w instanceof PauseScreen || w instanceof Letter || w instanceof GoldPanel || w instanceof ChapterCard || w instanceof TechWheel)) return;
+  if (UI.stack.some(w => w instanceof PauseScreen || w instanceof Letter || w instanceof GoldPanel || w instanceof ChapterCard || w instanceof TechWheel || w instanceof Puzzle || w instanceof WordCall)) return;
   if (!G.busy || G.inFight) drawHUD();
   const B = G.banner; if (G.inFight && B && B.t < 3) B.t = 9; if (B && B.t < 3.4) {
     // the name of a place, written across the top
@@ -237,20 +239,14 @@ function drawHUD() {
 }
 function hudFill(x, y, w, h, k, col) { k = clamp(k, 0, 1); if (k <= .003) return; ctx.save(); ctx.beginPath(); const e = x + w * k; ctx.moveTo(x - 3, y - 2); ctx.lineTo(e + 1.4, y - 2); ctx.lineTo(e - 1.4, y + h + 2); ctx.lineTo(x - 3, y + h + 2); ctx.clip(); inkStroke('stroke2', x, y, w * 1.09, h, col); ctx.globalAlpha *= .20; ctx.fillStyle = '#fff2d8'; ctx.fillRect(x + 3, y + h * .20, w, h * .16); ctx.restore(); }
 
-/* ----- chests, shrines ----- */
+/* ----- chests ----- */
 async function openChest(x, y, c) {
   const k = 'chest_' + G.mapId + '_' + x + '_' + y;
   if (G.flags[k]) { await say('The chest is empty.'); return; }
   setF(k); Snd.sfx('door');
-  if (c.gold) { await say('Inside: a pouch of coins.'); addGold(c.gold); }
+  if (c.gold) { await say('Inside: a pouch of coins.'); addGold(c.gold); if (G.mapId === 'forest') await paperFound('tozo', 'Under the coins, folded small, is a sheet of printed paper that smells of clove oil.'); }
   else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it in the pause menu — Gear tab.' : c.item === 'iron_sand' ? '(' + Math.min(3, count('iron_sand') + (c.n || 1)) + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
   else { give(c.item, c.n || 1); await say('Inside: ' + ITEMS[c.item].name + '.'); }
-}
-async function shrine() {
-  await say('A stone Jizō, guardian of travelers and lost children. Someone has tied a fresh red bib around its neck.');
-  await say('You kneel and pray. A calm settles over you.');
-  P.hp = maxHP(); P.ki = maxKi(); Snd.sfx('heal'); toast('HP and Ki fully restored', '#a0e0a0');
-  await savePrompt();
 }
 
 /* ----- save / load ----- */
@@ -283,7 +279,7 @@ async function gameOver() {
 }
 
 /* ----- title: the logo over the living scene ----- */
-const VERSION = '6.0';
+const VERSION = '7.0';
 function drawTitle() {
   const t = G.time - (Title.t0 || (Title.t0 = G.time)), k = easeOut(t / 1.8), lx = VW * .235; ctx.save();
   const g = ctx.createLinearGradient(0, 0, VW * .62, 0); g.addColorStop(0, 'rgba(8,7,11,.80)'); g.addColorStop(.55, 'rgba(8,7,11,.42)'); g.addColorStop(1, 'rgba(8,7,11,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY);

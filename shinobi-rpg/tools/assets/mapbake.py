@@ -13,6 +13,7 @@ TH = {
  'village': dict(base=('mud', 'moss', 'dirt'), path='dirt', path2='burn', wood=('litter', 'moss'), trees=(('cedar', .5), ('oak', .3), ('pine', .2)), grass=.5, seed=23),
  'town': dict(base=('moss', 'mud', 'litter'), path='dirt', path2='tan', wood=('litter', 'moss'), trees=(('cedar', .3), ('pine', .34), ('momiji', .2), ('green', .16)), grass=.6, seed=31),
  'pass': dict(base=('moss', 'mud', 'gravel'), path='dirt', path2='gravel', wood=('litter', 'moss'), trees=(('pine', .7), ('momiji', .2), ('cedar', .1)), grass=.6, seed=41),
+ 'otogi': dict(base=('moss', 'dirt', 'gravel'), path='dirt', path2='gravel', wood=('litter', 'moss'), trees=(('pine', .62), ('momiji', .22), ('cedar', .16)), grass=.8, seed=97),
  'fortress': dict(base=('moss', 'dirt', 'litter'), path='dirt', path2='gravel', wood=('litter', 'moss'), trees=(('pine', .7), ('cedar', .3)), grass=.5, seed=53),
  'castle': dict(base=('moss', 'gravel', 'litter'), path='dirt', path2='gravel', wood=('litter', 'moss'), trees=(('pine', 1.0),), grass=.4, seed=61),
  'cave': dict(base=('dirt', 'gravel', 'river'), path='gravel', wood=('litter',), trees=(), grass=0, seed=71),
@@ -94,7 +95,7 @@ class Baker:
         cover = np.clip(path_ + burn + grav + stone + pad, 0, 1); base = (1 - cover) * (1 - wood); b0, b1, b2 = th['base']; a1 = ss(-.1, .75, n1 + .3 * n2); a2 = ss(.25, .9, n3 * .7 + .5 * n2) * (1 - a1 * .5); add(b0, base * (1 - np.clip(a1 + a2, 0, 1))); add(b1, base * a1 * (1 - a2 * .5)); add(b2, base * a2)
         wl = th['wood']; k = ss(-.2, .8, n1 - .3 * n2); add(wl[0], wood * (1 - cover) * (1 - k * .75)); add(wl[-1], wood * (1 - cover) * k * .75)
         edge = np.clip(1 - np.abs(path_ - .5) * 2, 0, 1); p2 = th.get('path2', 'mud'); v = ss(-.15, .8, n2 * .8 + n1 * .5) * .75; add(th['path'], path_ * (1 - .35 * edge) * (1 - v) + edge * .15); add(p2, path_ * (1 - .35 * edge) * v + edge * .10); 
-        if s.id in ('town', 'village', 'pass', 'fortress'):      # bare earth where feet pass every day: doorsteps, the well, between the houses
+        if s.id in ('town', 'village', 'pass', 'fortress', 'otogi'):      # bare earth where feet pass every day: doorsteps, the well, between the houses
             near = nd.gaussian_filter(s.up((np.isin(s.t, list('HRDuKt')) | (nd.binary_dilation(np.isin(s.t, list('D')), iterations=2))) * 1.), 1.5 / CELL); yard = ss(.10, .42, near + .16 * s.noise(1.5, 73) + .05 * s.noise(.5, 74)) * (1 - path_) * (.85 if s.id == 'town' else .5); base = base * (1 - yard); [W.__setitem__(k_, W[k_] * (1 - yard)) for k_ in (b0, b1, b2) if k_ in W]; add(th['path'], yard * .62); add('mud', yard * .38); s.yard = yard
         rt = s.ruts(path_); add('mud', path_ * rt * 1.6)
         if 'leaves' in W: add('leaves', path_ * ss(.35, 1.0, n1 + .4 * n2) * .8)
@@ -148,7 +149,7 @@ class Baker:
         if (s.t == 'm').any() and s.id not in ('cave',):
             gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); s.sl = sl
             far = nd.distance_transform_edt(~np.isin(s.t, list('cFe'))) if s.id == 'castle' else np.full(s.t.shape, 99.); tf = lambda x, z: far[min(max(int(math.floor(z / T)) + M, 0), s.t.shape[0] - 1), min(max(int(math.floor(x / T)) + M, 0), s.t.shape[1] - 1)]
-            for x, z in s.poisson('m', 1.7, 8, allow=lambda x, z: s.smp(sl, x, z) < .9 and s.hat(x, z) > 1.0 and tf(x, z) > 2.5): (tree('pine', x, z, .85) if r.rand() < .62 else tree('momiji', x, z, .8) if s.id == 'pass' and r.rand() < .5 else s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.9, 1.5)))
+            for x, z in s.poisson('m', 1.7, 8, allow=lambda x, z: s.smp(sl, x, z) < .9 and s.hat(x, z) > 1.0 and tf(x, z) > 2.5): (tree('pine', x, z, .85) if r.rand() < .62 else tree('momiji', x, z, .8) if s.id in ('pass', 'otogi') and r.rand() < .5 else s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.9, 1.5)))
         # undergrowth on the forest edge and inside
         if th['grass'] > 0:
             ed = np.clip(1 - np.abs(s.wood - .5) * 2, 0, 1)
@@ -165,6 +166,9 @@ class Baker:
         if (s.t == 'z').any() and s.id == 'grove':
             for x, z in s.poisson('z.,g', .24, 60, allow=lambda x, z: abs(s.smp(s.grav_, x, z) - .42) < .16): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .03, sc=r.uniform(.13, .21), tint=r.uniform(.3, .8))
         for x, z in s.poisson('"', .62, 24): s.put('susuki0', x, z, sc=r.uniform(.75, 1.15))
+        if s.id == 'otogi':      # the pass is silver with pampas in autumn: drifts of it, open lanes between
+            f = s.noise(3.6, 61, 3); keep = lambda x, z: s.smp(f, x, z) > .30 and s.smp(s.path_, x, z) < .12 and tn(x, z) in '."' and tn(x, z - .9) in '."TPm,' and tn(x, z + 1.0) not in 'HRDjgCl'
+            for x, z in s.poisson('.', .80, 14, allow=keep): s.put('susuki0', x, z, sc=r.uniform(.55, .60 + .55 * min(1, max(0, (s.smp(f, x, z) - .30) * 2.2))))
         if s.ws.max() > 0:       # stones in and along the water
             e = np.clip(1 - np.abs(s.ws - .45) * 3.2, 0, 1)
             for x, z in s.poisson('~.",f', .75, 26, allow=lambda x, z: tn(x, z) != '=' and s.smp(s.path_, x, z) < .2 and r.rand() < .9 * s.smp(e, x, z) + .05 * (s.smp(s.ws, x, z) > .6)): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .12, sc=r.uniform(.35, .95), tint=.2)

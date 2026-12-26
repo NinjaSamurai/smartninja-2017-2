@@ -296,6 +296,8 @@ const Snd = {
       case 'whistle': this.tone(1900, 0.18, P({ v: 0.08, slide: 1.3 })); this.tone(2400, 0.25, P({ v: 0.08, slide: 0.8, t: T + 0.2 })); break;
       case 'bark': [0, 0.17].forEach(dt => this.voice(420 * r, 300, 0.11, P({ t: T + dt, v: 0.14, formants: [[900, 4], [1600, 6]] }))); break;
       case 'growl': this.voice(95, 80, 0.5, P({ v: 0.08, formants: [[400, 3], [800, 4]] })); break;
+      case 'sniff': [0, .16, .30, .62, .76].forEach((d, i) => this.noise(.07, P({ f: 1500 + 300 * (i % 2), fTo: 2600, ft: 'bandpass', v: .09, a: .02, t: T + d }))); break;
+      case 'fire': this.noise(.9, P({ f: 300, fTo: 1400, ft: 'bandpass', v: .22, a: .25 })); for (let i = 0; i < 14; i++) this.noise(.02, P({ f: R.f(1800, 5200), ft: 'highpass', v: R.f(.05, .2), t: T + .2 + Math.random() * 1.3 })); break;
       case 'whimper': this.tone(900, 0.4, P({ v: 0.05, slide: 1.5 })); break;
       case 'miss': this.noise(0.12, P({ f: 5000, ft: 'highpass', v: 0.12 })); break;
       case 'throw': this.noise(0.14, P({ f: 2500 * r, fTo: 6000, ft: 'bandpass', q: 2, v: 0.15 })); break;
@@ -494,7 +496,7 @@ const TRACKS = {
 const AMB_DEFS = {
   village: { wind: 0.05, fire: 1, crows: 1 }, forest: { wind: 0.06, birds: 1 }, town: { wind: 0.03, birds: 0.5, bell: 1, crowd: 0.012 },
   pass: { wind: 0.06, river: 0.03, birds: 0.3, rain: 1 }, grove: { wind: 0.025, insects: 1, chimes: 1 }, cave: { rumble: 0.07, drips: 1 },
-  fortress: { wind: 0.06, fire: 0.4, crows: 0.6 }, castle: { rumble: 0.05, fire: 0.3, wind: 0.02 }, spring: { wind: 0.025, birds: 1.3, river: 0.02 },
+  otogi: { wind: 0.09, birds: 0.4, crows: 0.25 }, fortress: { wind: 0.06, fire: 0.4, crows: 0.6 }, castle: { rumble: 0.05, fire: 0.3, wind: 0.02 }, spring: { wind: 0.025, birds: 1.3, river: 0.02 },
 };
 const Amb = {
   cur: null, beds: {}, emitters: [], bufs: {},
@@ -576,14 +578,20 @@ const Amb = {
     }
     this.beds[k].gain.setTargetAtTime(vol, ac.currentTime, 1.0);
   },
+  /* the wind turning toward something */
+  gust() { const ac = Snd.ac; if (!ac || !this.beds.wind || !Snd.on) return; const g = this.beds.wind.gain, v = (AMB_DEFS[this.cur] || {}).wind || .04, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v * 3.2 + .05, t, .5); g.setTargetAtTime(v, t + 2.4, 1.3); for (let i = 0; i < 9; i++) Snd.noise(.10, { f: R.f(2400, 4600), ft: 'highpass', v: R.f(.012, .035), a: .03, t: t + .25 + i * R.f(.12, .26), dest: Snd.amb }); },
   tick() {
     const ac = Snd.ac; if (!ac || !this.cur || !Snd.on || ac.state !== 'running') return;
     if (typeof G !== 'undefined' && G.mode === 'map' && G.map !== this.mapRef && G.mapId === this.cur) { this.mapRef = G.map; this.buildEmitters(); }
-    const D = AMB_DEFS[this.cur] || {}, T = ac.currentTime, A = Snd.amb, rnd = Math.random;
+    const D0 = AMB_DEFS[this.cur] || {}, T = ac.currentTime, A = Snd.amb, rnd = Math.random; const part = typeof skyNow === 'function' && G.mode === 'map' ? skyNow(this.cur) : null, night = part === 'night';
+    const D = !part || part === 'day' ? D0 : Object.assign({}, D0, night ? { birds: 0, crows: 0, crowd: 0, bell: 0, insects: .25, owl: 1 } : part === 'dusk' ? { birds: (D0.birds || 0) * .4, crows: (D0.crows || 0) + .5, bell: (D0.bell || 0) * 1.6 } : { birds: (D0.birds || 0) * 1.8, cock: this.cur === 'town' || this.cur === 'village' ? 1 : 0 });
+    if (this.part !== part) { this.part = part; this.bed('crowd', D.crowd && !night ? D.crowd : 0); this.bed('wind', (D.wind || 0) * (night ? 1.25 : 1)); }
     const around = (rmin, rmax) => { const a = rnd() * Math.PI * 2, d = R.f(rmin, rmax); return { x: Snd.lx + Math.cos(a) * d, y: Snd.ly + Math.sin(a) * d * 0.8, dest: A, cheap: true, ref: 6 }; };
     if (D.birds && rnd() < 0.035 * D.birds) { const f = R.f(2200, 4200), n = R.i(2, 5), o = around(100, 320); for (let i = 0; i < n; i++) Snd.tone(f * R.f(0.9, 1.15), 0.07, Object.assign({}, o, { v: 0.03, slide: R.f(0.7, 1.4), t: T + i * 0.09 })); }
     if (D.crows && rnd() < 0.008 * D.crows) { const n = R.i(2, 3), o = around(150, 380); for (let i = 0; i < n; i++) Snd.voice(520, 420, 0.22, Object.assign({}, o, { t: T + i * 0.32, v: 0.06, formants: [[1100, 4], [1700, 5]] })); }
-    if (D.insects && rnd() < 0.3) Snd.tone(R.f(4000, 4800), 0.08, Object.assign(around(40, 260), { v: 0.008, t: T }));
+    if (D.owl && rnd() < 0.0035) { const o = around(180, 420); [[0, .16], [.34, .12], [.52, .55]].forEach(([d, l]) => Snd.tone(R.f(345, 360), l, Object.assign({}, o, { v: 0.045, a: .05, slide: .92, t: T + d }))); }
+    if (D.cock && rnd() < 0.0022) { const o = around(200, 420); [[0, .13, 620, 700], [.17, .13, 700, 760], [.34, .22, 860, 900], [.6, .75, 960, 640]].forEach(([d, l, a, b]) => Snd.voice(a, b, l, Object.assign({}, o, { t: T + d, v: .055, formants: [[1300, 4], [2300, 5]] }))); }
+    if (D.insects && rnd() < 0.3 * D.insects) Snd.tone(R.f(4000, 4800), 0.08, Object.assign(around(40, 260), { v: 0.008, t: T }));
     if (D.chimes && rnd() < 0.012) { const base = R.pick([1046, 1175, 1318, 1568]), o = around(60, 200); for (let i = 0; i < 3; i++) Snd.kane(base * R.pick([1, 1.25, 1.5]), T + i * R.f(0.15, 0.4), Snd.out(o), 0.014, 2); }
     if (D.drips && rnd() < 0.06) Snd.tone(R.f(700, 1500), 0.12, Object.assign(around(30, 240), { v: 0.06, slide: 1.6, t: T }));
     if (D.bell && rnd() < 0.002) Snd.kane(146, T, Snd.out(around(300, 500)), 0.06, 6);

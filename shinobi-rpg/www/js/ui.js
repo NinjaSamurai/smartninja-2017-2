@@ -260,9 +260,10 @@ async function inn(price, keeper) {
   if (G.gold < price) { await say(keeper, "I'm sorry, you don't have enough."); return; }
   G.gold -= price;
   await fadeOut(0.8); Music.stop(); Snd.sfx('bell');
-  P.hp = maxHP(); P.ki = maxKi();
+  P.hp = maxHP(); P.ki = maxKi(); if (clockOn()) { advance(hoursTo(0)); await reload(); }
   await wait(1.2); Music.play(G.map.music); await fadeIn(0.8);
   await say(keeper, 'Good morning. You look rested.');
+  if (!F('h_cat')) { await say(keeper, 'I would have woken you by the temple bell, but the old man\'s cat in the south street keeps better time. Look it in the eye.'); hear('cat'); }
   await savePrompt();
 }
 async function savePrompt() {
@@ -332,7 +333,7 @@ cv.addEventListener('pointerdown', e => {
 });
 // a tap turns the page, or picks the line under the finger
 cv.addEventListener('pointerdown', e => {
-  const top = UI.top(); if (!top || top.passive || top instanceof TechWheel || top instanceof PauseScreen) return;
+  const top = UI.top(); if (!top || top.passive || top instanceof TechWheel || top instanceof PauseScreen || top instanceof Puzzle || top instanceof WordCall) return;
   const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE, hit = a => { Input.pr[a] = true; };
   if (top instanceof ListMenu) {
     const r = Math.floor((ly - top.y - 7 - (top.o.title ? 18 : 0)) / top.lh), i = top.scroll + r;

@@ -69,7 +69,8 @@ function updateCompanions(dt) {
         for (const dg of G.map.digs || []) if (!G.flags['dig_' + G.mapId + '_' + dg[0] + '_' + dg[1]] && Math.hypot(dg[0] * 16 + 8 - p.x, dg[1] * 16 + 8 - p.y) < 90) { goal = { x: dg[0] * 16 + 8, y: dg[1] * 16 + 14, dig: dg }; break; }
         for (const e of G.ents) if (!e.dead && !inCombat(e) && Math.hypot(e.x - p.x, e.y - p.y) < 120 && !e.marked) { e.marked = 3; if (Math.random() < 0.4) Snd.sfx('growl', { x: c.x, y: c.y }); }
       }
-      if (goal) {
+      const kd = c.kind === 'kuro' && !goal && typeof Lead !== 'undefined' ? Lead.kd : null; if (kd) { const d = Math.hypot(kd.x - c.x, kd.y - c.y); if (d > 5 && kd.t > 1.1) { const v = steerVec(c, kd.x, kd.y, false); dvx = v[0] * c.speed * .72; dvy = v[1] * c.speed * .72; face(c, v[0], v[1]); } else { face(c, kd.dx, kd.dy); if (!kd.said) { kd.said = 1; Snd.sfx('bark', { x: c.x, y: c.y }); } } }
+      else if (goal) {
         const d = Math.hypot(goal.x - c.x, goal.y - c.y);
         if (d > 4) { const v = steerVec(c, goal.x, goal.y, false); dvx = v[0] * c.speed * 0.7; dvy = v[1] * c.speed * 0.7; face(c, v[0], v[1]); }
         else { G.digFound = goal.dig; c.dir = 'down'; if (!c.barked || c.barked !== goal.dig) { c.barked = goal.dig; Snd.sfx('bark', { x: c.x, y: c.y }); banner('Kuro is digging. Go and look.', '#d8c890'); } }

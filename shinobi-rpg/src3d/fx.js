@@ -89,6 +89,7 @@ export class Parts3 {
       case 'ripple': this.D.add(p.x, p.z, p.w * (.3 + k), p.w * (.3 + k), p.c, (1 - k) * .5, 5); break;
       case 'flare': Q.add(p.x, p.y, p.z, p.w * (.5 + k * .6), p.w * (.5 + k * .6), p.c, (1 - k) * (1 - k), SH.FLARE, p.s0 * 6, p.s0); break;
       case 'cut': { const e = 1 - (1 - min(1, k * 3.2)) ** 3; Q.add(p.x, p.y, p.z, p.w * (1 - k) * 1.4, p.L * e, p.c, (1 - k) * (1 - k) * 1.3, SH.SPARK, 0, 0, 1, p.dx, .35, p.dy); break; }
+      case 'wind': { const a = sin(k * PI); Q.add(p.x, p.y, p.z, p.w, p.L * (.35 + .65 * a), p.c, a * .34, SH.SPARK, 0, 0, 1, p.dx, 1e-3, p.dz); break; }
       case 'ring': Q.add(p.x, p.y, p.z, p.w * (.15 + .85 * (1 - (1 - k) * (1 - k))), p.w * (.15 + .85 * (1 - (1 - k) * (1 - k))), p.c, 1 - k, SH.RING, 0, .10 * (1 - k) + .02); break;
       case 'gring': { const s = p.w * (.1 + .9 * (1 - (1 - k) ** 2.4)); this.D.add(p.x, p.z, s, s, p.c, 1 - k, 5); break; }
       case 'heal': Q.add(p.x, p.y, p.z, .03, .10, p.c, fi * fo, SH.SPARK, 0, 0, 0); Q.add(p.x, p.y, p.z, .10, .10, p.c, fi * fo * .3, SH.GLOW); break;

@@ -7,14 +7,14 @@ export const U = {
   uFogCol: { value: new THREE.Color(.6, .65, .7) }, uFog: { value: new THREE.Vector4(.01, .12, 0, .5) }, uCloud: { value: new THREE.Vector4(.05, .35, .02, .01) },
   uShadow: { value: null }, uShM: { value: new THREE.Matrix4() }, uShP: { value: new THREE.Vector4(1 / 2048, .035, 1, 0) },
   uPL: { value: Array.from({ length: NPL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uPC: { value: Array.from({ length: NPL }, () => new THREE.Vector3()) }, uPN: { value: 0 },
-  uCam: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uHeroS: { value: new THREE.Vector4(0, 0, .1, 0) }, uRes: { value: new THREE.Vector2(1, 1) }, uNoise: { value: null }, uWet: { value: 0 },
+  uCam: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uHeroS: { value: new THREE.Vector4(0, 0, .1, 0) }, uRes: { value: new THREE.Vector2(1, 1) }, uNoise: { value: null }, uGust: { value: new THREE.Vector4() }, uWet: { value: 0 },
   uBend: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uExpo: { value: 1 }, uFlash: { value: 0 }, uNear: { value: 0 },
 };
 export const HEAD_V = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;
-uniform mat4 projectionMatrix, viewMatrix, modelMatrix; uniform float uTime; uniform vec4 uWind; uniform vec3 uCam; uniform sampler2D uNoise; uniform vec4 uBend[6];
+uniform mat4 projectionMatrix, viewMatrix, modelMatrix; uniform float uTime; uniform vec4 uWind; uniform vec3 uCam; uniform sampler2D uNoise; uniform vec4 uBend[6]; uniform vec4 uGust;
 vec3 windAt(vec3 p){ // shared wind field: slow gust fronts travelling with the wind + small turbulence
   vec2 d=uWind.xy; vec2 q=p.xz*.028-d*uTime*.075; float g=textureLod(uNoise,q,0.).r; float g2=textureLod(uNoise,p.xz*.11-d*uTime*.21,0.).g; float s=uWind.z*(.25+1.5*smoothstep(.35,.8,g))*(.6+.8*g2);
-  return vec3(d.x*s, g2-.5, d.y*s); }
+  return vec3(d.x*s+uGust.x*(.55+.9*g2), g2-.5, d.y*s+uGust.y*(.55+.9*g2)); }
 `;
 const UN_F = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;
 uniform float uTime; uniform vec4 uWind; uniform vec3 uCam; uniform sampler2D uNoise;

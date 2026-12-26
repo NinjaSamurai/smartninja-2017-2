@@ -317,6 +317,9 @@ class Dress:
         for y in range(H_):
             for x in range(W_):
                 c = s.t[y, x]; X, Z = (x + .5) * T, (y + .5) * T; h0 = s.b.hat(X, Z) if s.id not in ('castle', 'fortress') else lv(y); g.push(0, h0, 0)
+                if c == 'g' and s.id == 'otogi':      # the border stone: ten notches on the side of Iga, twelve on the side of Koka
+                    g.rock((X, .72, Z), (.40, .95, .30), 3, 11, (1.04, 1.04, 1.0), 'rock', rough=.10, cuts=8); [g.box((X - .335 + .01 * abs(k - 4.5), .52 + k * .085, Z + .14), (.10, .016, .10), 'flat', .002, tint=(.05, .05, .05), rough=1.) for k in range(10)]; [g.box((X + .335 - .008 * abs(k - 5.5), .46 + k * .078, Z + .14), (.10, .015, .10), 'flat', .002, tint=(.05, .05, .05), rough=1.) for k in range(12)]
+                    g.lathe([(.345, -.045), (.40, -.02), (.40, .02), (.345, .045)], (X, 1.18, Z), 20, 'thatch', tint=(1.05, .92, .6), sq=0); [g.stone((X + math.cos(a) * .62, .05, Z + math.sin(a) * .52), .13, (1, 1, .95)) for a in np.linspace(0, 6.28, 9)[:-1]]; g.pop(); continue
                 if c == 'g':
                     big = s.id == 'grove'; k = 1.35 if big else 1.
                     for i, (ww, hh) in enumerate(((.95, .16), (.72, .16), (.52, .18))): g.box((X, (.08 + .16 * i) * k, Z), (ww * k, hh * k, ww * .85 * k), 'rock', .025, tint=(1, 1.02, .95), ry=r.normal(0, .01))
@@ -500,7 +503,7 @@ class Dress:
         for i, (x0, y0, x1, y1) in enumerate(rg):
             yH = y1 - 1; door = [x for x in range(x0, x1) if t[yH, x] == 'D']; door = door[0] if door else None
             if id_ == 'grove': k = 'shrine'
-            elif id_ in ('village', 'spring'): k = 'hut'
+            elif id_ in ('village', 'spring', 'otogi'): k = 'hut'
             elif id_ == 'fortress': k = 'barrack'
             else: k = TOWN.get((x0, y0), 'house')
             fl, H, zf = s.house(x0, y0, x1, yH, k, door); (k != 'shrine') and s.life(x0, x1, zf, door, k)
@@ -522,6 +525,12 @@ class Dress:
             for x, y, cx, cy in ((9.9, 8.9, 11.0, 10.3), (9.9, 12.2, 10.6, 10.6), (17.1, 8.9, 16.0, 10.3), (17.1, 12.2, 16.5, 10.6)): steps([(x, y), (cx, cy), (12.15 if x < 13 else 14.85, 10.4 if y < 10 else 11.0)], .29)
         if id_ == 'fortress':
             for x in (14.2, 19.9): X, Z = x * T, 23.6 * T; g.cyl((X, 0, Z), (X + .05, 3.3, Z - .04), .035, .026, 7, 'bamboo'); g.cyl((X - .02, 3.12, Z), (X + .74, 3.14, Z), .018, n=5, lay='bamboo'); g.cloth(X + .06, X + .70, 3.1, 1.3, Z, 6, sway=120, wave=.05)
+        if id_ == 'otogi':      # a straw rope with folded paper hangs across the road into Koka: not a wall, only a question
+            xa, xb, Z = 15.55 * T, 18.45 * T, 2.05 * T
+            for X in (xa, xb): g.cyl((X, -.1, Z), (X + .02, 2.35, Z), .062, .05, 9, 'cedar', tint=(.95, .85, .74)); [g.stone((X + math.cos(a) * .22, .04, Z + math.sin(a) * .2), .10, (1, 1, .97)) for a in (.4, 1.9, 3.3, 4.9)]
+            f = lambda t: np.array((xa + (xb - xa) * t, 2.15 - .52 * (1 - (2 * t - 1) ** 2), Z + .02)); [g.beam(tuple(f(k / 22)), tuple(f((k + 1) / 22)), .075 + .03 * math.sin(math.pi * k / 21), None, 'thatch', roll=k * .7, tint=(1.12, .98, .62), ch=.012) for k in range(22)]
+            for u_ in (.18, .39, .61, .82):
+                q = f(u_); [g.quad((q[0] - .06 + .045 * (k % 2), q[1] - .12 - .13 * k - .13, q[2] + .03 + .002 * k), (q[0] + .06 + .045 * (k % 2), q[1] - .12 - .13 * k - .13, q[2] + .03 + .002 * k), (q[0] + .06 + .045 * (k % 2), q[1] - .12 - .13 * k, q[2] + .03 + .002 * k), (q[0] - .06 + .045 * (k % 2), q[1] - .12 - .13 * k, q[2] + .03 + .002 * k), 'linen', tint=(1.5, 1.46, 1.34), rough=1., flag=[30 + 18 * k, 30 + 18 * k, 12 + 18 * k, 12 + 18 * k]) for k in range(3)]; [g.beam((q[0] + d_, q[1] - .02, q[2]), (q[0] + d_ * 2.4, q[1] - .34, q[2] + .02), .012, None, 'thatch', tint=(1.1, .96, .6), ch=.002) for d_ in (-.10, -.07, .13)]
         if id_ == 'castle':     # banners and candle glow in the great halls
             for y, xs in ((16, (6, 9, 20, 23)), (2, (8.5, 11, 18, 20.5))): [(g.cloth(x * T - .45, x * T + .45, s.b.lvl(y) + 2.9, s.b.lvl(y) + .9, y * T + .10, 6, sway=14)) for x in xs]
         s.furnish()

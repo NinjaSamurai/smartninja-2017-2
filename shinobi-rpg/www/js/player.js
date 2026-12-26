@@ -268,6 +268,7 @@ function interactAt(p, [dx, dy]) {
   if (ch === 'C' && chest) return R('Open', .75, () => run(() => openChest(tx, ty, chest)));
   if (ch === 'j') return R('Pray', 1.05, () => run(shrine));
   if (ch === 'L') return G.map.lit && G.map.lit[tx + ',' + ty] ? null : R('Light', 1.2, () => lanternTouch(tx, ty));
+  if (ch === 't' && papersHeld().length) return R('Fire', 1.3, () => run(burnPapers));
   if (G.map.touchTiles && G.map.touchTiles[ch]) return R('Examine', 1.1, () => run(G.map.touchTiles[ch]));
   if (GENERIC_LOOK[ch]) return R('Look', 1.1, () => run(() => say(GENERIC_LOOK[ch])));
   return null;

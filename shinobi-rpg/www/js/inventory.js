@@ -13,8 +13,7 @@ const INV_GRID = [
   ['skill', 'stitch'], ['skill', 'camellia'], ['tool', 'horoku'], ['tool', 'makibishi'], ['tool', 'smokeball'], ['shuriken', 'shuriken'],
   ['use', 'onigiri'], ['use', 'salve'], ['use', 'hyorogan'], ['use', 'tonic'], ['use', 'gedoku'], ['use', 'eyewash'],
 ];
-const INV_KEYS = ['hairpin', 'letter', 'war_fan', 'permit', 'camellia', 'orders', 'iron_sand', 'lost_charm'];
-const ROUTE = ['village', 'forest', 'grove', 'town', 'pass', 'cave', 'fortress', 'castle', 'spring'];
+const INV_KEYS = ['hairpin', 'letter', 'box', 'camellia', 'alphabet', 'papers', 'war_fan', 'permit', 'crow_sandals', 'orders', 'iron_sand', 'lost_charm'];
 const SKILL_HUE = { breath: '#3f7a50', smoke: '#5c5f6c', blind: '#96702a', iai: '#30588e', needle: '#664488', mist: '#2f7884', stitch: '#4a3a52', camellia: '#b0282a', shuriken: '#3a3f50' };
 const UIC = { gold: '#c9ae74', gold2: '#ecd19a', dim: '#857a67', sub: '#c2b69c', txt: '#efe6d0', red: '#a3322a', ki: '#8fbccd', good: '#a4c68e', bad: '#e08a78' };
 
@@ -290,7 +289,7 @@ class PauseScreen extends Widget {
 
   /* ----- treasures ----- */
   u_treasure() {
-    this.c.treasure = this.gridNav(this.c.treasure, 4, INV_KEYS.length);
+    this.c.treasure = this.gridNav(this.c.treasure, 6, INV_KEYS.length);
     if (Input.take('ok')) this.readAt(this.c.treasure);
     else if (Input.take('cancel')) this.close();
   }
@@ -300,10 +299,10 @@ class PauseScreen extends Widget {
     if (it.read) { Snd.sfx('ok'); readDoc(it.read); } else { Snd.sfx('cursor'); this.say(it.name); }
   }
   d_treasure() {
-    const x0 = 10, y0 = 37, S = 42, GAP = 6, pw = 4 * S + 3 * GAP + 20, ph = 2 * S + GAP + 26;
+    const x0 = 10, y0 = 37, S = 40, GAP = 5, pw = 6 * S + 5 * GAP + 20, ph = 2 * S + GAP + 28;
     uiPanel(x0, y0, pw, ph, 'Treasures', '宝物');
     INV_KEYS.forEach((id, i) => {
-      const c = i % 4, r = Math.floor(i / 4), x = x0 + 10 + c * (S + GAP), y = y0 + 15 + r * (S + GAP), h = has(id);
+      const c = i % 6, r = Math.floor(i / 6), x = x0 + 10 + c * (S + GAP), y = y0 + 15 + r * (S + GAP), h = has(id);
       uiSlot(x, y, S, h, i === this.c.treasure);
       if (h) { uiIcon(id, x + S / 2, y + S / 2, 2); if (ITEMS[id].read) uiBadge('読', x + S - 11, y + 1, '#2c5a4a'); if (id === 'iron_sand') text(count(id) + '/3', x + S - 3, y + S - 10, { size: 8.5, bold: true, align: 'right', color: '#5a2a18', raw: 1, shadow: false }); }
       else { ctx.fillStyle = 'rgba(58,40,26,.13)'; ctx.beginPath(); ctx.arc(x + S / 2, y + S / 2, 6, 0, Math.PI * 2); ctx.fill(); }
@@ -313,7 +312,7 @@ class PauseScreen extends Widget {
     const rx = x0 + pw + 6, rw = VW - rx - 10, id = INV_KEYS[this.c.treasure], h = has(id), it = ITEMS[id];
     uiPanel(rx, y0 - 6, rw, ph + 6, null);
     text(h ? it.name : '???', rx + 10, y0 + 10, { size: 11, bold: true, color: h ? UIC.txt : UIC.dim });
-    wrap(h ? it.desc : 'Something important is still out there.', rw - 20, 10).slice(0, 6).forEach((l, j) => text(l, rx + 10, y0 + 28 + j * 11.5, { size: 10, color: UIC.sub }));
+    wrap(h ? it.desc : 'Something important is still out there.', rw - 20, 10).slice(0, 7).forEach((l, j) => text(l, rx + 10, y0 + 28 + j * 11.5, { size: 10, color: UIC.sub }));
     if (h && it.read) text((Input.touch && !Input.padOn ? 'tap again to read' : kn('ok') + '  read'), rx + rw - 9, y0 + ph - 14, { size: 9.2, align: 'right', color: UIC.gold });
     // keepsakes: seals of progress
     const ly = y0 + ph + 13, lh = VH - ly - 6;
@@ -407,6 +406,16 @@ class PauseScreen extends Widget {
       }
       y += 4;
     }
+    const hs = heard();
+    if (hs.length) {
+      ink('Things I have heard', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
+      for (const k of hs) {
+        const r = RUMOURS[k], dn = r.done(), ls = wrap(r.t, tw - 12, 10); ink(r.from, x0 + w - 18, y + .5, { size: 8.6, italic: true, align: 'right', color: UIC.dim });
+        ls.forEach((l, i) => { const lim = i ? l : l; ink(lim, tx + 12, y + (i ? 0 : 0) + 10, { size: 10, italic: !dn, color: dn ? UIC.dim : UIC.txt }); if (dn) { const ww = (ctx.font = font(10), ctx.measureText(l).width), yy = y + 16.2; if (yy > y0 + 12 && yy < y1 - 8) { ctx.fillStyle = 'rgba(58,40,26,.55)'; ctx.fillRect(tx + 12, yy, ww, .7); } } y += 11.5; });
+        if (dn) for (const l of wrap(typeof r.end === 'function' ? r.end() : r.end, tw - 12, 10.5, false, true)) { ink(l, tx + 12, y + 10, { size: 10.5, italic: true, color: '#e06a6a' }); y += 12; } y += 15;
+      }
+      y += 2;
+    }
     const notes = journalNotes();
     ink('What I know', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
     for (const n of notes) {
@@ -414,6 +423,7 @@ class PauseScreen extends Widget {
       for (const l of wrap((tip ? '' : '— ') + n, tw, 10)) { ink(l, tx, y, { size: 10, color: tip ? UIC.dim : UIC.sub }); y += 11.5; }
       y += 3;
     }
+    const tr = trueSeen(); if (tr.length) { y += 5; ink('In the margin', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12; for (const [, ti, tt] of tr) { ink(ti, tx, y, { size: 10, bold: true, color: UIC.txt }); y += 12; for (const l of wrap(tt, tw, 10, false, true)) { ink(l, tx, y, { size: 10, italic: true, color: UIC.sub }); y += 11.5; } y += 5; } }
     ctx.restore();
     const total = y + this.c.journal - (y0 + 14);
     this.jmax = Math.max(0, total - (h - 24));
@@ -426,57 +436,37 @@ class PauseScreen extends Widget {
     this.hit(x0, y0 + h / 2, w, h / 2, () => { this.c.journal = clamp(this.c.journal + 60, 0, this.jmax); });
   }
 
-  /* ----- map ----- */
-  u_map() { if (Input.take('cancel') || Input.take('ok')) this.close(); for (const d of ['up', 'down', 'left', 'right']) Input.take(d); }
+  /* ----- map: the painted scroll of Iga, and the place you stand in ----- */
+  leads() { return [null, ...heard().filter(k => RUMOURS[k].at && !RUMOURS[k].done())]; }
+  u_map() {
+    const L = this.leads(), n = L.length; if (this.c.map == null) this.c.map = Math.max(0, L.indexOf(G.flags.follow || null)); this.c.map = clamp(this.c.map, 0, n - 1);
+    if (Input.take('up') || Input.take('left')) { this.c.map = (this.c.map + n - 1) % n; Snd.sfx('cursor'); } if (Input.take('down') || Input.take('right')) { this.c.map = (this.c.map + 1) % n; Snd.sfx('cursor'); }
+    if (Input.take('ok')) this.followAt(); else if (Input.take('cancel')) this.close();
+  }
+  followAt() { const k = this.leads()[this.c.map]; if ((G.flags.follow || null) === k) { Snd.sfx('buzz'); return; } G.flags.follow = k; Snd.sfx('ok'); this.say(k ? 'The wind will lean toward this.' : 'The wind will lean toward Sota.'); }
   d_map() {
-    const m = G.map, x0 = 10, y0 = 37, rw = Math.min(150, Math.max(118, VW * 0.27)), lw = VW - 20 - rw - 6, h = VH - y0 - 6;
-    uiPanel(x0, y0, lw, h, m.name, '図');
-    const aw = lw - 20, ah = h - 24, MW = m.w * 16, MH = m.h * 16, s = Math.min(aw / MW, ah / MH);
-    const mx = x0 + 10 + (aw - MW * s) / 2, my = y0 + 14 + (ah - MH * s) / 2;
-    const art = Skin.mapArt(m.id || G.mapId); if (art) ctx.drawImage(art, mx - 2, my - 2, MW * s + 4, MH * s + 4); else paperSheet(mx, my, MW * s, MH * s);
-    // chests
-    for (const key in (m.chests || {})) {
-      const [cx, cy] = key.split(',').map(Number), open = G.flags['chest_' + G.mapId + '_' + cx + '_' + cy];
-      const x = mx + (cx * 16 + 8) * s, y = my + (cy * 16 + 8) * s;
-      ctx.fillStyle = open ? 'rgba(90,74,58,.45)' : '#d9992e'; ctx.fillRect(x - 2.6, y - 2, 5.2, 4); ctx.strokeStyle = open ? 'rgba(40,26,20,.5)' : '#2a1512'; ctx.lineWidth = .7; ctx.strokeRect(x - 2.6, y - 2, 5.2, 4); if (!open) { ctx.beginPath(); ctx.moveTo(x - 2.6, y - .4); ctx.lineTo(x + 2.6, y - .4); ctx.stroke(); }
-    }
-    // exits
-    for (const e of m.exits || []) {
-      const ex = mx + (e.x + (e.w || 1) / 2) * 16 * s, ey = my + (e.y + (e.h || 1) / 2) * 16 * s;
-      const dv = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[e.dir] || [0, 1];
-      const dx = ex < mx + 6 ? -1 : ex > mx + MW * s - 6 ? 1 : 0, dy = ey < my + 6 ? -1 : ey > my + MH * s - 6 ? 1 : 0;
-      const ax = dx || dy ? dx : dv[0], ay = dx || dy ? dy : dv[1];
-      ctx.save(); ctx.translate(ex, ey); ctx.rotate(Math.atan2(ay, ax));
-      const bob = Math.sin(this.t * 4) * 1;
-      ctx.restore(); ctx.save(); ctx.translate(ex + ax * bob, ey + ay * bob); { const dr = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'r' : 'l') : ay > 0 ? 'd' : 'u'; uiTri(0, 0, 6, dr, '#2a1512'); uiTri(0, 0, 4.2, dr, VERM); }
-      ctx.restore();
-      const seen = G.flags['seen_' + e.to], nm = seen ? (MAPS[e.to] || {}).name || e.to : '?';
-      const short = nm.replace(/^Kagenuma Valley — /, '').replace(/, the Crow Castle/, '').replace(/ Castle Town| Fortress| Road/, '');
-      ctx.font = font(9); const hw = ctx.measureText(short).width / 2 + 3;
-      const lx = clamp(ex - ax * (hw + 4), mx + hw, mx + MW * s - hw), ly = clamp(ey - ay * 10 - 4, my + 2, my + MH * s - 10);
-      ctx.fillStyle = 'rgba(12,10,14,.72)'; rrect(lx - hw - 1, ly - 1.4, hw * 2 + 2, 11.4, 1); ctx.fill(); text(short, lx, ly - 1, { size: 9, align: 'center', color: '#f6ecd0', raw: 1 });
-    }
-    // party + player
-    const p = G.pl;
-    if (p) {
-      for (const c of G.party || []) if (!c.down) { ctx.fillStyle = c.kind === 'kuro' ? '#e8d090' : '#f09aaa'; ctx.beginPath(); ctx.arc(mx + c.x * s, my + (c.y - 6) * s, 1.8, 0, Math.PI * 2); ctx.fill(); }
-      const px = mx + p.x * s, py = my + (p.y - 6) * s, pr = 2.5 + Math.sin(this.t * 6) * 0.6;
-      ctx.beginPath(); ctx.arc(px, py, pr + 3, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,80,60,.25)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fillStyle = '#ff5a40'; ctx.fill(); ctx.strokeStyle = '#fff0d0'; ctx.lineWidth = 1; ctx.stroke();
-    }
-    // route through Iga
-    const rx = x0 + lw + 6;
-    uiPanel(rx, y0, rw, h, 'Iga', '国');
-    const n = ROUTE.length, step = (h - 34) / (n - 1);
-    ctx.strokeStyle = RULE; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rx + 18, y0 + 18); ctx.lineTo(rx + 18, y0 + 18 + step * (n - 1)); ctx.stroke();
-    ROUTE.forEach((id, j) => {
-      const y = y0 + 18 + j * step, seen = G.flags['seen_' + id], here = id === G.mapId;
-      ctx.beginPath(); ctx.arc(rx + 18, y, here ? 4.5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = here ? VERM : seen ? '#7a5a34' : '#dccca6'; ctx.fill(); ctx.strokeStyle = seen ? '#5a4024' : RULE; ctx.stroke();
-      if (here) { ctx.beginPath(); ctx.arc(rx + 18, y, 6.5 + Math.sin(this.t * 5) * 1.2, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,90,64,.5)'; ctx.stroke(); }
-      const nm = seen ? ((MAPS[id] || {}).name || id).replace(/^Kagenuma Valley — /, '').replace(/, the Crow Castle/, '') : '· · ·';
-      wrap(nm, rw - 36, 9.2, here).slice(0, 1).forEach(l => text(l, rx + 28, y - 5, { size: 9.2, bold: here, color: here ? UIC.txt : seen ? UIC.sub : UIC.dim }));
-    });
+    const x0 = 10, y0 = 37, h = VH - y0 - 6, rw = clamp(VW * .29, 146, 190), lw = VW - 20 - rw - 6, L = this.leads(), sel = L[clamp(this.c.map || 0, 0, L.length - 1)], keep = G.flags.follow; uiPanel(x0, y0, lw, h, 'Iga', '国');
+    G.flags.follow = sel; const Z = drawIga(x0 + 7, y0 + 9, lw - 14, h - 16, { t: this.t }); G.flags.follow = keep;
+    for (const [id, a, b, c, d] of Z) this.hit(a, b, c, d, () => { const i = L.findIndex((k, j) => j > (this.c.map || 0) && k && RUMOURS[k].at[0] === id), j = i < 0 ? L.findIndex(k => k && RUMOURS[k].at[0] === id) : i; if (j >= 0) { this.c.map = j; Snd.sfx('cursor'); } });
+    // the hour
+    const rx = x0 + lw + 6, hh = 34; uiPanel(rx, y0, rw, hh, null); if (clockOn()) { inkSeal(HOUR_KAN[hour()], rx + 21, y0 + 17, 25, partOf(hour()) === 'night' ? '#2c3a56' : partOf(hour()) === 'day' ? '#a5301f' : '#a0602a'); text('Hour of the ' + HOUR_BEAST[hour()], rx + 38, y0 + 6, { size: 11, fam: 'm', color: UIC.txt }); text(HOUR_SAY[hour()] + ', day ' + (daysOut() + 1), rx + 38, y0 + 20, { size: 9.2, italic: true, color: UIC.sub }); }
+    else { text('Late autumn', rx + rw / 2, y0 + 6, { size: 11, fam: 'm', align: 'center', color: UIC.txt }); text('the eighth year of Tenshō', rx + rw / 2, y0 + 20, { size: 9.2, italic: true, align: 'center', color: UIC.sub }); }
+    // this place
+    const m = G.map, my0 = y0 + hh + 5, fh = 74, mh = h - hh - fh - 10; uiPanel(rx, my0, rw, mh, null); { const aw = rw - 12, ah = mh - 12, s = Math.min(aw / (m.w * 16), ah / (m.h * 16)); this.local(rx + 6 + (aw - m.w * 16 * s) / 2, my0 + 6 + (ah - m.h * 16 * s) / 2, s); }
+    // what somebody said
+    const fy = my0 + mh + 5, r = sel && RUMOURS[sel], on = (keep || null) === (sel || null); uiPanel(rx, fy, rw, fh, null);
+    text(sel ? r.from : 'What I came for', rx + 9, fy + 6, { size: 9.2, bold: true, color: '#e06a6a' }); wrap(sel ? r.t : objective(), rw - 18, 9.2, false, true).slice(0, 4).forEach((l, i) => text(l, rx + 9, fy + 18 + i * 10.4, { size: 9.2, italic: true, color: UIC.txt }));
+    text(on ? 'the wind follows this' : Input.touch && !Input.padOn ? 'tap to follow' : kn('ok') + '  follow', rx + rw - 9, fy + fh - 13, { size: 8.8, align: 'right', color: on ? UIC.gold : UIC.dim }); if (L.length > 1) { text(((this.c.map || 0) + 1) + ' / ' + L.length, rx + 9, fy + fh - 13, { size: 8.8, color: UIC.dim }); uiTri(rx + 40, fy + fh - 7.6, 3.4, 'l'); uiTri(rx + 51, fy + fh - 7.6, 3.4, 'r'); this.hit(rx + 28, fy + fh - 18, 36, 18, () => { this.c.map = ((this.c.map || 0) + 1) % L.length; Snd.sfx('cursor'); }); }
+    this.hit(rx, fy, rw, fh - 18, () => this.followAt());
+  }
+  local(mx, my, s) {
+    const m = G.map, MW = m.w * 16, MH = m.h * 16, art = Skin.mapArt(m.id || G.mapId); if (art) ctx.drawImage(art, mx, my, MW * s, MH * s); else paperSheet(mx, my, MW * s, MH * s);
+    // chests are drawn once Ren has walked close enough to see them
+    for (const key in (m.chests || {})) { const [cx, cy] = key.split(',').map(Number), id = G.mapId + '_' + cx + '_' + cy, open = F('chest_' + id); if (!open && !F('cs_' + id)) continue; const x = mx + (cx * 16 + 8) * s, y = my + (cy * 16 + 8) * s; ctx.fillStyle = open ? 'rgba(90,74,58,.45)' : '#d9992e'; ctx.fillRect(x - 2.4, y - 1.9, 4.8, 3.8); ctx.strokeStyle = open ? 'rgba(40,26,20,.5)' : '#2a1512'; ctx.lineWidth = .6; ctx.strokeRect(x - 2.4, y - 1.9, 4.8, 3.8); }
+    for (const e of m.events || []) if (e.way && F(e.wayF)) { const x = mx + (e.x * 16 + 8) * s, y = my + (e.y * 16 + 8) * s; ctx.fillStyle = '#d06a24'; ctx.beginPath(); ctx.moveTo(x - 1.6, y - 4); ctx.lineTo(x + 2, y - 3.4); ctx.lineTo(x + 1, y + 3.4); ctx.lineTo(x - .4, y + 2); ctx.lineTo(x - 1.8, y + 3); ctx.fill(); }
+    for (const e of m.exits || []) { const ex = mx + (e.x + (e.w || 1) / 2) * 16 * s, ey = my + (e.y + (e.h || 1) / 2) * 16 * s, dv = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[e.dir] || [0, 1], bob = Math.sin(this.t * 4), dr = Math.abs(dv[0]) > Math.abs(dv[1]) ? (dv[0] > 0 ? 'r' : 'l') : dv[1] > 0 ? 'd' : 'u', X = clamp(ex, mx + 4, mx + MW * s - 4) + dv[0] * bob, Yy = clamp(ey, my + 4, my + MH * s - 4) + dv[1] * bob; uiTri(X, Yy, 5, dr, '#2a1512'); uiTri(X, Yy, 3.4, dr, VERM); }
+    const p = G.pl; if (!p) return; for (const c of G.party || []) if (!c.down) { ctx.fillStyle = c.kind === 'kuro' ? '#e8d090' : '#f09aaa'; ctx.beginPath(); ctx.arc(mx + c.x * s, my + (c.y - 6) * s, 1.6, 0, 7); ctx.fill(); }
+    const px = mx + p.x * s, py = my + (p.y - 6) * s, pr = 2.3 + Math.sin(this.t * 6) * .5; ctx.beginPath(); ctx.arc(px, py, pr + 2.6, 0, 7); ctx.fillStyle = 'rgba(255,80,60,.25)'; ctx.fill(); ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fillStyle = '#ff5a40'; ctx.fill(); ctx.strokeStyle = '#fff0d0'; ctx.lineWidth = .9; ctx.stroke();
   }
 
   /* ----- system ----- */
@@ -490,6 +480,7 @@ class PauseScreen extends Widget {
       { id: 'text', label: 'Dialogue text', val: OPT.text ? 'Large' : 'Normal' },
       { id: 'flash', label: 'Bright flashes', val: OPT.flash ? 'Reduced' : 'Full' },
       { id: 'blood', label: 'Blood', val: G.flags.noBlood ? 'Off' : 'On' },
+      { id: 'wind', label: 'Guiding wind', val: OPT.wind === 2 ? 'Off' : 'On' },
     ];
     r.push({ id: 'qual', label: 'Graphics quality', val: QUALN[R3.q] + (R3.auto ? ' (auto)' : '') });
     r.push({ id: 'fps', label: 'Frame rate', val: ['Auto', 'Steady 60', 'Highest'][OPT.fps || 0] });
@@ -516,7 +507,7 @@ class PauseScreen extends Widget {
     else if (row.id === 'lens') { R3.setLens(clamp((R3.lens == null ? 1 : R3.lens) + d, 0, 2)); Snd.sfx('cursor'); }
     else if (row.id === 'diff') { setDiff(clamp(diffLv() + d, 0, 3)); Snd.sfx('cursor'); this.say(DIFF_TIPS[diffLv()]); }
     else if (row.id === 'tsize' || row.id === 'topac') { OPT[row.id] = clamp(OPT[row.id] + d, 0, 2); saveOpt(); Snd.sfx('cursor'); }
-    else if (['blood', 'shake', 'text', 'flash', 'fps'].includes(row.id)) this.sysAct(row);
+    else if (['blood', 'shake', 'text', 'flash', 'fps', 'wind'].includes(row.id)) this.sysAct(row);
   }
   sysAct(row) {
     switch (row.id) {
@@ -526,6 +517,7 @@ class PauseScreen extends Widget {
         break;
       case 'master': case 'music': case 'sfx': this.sysAdj(row, row.slider >= 1 ? -10 : 1); break;
       case 'blood': G.flags.noBlood = !G.flags.noBlood; Snd.sfx('cursor'); break;
+      case 'wind': OPT.wind = OPT.wind === 2 ? 0 : 2; saveOpt(); Snd.sfx('cursor'); this.say(OPT.wind === 2 ? 'The wind blows where it likes.' : 'Stand still, and the wind leans toward the way.'); break;
       case 'text': OPT.text = OPT.text ? 0 : 1; saveOpt(); Snd.sfx('cursor'); this.say(OPT.text ? 'Dialogue and narration use larger text.' : 'Dialogue text at normal size.'); break;
       case 'flash': OPT.flash = OPT.flash ? 0 : 1; saveOpt(); Snd.sfx('cursor'); this.say(OPT.flash ? 'Bright full-screen flashes are toned down.' : 'Full flashes restored.'); break;
       case 'diff': setDiff(diffLv() + 1); Snd.sfx('cursor'); this.say(DIFF_TIPS[diffLv()]); break;
