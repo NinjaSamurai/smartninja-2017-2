@@ -27,10 +27,10 @@ def ao(V, F, N, n=48):
     r = np.random.RandomState(1); P = np.r_[V, [[-3, 0, -3], [3, 0, -3], [3, 0, 3], [-3, 0, 3]]]; T = np.r_[F, [[len(V), len(V) + 2, len(V) + 1], [len(V), len(V) + 3, len(V) + 2]]]; I = RayMeshIntersector(trimesh.Trimesh(P, T, process=False)); d = r.normal(size=(n, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); o = np.zeros(len(V)); w = np.zeros(len(V))
     for q in d: k = N @ q; m = k > .05; h = I.intersects_any(V[m] + N[m] * .006, np.repeat(q[None], m.sum(), 0)); o[m] += k[m] * ~h; w[m] += k[m]
     return np.clip(.15 + o / np.maximum(w, 1e-3), 0, 1)
-def tufts(V, F, N, W, lenf, n, seed, wd=.014, flow=None):
+def tufts(V, F, N, W, lenf, n, seed, wd=.014, flow=None, lift=.04):
     r = np.random.RandomState(seed); a = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); L = lenf((V[F].mean(1)), F); p = a * (L > 0); p /= p.sum(); f = r.choice(len(F), n, p=p); b = r.dirichlet((1, 1, 1), n); P = (V[F[f]] * b[..., None]).sum(1); nn = (N[F[f]] * b[..., None]).sum(1); nn /= np.linalg.norm(nn, axis=1, keepdims=True); L = L[f] * r.uniform(.7, 1.35, n); fl = flow(P) + r.normal(0, .22, (n, 3)); fl -= nn * (fl * nn).sum(1, keepdims=True); fl /= np.linalg.norm(fl, axis=1, keepdims=True) + 1e-9; s = np.cross(nn, fl); w = wd * r.uniform(.7, 1.3, n)[:, None]; L = L[:, None]
-    A = P - s * w - nn * .004; B = P + s * w - nn * .004; C = P + fl * L * .45 + nn * L * .30; D = P + fl * L + nn * L * .16; tv = np.stack([A, B, C, D], 1).reshape(-1, 3); tn = np.stack([nn * .9 - s * .5, nn * .9 + s * .5, nn, nn * .8 + fl * .4], 1).reshape(-1, 3); tn /= np.linalg.norm(tn, axis=1, keepdims=True); k = np.arange(n)[:, None] * 4; tf = np.concatenate([k + [0, 1, 2], k + [0, 2, 3], k + [2, 1, 3]], 0)
-    return tv, tf, tn, np.repeat(F[f, 0], 4), np.tile([.72, .72, 1.0, 1.28], n) * np.repeat(r.uniform(.8, 1.2, n), 4)
+    A = P - s * w - nn * .004; B = P + s * w - nn * .004; C = P + fl * L * .5 + nn * L * .16; D = P + fl * L + nn * L * lift; tv = np.stack([A, B, C, D], 1).reshape(-1, 3); tn = np.stack([nn - s * .18, nn + s * .18, nn + fl * .05, nn + fl * .22], 1).reshape(-1, 3); tn /= np.linalg.norm(tn, axis=1, keepdims=True); k = np.arange(n)[:, None] * 4; tf = np.concatenate([k + [0, 1, 2], k + [0, 2, 3], k + [2, 1, 3]], 0)
+    return tv, tf, tn, np.repeat(F[f, 0], 4), np.tile([.80, .80, .98, 1.12], n) * np.repeat(r.uniform(.80, 1.2, n), 4)
 def top4(W):
     J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w /= w.sum(1, keepdims=True) + 1e-9; return w, J
 P = Pack(); P.meta['pal'] = {}
@@ -61,9 +61,9 @@ def canine(name, s, pal, fur, ear=1., girth=1., leg=1., collar=False, n=1500, se
     sp = (H[:, 0] + H[:, 1] + H[:, 2] + H[:, 3] + H[:, 4]); V[:, 0] *= 1 + (girth - 1) * sp; N = normals(V, F)
     slot = np.where(cream, 2, np.where(dark, 1, 0)); low = V[:, 1] < .10 * s / .0098; nose = (hd > .5) & (V[:, 2] > V[hd > .5, 2].max() - .035) & dark; slot[nose] = 3; mat = np.full(len(V), 11); mat[nose] = 8; eye = white | ((hd > .5) & (lum < .12) & (np.abs(V[:, 0]) > .025) & (V[:, 1] > h[1] - .01) & (V[:, 2] > h[2]) & False); slot[eye] = 4; mat[eye] = 9; r = np.random.RandomState(seed); t = np.clip(1 + r.normal(0, .06, len(V)), .7, 1.3) * np.where(cream, .95, 1)
     k = s / .0098; zt = B[7]['h'][2]
-    def lf(c, F_): f0 = F_[:, 0]; H0 = H[f0]; nk = H0[:, 4] + H0[:, 3] * .5; tl = H0[:, 7:11].sum(1); hd0 = H0[:, 5] + H0[:, 6]; lw = H0[:, 13:15].sum(1) + H0[:, 15] + H0[:, 18:20].sum(1) + H0[:, 22:25].sum(1) + H0[:, 27:].sum(1); L = .055 + .065 * nk + .070 * tl; L = L * (1 - np.clip(lw * 1.4, 0, 1)); L[hd0 > .55] = .0; L[eye[f0] | nose[f0]] = 0; return L * k * fur
+    def lf(c, F_): f0 = F_[:, 0]; H0 = H[f0]; nk = H0[:, 4] + H0[:, 3] * .5; tl = H0[:, 7:11].sum(1); hd0 = H0[:, 5] + H0[:, 6]; lw = H0[:, 13:15].sum(1) + H0[:, 15] + H0[:, 18:20].sum(1) + H0[:, 22:25].sum(1) + H0[:, 27:].sum(1); L = .042 + .050 * nk + .050 * tl; L = L * (1 - np.clip(lw * 1.4, 0, 1)); L[hd0 > .55] = .0; L[eye[f0] | nose[f0]] = 0; return L * k * fur
     fl = lambda p: np.c_[np.sign(p[:, 0]) * .10, np.full(len(p), -.42), np.full(len(p), -1.)]
-    tv, tf, tn, src, tt = tufts(V, F, N, H, lf, n, seed, .015 * k, fl); n0 = len(V); V2 = np.r_[V, tv]; F2 = np.r_[F, tf + n0]; N2 = np.r_[N, tn]; H2 = np.r_[H, H[src]]; sl = np.r_[slot, slot[src]]; m2 = np.r_[mat, np.full(len(tv), 11)]; t2 = np.r_[t * .82, tt * np.where(slot[src] == 1, 1.0, 1.0)]
+    tv, tf, tn, src, tt = tufts(V, F, N, H, lf, n, seed, .0085 * k, fl); n0 = len(V); V2 = np.r_[V, tv]; F2 = np.r_[F, tf + n0]; N2 = np.r_[N, tn]; H2 = np.r_[H, H[src]]; sl = np.r_[slot, slot[src]]; m2 = np.r_[mat, np.full(len(tv), 11)]; t2 = np.r_[t * .82, tt * np.where(slot[src] == 1, 1.0, 1.0)]
     if collar:
         a = np.array(B[4]['h']); b = np.array(B[4]['t']); d = (b - a) / np.linalg.norm(b - a); c0 = a + d * .45 * np.linalg.norm(b - a); x = np.array([1., 0, 0]); y = np.cross(d, x); q = []; 
         for i in range(20):
@@ -73,9 +73,9 @@ def canine(name, s, pal, fur, ear=1., girth=1., leg=1., collar=False, n=1500, se
         if ((q - c0) * nn).sum() < 0: f = f[:, ::-1]; nn = -nn
         w0 = np.zeros((len(q), H.shape[1])); w0[:, 4] = .6; w0[:, 3] = .4; b0 = len(V2); V2 = np.r_[V2, q]; F2 = np.r_[F2, f + b0]; N2 = np.r_[N2, nn]; H2 = np.r_[H2, w0]; sl = np.r_[sl, np.full(len(q), 5)]; m2 = np.r_[m2, np.full(len(q), 2)]; t2 = np.r_[t2, np.ones(len(q))]
     emit(name, V2, F2, N2, H2, B, sl, m2, t2, pal)
-canine('wolf', .0098, ['4c4842', '2a2826', '8c867a', '0c0b0b', 'b07a1c', '6a1a18'], 1.15, ear=.72, girth=1.02, n=1900)
-canine('dog', .0088, ['5c3c22', '241a14', '94754e', '0c0b0b', '2a1608', '3a1414'], .75, ear=.68, girth=1.12, collar=True, n=1300, seed=5)
-canine('kuro', .0083, ['2c211b', '14100e', '6c4c30', '0a0909', '7a4a10', '8a1c18'], 1.0, ear=.66, girth=1.10, collar=True, n=1700, seed=7)
+canine('wolf', .0098, ['4c4842', '2a2826', '8c867a', '0c0b0b', 'b07a1c', '6a1a18'], 1.15, ear=.72, girth=1.02, n=4200)
+canine('dog', .0081, ['5c3c22', '241a14', '94754e', '0c0b0b', '2a1608', '3a1414'], .75, ear=.68, girth=1.12, collar=True, n=3400, seed=5)
+canine('kuro', .0073, ['2c211b', '14100e', '6c4c30', '0a0909', '7a4a10', '8a1c18'], 1.0, ear=.66, girth=1.10, collar=True, n=4000, seed=7)
 # ---- boar
 me, arm = load(f'{OGA}/opengameart-3d-art-23/boar/boar_0.blend'); V, F, uv, W, g = grab(me, 1); s = .50; V = V @ R.T; V[:, 2] *= -1; V[:, 0] *= -1; R2 = np.diag([-1., 1, -1]) @ R
 BO = [('hip', 'Hips', None), ('sp1', 'body', 'hip'), ('sp2', 'body.001', 'sp1'), ('neck', 'body.002', 'sp2'), ('head', 'head', 'neck'), ('nose', 'nose', 'head'), ('ta0', 'tail', 'hip'), ('ta1', 'tail.001', 'ta0'), ('ta2', 'tail.002', 'ta1')]
@@ -86,7 +86,7 @@ try: c = samp(img('boar'), uv); lum = c.mean(1)
 except Exception as e: print('no boar texture', e); lum = np.full(len(V), .1)
 hd = H[:, 4] + H[:, 5]; tusk = (lum > .45) & (hd > .4); snout = (hd > .5) & (V[:, 2] > V[:, 2].max() - .05); slot = np.where(tusk, 2, np.where(snout, 3, np.where(V[:, 1] < .22, 1, 0))); mat = np.where(tusk, 9, np.where(snout, 0, 11)); r = np.random.RandomState(4); t = np.clip(.75 + lum * 2, .6, 1.4)
 def lf(c, F_): f0 = F_[:, 0]; ridge = np.exp(-(c[:, 0] / .07) ** 2) * (N[f0][:, 1] > .5); H0 = H[f0]; lg = H0[:, 10:13].sum(1) + H0[:, 14:17].sum(1) + H0[:, 18:21].sum(1) + H0[:, 22:].sum(1); L = (.050 + .10 * ridge) * (1 - np.clip(lg * 1.2, 0, 1)); L[(H0[:, 5] > .4) | tusk[f0] | snout[f0]] = 0; L[H0[:, 4] > .5] *= .6; return L
-tv, tf, tn, src, tt = tufts(V, F, N, H, lf, 1700, 9, .012, lambda p: np.c_[np.zeros(len(p)), np.full(len(p), -.3), np.full(len(p), -1.)]); n0 = len(V)
+tv, tf, tn, src, tt = tufts(V, F, N, H, lf, 3600, 9, .008, lambda p: np.c_[np.zeros(len(p)), np.full(len(p), -.3), np.full(len(p), -1.)]); n0 = len(V)
 emit('boar', np.r_[V, tv], np.r_[F, tf + n0], np.r_[N, tn], np.r_[H, H[src]], B, np.r_[slot, slot[src]], np.r_[mat, np.full(len(tv), 11)], np.r_[t * .8, tt], ['33261c', '16110e', 'b8aa88', '4a3432', '1a0c08', '000000'])
 # ---- raven: static, the shader beats the wings by |x|
 me, arm = load(f'{OGA}/opengameart-3d-art-24/raven-0/raven_0.blend'); V, F, uv, W, g = grab(me, 0); V = V @ R.T; V -= (V.min(0) + V.max(0)) / 2; V *= .30; print('raven', V.min(0), V.max(0), len(V), len(F)); N = normals(V, F); P.mesh('raven', V, F, N=N)

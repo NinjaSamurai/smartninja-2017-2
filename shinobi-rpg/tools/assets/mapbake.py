@@ -59,11 +59,13 @@ class Baker:
         if cl.any():
             d = nd.distance_transform_edt(up(cl) > .5) * CELL + .45 * n2; k = .55 + .45 * ss(-1, 1, n1); wall = ss(0.05, 1.25, d) * 3.2 * (.8 + .35 * k) + ss(1.2, 3.0, d) * 1.7 * k + ss(3, 9, d) * 3.0; led = np.round((wall + .5 * n2) / 1.15) * 1.15; wall = wall * .62 + led * .38 * (wall > .3); h = np.where(up(cl) > .5, np.minimum(wall, cap) + .10 * n3 * ss(.2, 1, d), h)
         h = np.minimum(h, np.maximum(cap, .5))
+        if (s.t == 'W').any():      # a channel for the waterfall, in two steps
+            ys, xs = np.nonzero(s.t == 'W'); x0, x1, z0, z1 = (xs.min() - M) * T, (xs.max() + 1 - M) * T, (ys.min() - M) * T, (ys.max() + 1 - M) * T; X, Z = np.meshgrid((np.arange(s.W) + .5) * CELL - M * T, (np.arange(s.H) + .5) * CELL - M * T); prof = np.interp(Z, [z0 - 9, z0 - 1.2, z0 - .5, z0 - .1, z0 + .9, z0 + 1.4, z1 - .35, z1 + .4], [6.2, 5.6, 5.3, 4.6, 2.75, 2.45, .2, -.9]); xc = (x0 + x1) / 2 + .35 * np.sin(Z * .9); hw = (x1 - x0) / 2 * (.72 + .10 * ss(z0, z1, Z)); k = ss(1.0, .0, np.abs(X - xc) - hw + .25 * n3) * ss(z0 - 9, z0 - 6, Z) * ss(z1 + .5, z1 - .2, Z); h = h * (1 - k) + (prof - .10 + .10 * n3) * k; bank = np.exp(-((np.abs(X - xc) - hw - 1.0) / .55) ** 2) * ss(z0 - 8, z0 - 5, Z) * ss(z1 + .4, z1 - .6, Z); h += bank * (np.maximum(prof + .55 - h, 0)); s.fallr = [round(float(q), 3) for q in (x0, z0, x1, z1)]
         if wat.any():
             ws = s.warp(wat, .30, .34, 7); dw = nd.distance_transform_edt(ws > .5) * CELL; bed = -.42 - .55 * ss(.1, 1.8, dw) - .12 * n2; b = ss(.12, .78, ws); h = h * (1 - b) + bed * b + .05 * n3 * b; s.ws = ws
         else: s.ws = np.zeros((s.H, s.W))
         if (s.t == 'p').any(): b = nd.gaussian_filter(up(s.mask('p')), .12 / CELL); s.pad = b; h = h * (1 - b) + (-.33 + .03 * n3) * b; h += .13 * np.clip(1 - np.abs(b - .5) * 2.4, 0, 1)
-        fl = nd.gaussian_filter(up(s.mask('SFeqnDcG#')), 1.0); h = h * (1 - np.clip(fl * 1.4, 0, 1)); h += .012 * n3 * (1 - np.clip(fl * 2, 0, 1)); 
+        ins = np.isin(s.t, list('tUCKX')) * (s.id == 'castle'); fl = nd.gaussian_filter(np.maximum(up(s.mask('SFeqnDcG#')), up(ins * 1.)), 1.0); h = h * (1 - np.clip(fl * 1.4, 0, 1)); h += .012 * n3 * (1 - np.clip(fl * 2, 0, 1)); 
         lv = np.array([s.lvl((i + .5) / SUB - M) if 0 <= i / SUB - M < s.h else s.lvl(-1 if i / SUB < M else 99) for i in range(s.H)])[:, None]; inside = nd.gaussian_filter(up(s.mask('cFeqntUCKX')), 2) if s.id == 'castle' else 1; h = h + lv * inside; s.hgt = nd.gaussian_filter(h, .7) if not cl.any() else h; s.walkh()
     def walkh(s):
         w = s.hgt.copy(); xs = (np.arange(s.W) + .5) * CELL - M * T; zs = (np.arange(s.H) + .5) * CELL - M * T
@@ -82,7 +84,8 @@ class Baker:
         if 'leaves' in W: add('leaves', path_ * ss(.35, 1.0, n1 + .4 * n2) * .8)
         if burn.max() > 0: add('burn', burn)
         if grav.max() > 0: add('gravel', grav)
-        if stone.max() > 0: add('flag', stone)
+        if stone.max() > 0 and s.id == 'fortress': v = ss(-.35, .7, n1 + .5 * n2); add('mud', stone * (1 - v)); add('dirt', stone * v * .8); add('gravel', stone * v * ss(-.1, .9, s.noise(.9, 31)) * .55)
+        elif stone.max() > 0: add('cobble', stone)
         if np.max(pad) > 0: add('mud', pad)
         if s.id == 'cave': add('dirt', up(s.mask(',')) * .4 * (1 + n1))
         tot = sum(W.values()) + 1e-6; W = {k: v / tot * (1 - rock) for k, v in W.items()}
@@ -90,7 +93,7 @@ class Baker:
         if wet.max() > 0: W = {k: v * (1 - wet) for k, v in W.items()}; W['river'] = wet
         order = sorted(W, key=lambda k: -W[k].sum())[:8]; tot = sum(W[k] for k in order) + 1e-6; s.layers = order; s.wt = np.stack([W[k] / tot for k in order] + [np.zeros_like(n1)] * (8 - len(order)), -1); s.path_ = path_
         # grass density: off paths, off stone, thinner under trees and near water edge
-        g = th['grass'] * (1 - ss(.22, .80, path_ + .22 * s.noise(.5, 15, 2))) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); vg = ss(.05, .3, path_) * (1 - ss(.75, 1.0, path_)); weed = ss(.35, 1.0, s.noise(.8, 16, 2)); g = np.maximum(g, th['grass'] * weed * (vg * .75 + .16 * path_) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1))); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up(s.mask('FeqncDG#HRSC')), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
+        g = th['grass'] * (1 - ss(.22, .80, path_ + .22 * s.noise(.5, 15, 2))) * (1 - np.clip(burn * 1.3 + grav + stone * (2 if s.id != 'fortress' else .72) + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); vg = ss(.05, .3, path_) * (1 - ss(.75, 1.0, path_)); weed = ss(.35, 1.0, s.noise(.8, 16, 2)); g = np.maximum(g, th['grass'] * weed * (vg * .75 + .16 * path_) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1))); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up((ins_ := np.isin(s.t, list('tUCKX')) & (s.id == 'castle')) * 1.) + up(s.mask('FeqncDG#HRC' + ('' if s.id == 'fortress' else 'S'))), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
     # ---------------------------------------------------------------- vegetation
     def hat(s, x, z): return float(nd.map_coordinates(s.hgt, [[(z / T + M) * SUB - .5], [(x / T + M) * SUB - .5]], order=1, mode='nearest')[0])
     def smp(s, a, x, z): return a[min(max(int((z / T + M) * SUB), 0), s.H - 1), min(max(int((x / T + M) * SUB), 0), s.W - 1)]
@@ -145,7 +148,7 @@ class Baker:
         for y, x in zip(*np.nonzero(s.t == 'r')): X, Z = (x - M + .5) * T, (y - M + .5) * T; s.put('rk%d' % r.randint(6), X, Z, y=s.hat(X, Z) - .22, sc=r.uniform(.66, .8)); [s.put('rs%d' % r.randint(7), X + r.normal(0, .7), Z + r.normal(0, .5), sc=r.uniform(.25, .5)) for _ in range(2)]
         if (s.t == 'm').any():   # scanned rock dressing at the foot and on the face of the cliffs
             e = nd.distance_transform_edt(s.up(s.mask('mW')) > .5) * CELL; big = [f'rk{i}' for i in range(6)] + ['bo0']
-            for x, z in s.poisson('m', 1.25, 16, allow=lambda x, z: .15 < s.smp(e, x, z) < 1.6 and s.smp(s.dz, x, z) > .1): d = s.smp(e, x, z); s.put(str(r.choice(big)), x, z, y=s.hat(x, z) - .75, sc=r.uniform(.75, 1.25) * (1 if southgap(x, z) > 2.5 else .55), tilt=(r.normal(0, .25), r.normal(0, .25)))
+            for x, z in s.poisson('m', 1.25, 16, allow=lambda x, z: .15 < s.smp(e, x, z) < 1.6 and s.smp(s.dz, x, z) > .1 and (s.id != 'castle' or tf(x, z) > 1.5) and tn(x, z) != 'W' and tn(x, z + 1.0) not in 'WQ'): d = s.smp(e, x, z); s.put(str(r.choice(big)), x, z, y=s.hat(x, z) - .75, sc=r.uniform(.75, 1.25) * (1 if southgap(x, z) > 2.5 else .55), tilt=(r.normal(0, .25), r.normal(0, .25)))
     # ---------------------------------------------------------------- sky visibility
     def ao(s, extra=None, rays=48):
         """embree hemisphere occlusion on a 0.4 m grid (terrain + crowns + buildings)"""
@@ -165,7 +168,7 @@ class Baker:
         lf = np.zeros((s.H, s.W)); zz, xx = (np.arange(s.H) + .5) * CELL - M * T, (np.arange(s.W) + .5) * CELL - M * T
         for x, z, R in s.fall: lf += R / 1.9 * np.outer(np.exp(-((zz - z - .5) / (R * 1.15)) ** 2), np.exp(-((xx - x - .8) / (R * 1.35)) ** 2))
         lf = np.clip(lf, 0, 1.2) * (.45 + .9 * ss(-.4, .9, s.noise(1.1, 21))) + (.10 * ss(.2, 1, s.noise(2.5, 22)) if s.fall else 0); lf *= 1 - np.clip(nd.gaussian_filter(s.up(s.mask('HR#cFenDG=')), 1) * 1.5 + s.ws * 3, 0, 1); e['leaf'] = pk.arr(np.round(np.clip(lf, 0, 1)[::2, ::2] * 255), 'u1')
-        e['inst'] = {k: [pk.arr(np.array(v, np.float32), 'f4', 8), len(v)] for k, v in s.inst.items()}; e['lights'] = s.lights; e['emit'] = s.emit; e['props'] = s.props
+        e['inst'] = {k: [pk.arr(np.array(v, np.float32), 'f4', 8), len(v)] for k, v in s.inst.items()}; e['lights'] = s.lights; e['fall'] = getattr(s, 'fallr', None); e['emit'] = s.emit; e['props'] = s.props
         if getattr(s, 'static', None): s.static(pk)
         os.makedirs(out, exist_ok=True); pk.write(f'{out}/{s.id}.kgp'); print(s.id, 'layers', s.layers, 'inst', {k: len(v) for k, v in s.inst.items()}, os.path.getsize(f'{out}/{s.id}.kgp') // 1024, 'KB')
 def bake(mid, rows, out):
