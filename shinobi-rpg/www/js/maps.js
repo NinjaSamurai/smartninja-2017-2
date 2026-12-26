@@ -298,7 +298,7 @@ const MAPS = {
       'mmmmcFFFFFFFFUeeUFFFFFFFFcmmmm',
       'mmmmcFtFFFFFFFeeFFFFFFFtFcmmmm',
       'mmmmcFFFFFFFFFeeFFFFFFFFFcmmmm',
-      'mmmmmmmmccccccGGccccccmmmmmmmm',
+      'mmmmccccccccccGGccccccccccmmmm',
       'mmmmmmmmP..j..,,.....Pmmmmmmmm',
       'mmmmmmmmP.....,,.....Pmmmmmmmm',
       'mmmmmmmmmP..l.,,.l..Pmmmmmmmmm',

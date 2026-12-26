@@ -157,15 +157,18 @@ class Baker:
             for x, z in s.poisson('m', 1.7, 8, allow=lambda x, z: s.smp(sl, x, z) < .9 and s.hat(x, z) > 1.0 and tf(x, z) > 2.5): (tree('pine', x, z, .85) if r.rand() < .62 else tree('momiji', x, z, .8) if s.id in ('pass', 'otogi') and r.rand() < .5 else s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.9, 1.5)))
         # undergrowth on the forest edge and inside
         if th['grass'] > 0:
-            ed = np.clip(1 - np.abs(s.wood - .5) * 2, 0, 1)
+            ed = np.clip(1 - np.abs(s.wood - .5) * 2, 0, 1); fe = s.noise(3.1, 89, 2)
             lone = .035 if s.id in ('town', 'village', 'spring') else .07      # clearings stay mostly open; stones gather along the wood's edge in families
             for x, z in s.poisson('TPb.f"', .85, 10, allow=lambda x, z: r.rand() < lone + .78 * s.smp(ed, x, z) and s.smp(s.path_, x, z) < .15 and (s.id != 'town' or s.smp(s.yard, x, z) < .45) and s.smp(s.ws, x, z) < .1):
                 q = r.rand(); ek = s.smp(ed, x, z)
                 if q >= .80 and ek > .3:
                     k_ = r.uniform(.4, .8); s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .08, sc=k_)
                     for _ in range(r.randint(1, 4)): a_ = r.uniform(0, math.tau); s.put('rs%d' % r.randint(7), x + math.cos(a_) * k_ * r.uniform(.55, .95), z + math.sin(a_) * k_ * r.uniform(.5, .8), y=s.hat(x, z) - .04, sc=k_ * r.uniform(.22, .5))
-                else: s.put('fern%d' % r.randint(2) if q < .5 else 'shrub%d' % r.randint(2), x, z, sc=r.uniform(.7, 1.25))
-            for x, z in s.poisson('TPb', 1.1, 8): s.put('fern%d' % r.randint(2), x, z, sc=r.uniform(.7, 1.3))
+                elif q >= .5: s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.55, 1.25))
+                elif s.smp(fe, x, z) > .15:
+                    for j_ in range(r.randint(2, 6)): s.put('fern%d' % r.randint(2), x + r.normal(0, .55) * (j_ > 0), z + r.normal(0, .40) * (j_ > 0), sc=r.uniform(.35, .75) if j_ else r.uniform(.8, 1.25), tilt=(r.normal(0, .2), r.normal(0, .2)))
+            fd = s.noise(2.6, 88, 2)      # ferns keep company: drifts of them, and then none
+            for x, z in s.poisson('TPb', .95, 9, allow=lambda x, z: s.smp(fd, x, z) > .10): s.put('fern%d' % r.randint(2), x, z, sc=r.uniform(.45, 1.35), tilt=(r.normal(0, .16), r.normal(0, .16)))
         if s.id != 'cave':      # gravel and stones kicked to the side of the road
             for x, z in s.poisson(',.az', .42, 12, allow=lambda x, z: r.rand() < .55 * math.exp(-((s.smp(s.path_, x, z) - .45) / .22) ** 2) + .03): s.put('rs%d' % r.randint(7), x, z, sc=float(np.clip(r.lognormal(-2.3, .45), .05, .3)), tint=r.uniform(.2, .8))
         if (s.t == 'z').any() and s.id == 'grove':
@@ -176,7 +179,15 @@ class Baker:
             for x, z in s.poisson('.', .80, 14, allow=keep): s.put('susuki0', x, z, sc=r.uniform(.55, .60 + .55 * min(1, max(0, (s.smp(f, x, z) - .30) * 2.2))))
         if s.ws.max() > 0:       # stones in and along the water
             e = np.clip(1 - np.abs(s.ws - .45) * 3.2, 0, 1)
-            for x, z in s.poisson('~.",f', .75, 26, allow=lambda x, z: tn(x, z) != '=' and s.smp(s.path_, x, z) < .2 and r.rand() < .9 * s.smp(e, x, z) + .05 * (s.smp(s.ws, x, z) > .6)): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .12, sc=r.uniform(.35, .95), tint=.2)
+            gy, gx = np.gradient(s.ws, CELL); wsm = nd.gaussian_filter(s.ws, 5); gy, gx = np.gradient(wsm, CELL); ok = lambda x, z: tn(x, z) != '=' and tn(x, z + 1.6) != '=' and tn(x, z - 1.6) != '=' and s.smp(s.path_, x, z) < .2; rs = lambda x, z, k, sink: ok(x, z) and s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - sink * k, sc=k, tint=float(np.clip(.25 + r.normal(0, .12), 0, .6)), tilt=(r.normal(0, .12), r.normal(0, .12)))
+            for x, z in s.poisson('~.",f', 4.4, 60, allow=lambda x, z: s.smp(e, x, z) > .45 and r.rand() < .85):      # a boulder the flood could not move, what it stopped, and what that stopped in turn
+                n_ = math.hypot(s.smp(gx, x, z), s.smp(gy, x, z)) + 1e-6; tx, tz = -s.smp(gy, x, z) / n_, s.smp(gx, x, z) / n_; K = r.uniform(.95, 1.45); rs(x, z, K, .38); sd = r.choice((-1, 1))
+                for _ in range(r.randint(2, 5)): u, v = sd * abs(r.normal(.75, .45)) * K, r.normal(0, .42); rs(x + tx * u - tz * v, z + tz * u + tx * v, K * r.uniform(.32, .58), .30)
+                for _ in range(r.randint(10, 22)): u, v = sd * r.normal(.9, 1.0) * K, r.normal(0, .55); rs(x + tx * u - tz * v, z + tz * u + tx * v, float(np.clip(r.lognormal(-1.75, .45), .08, .40)), .25)
+            dr = s.noise(3.4, 92, 2)
+            for x, z in s.poisson('~.",f', .34, 40, allow=lambda x, z: r.rand() < 1.3 * s.smp(e, x, z) * ss(.05, .75, s.smp(dr, x, z))): rs(x, z, float(np.clip(r.lognormal(-1.95, .42), .07, .32)), .25)      # shingle, in bars and not all along
+            for x, z in s.poisson('.",f' if s.id != 'cave' else '?', .55, 30, allow=lambda x, z: .06 < s.smp(s.ws, x, z) < .42 and s.smp(dr, x, z) < -.15 and s.smp(s.path_, x, z) < .1 and ok(x, z)): s.put('susuki0', x, z, sc=r.uniform(.42, .72))      # reeds where the bank is soft
+            for x, z in s.poisson('~', 5.5, 10, allow=lambda x, z: s.smp(s.ws, x, z) > .8 and r.rand() < .5): rs(x, z, r.uniform(.7, 1.1), .22); rs(x + r.normal(0, .8), z + r.normal(0, .5), r.uniform(.3, .5), .2)
         for y, x in zip(*np.nonzero(s.t == 'r')): X, Z = (x - M + .5) * T, (y - M + .5) * T; s.put('rk%d' % r.randint(6), X, Z, y=s.hat(X, Z) - .22, sc=r.uniform(.66, .8)); [s.put('rs%d' % r.randint(7), X + r.normal(0, .7), Z + r.normal(0, .5), sc=r.uniform(.25, .5)) for _ in range(2)]
         if (s.t == 'm').any():   # scanned rock dressing at the foot and on the face of the cliffs
             e = nd.distance_transform_edt(s.up(s.mask('mW')) > .5) * CELL; key = nd.distance_transform_edt(~(s.up(np.isin(s.t, list('CDQKV_UlLti'))) > .5)) * CELL; big = [f'rk{i}' for i in range(6)] + ['bo0']

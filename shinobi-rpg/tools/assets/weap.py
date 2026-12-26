@@ -64,7 +64,7 @@ def naginata():
     for y in (.62, .70, .78): V, F = lathe([(.0165, y), (.0195, y + .004), (.0195, y + .04), (.0165, y + .044)], 9); b.add(V, F, 'cord', 18)
     return b
 def staff():
-    b = Bag(); pole(b, -.75, .85, .0145); V, F = sweep([(math.sin(a) * .05, .93 + math.cos(a) * .065 * -1, 0) for a in np.linspace(-2.7, 2.7, 17)], .0055, 6, up=[0, 0, 1]); V[:, 1] = 1.86 - V[:, 1]; b.add(V, F, 'metal', 17); V, F = lathe([(.015, .80), (.02, .82), (.016, .86), (.010, .90), (.006, 1.02), (0, 1.04)], 9); b.add(V, F, 'metal', 17)
+    b = Bag(); pole(b, -.89, .85, .0145); V, F = sweep([(math.sin(a) * .05, .93 + math.cos(a) * .065 * -1, 0) for a in np.linspace(-2.7, 2.7, 17)], .0055, 6, up=[0, 0, 1]); V[:, 1] = 1.86 - V[:, 1]; b.add(V, F, 'metal', 17); V, F = lathe([(.015, .80), (.02, .82), (.016, .86), (.010, .90), (.006, 1.02), (0, 1.04)], 9); b.add(V, F, 'metal', 17)
     for q in (-1, 1):
         for z in (-.007, .007): V, F = sweep([(q * .052 + math.cos(a) * .020, .925 + math.sin(a) * .020 - .012, z) for a in np.linspace(0, TAU, 11)], .0022, 4, cap=False); b.add(V, F, 'metal', 17)
     return b
