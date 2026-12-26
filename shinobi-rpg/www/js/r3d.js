@@ -28463,7 +28463,8 @@ vec3 sunlit(Surf s,vec3 v,float sh){
   vec3 a=ambient(s.n); float ao=s.ao; vec3 aoc=ao/(1.-dif*.55*(1.-ao)); // coloured multi-bounce approx.
   c+=dif*a*aoc; vec3 R=reflect(-v,s.n); vec4 r4=s.rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a004=min(r4.x*r4.x,exp2(-9.28*nv))*r4.x+r4.y; vec2 ab=vec2(-1.04,1.04)*a004+r4.zw; c+=envCol(R,s.rough)*(f0*ab.x+ab.y*s.spec)*ao*ao;
   return c+dif*uFlash; }
-vec3 shade(Surf s,vec3 p,vec3 v,float shMul){ vec3 c=sunlit(s,v,shMul*shadowAt(p,s.gn)*cloudAt(p.xz)); if(uPN==0) return c;
+float gSh=1.;
+vec3 shade(Surf s,vec3 p,vec3 v,float shMul){ gSh=shMul*shadowAt(p,s.gn)*cloudAt(p.xz); vec3 c=sunlit(s,v,gSh); if(uPN==0) return c;
   vec3 f0=mix(vec3(.04)*s.spec,s.alb,s.metal), dif=s.alb*(1.-s.metal); float nv=max(dot(s.n,v),1e-3), w=s.sss*.5, ao=s.ao;
   for(int i=0;i<uPN;i++){ vec3 d=uPL[i].xyz-p; float r=uPL[i].w; float q=dot(d,d); if(q>r*r) continue; float k=q/(r*r); float at=(1.-k*k); at*=at/(1.+q*.55); vec3 l=d/sqrt(q); float n1=dot(s.n,l); float nd=sat((n1+w+.12)/(1.12+w)); vec3 hh=normalize(l+v); c+=uPC[i]*at*(nd*dif*mix(1.,ao,.5)+sat(n1)*(f0+(1.-f0)*pow(1.-sat(dot(v,hh)),5.))*D_G(sat(dot(s.n,hh)),max(n1,1e-3),nv,max(s.rough,.22))*s.spec); }
   return c; }
@@ -29922,7 +29923,8 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
 
   // src3d/anim.js
   var NB = 32;
-  var NM = 34;
+  var NM = 42;
+  var FB = 34;
   var { sin, cos, sqrt, abs, min, max, PI, atan2, hypot, exp } = Math;
   var sm = (a, b, x) => {
     x = min(1, max(0, (x - a) / (b - a)));
@@ -30263,6 +30265,36 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
         }
       }
     }
+    // the face bones hang on the head: h head bone, F the character's face numbers (faces.py), f the wanted pose (null = at rest)
+    face(h, F, f) {
+      const m = this.m, H = h * 12;
+      if (!F || !f) {
+        for (let i = FB; i < NM; i++) for (let k = 0; k < 12; k++) m[i * 12 + k] = m[H + k];
+        return;
+      }
+      const put = (i, a2, b, c2, d, e, g2, p, q, r, x, y2, z) => {
+        const o = i * 12;
+        for (let w = 0; w < 3; w++) {
+          const u2 = m[H + w * 4], v = m[H + w * 4 + 1], t2 = m[H + w * 4 + 2];
+          m[o + w * 4] = u2 * a2 + v * d + t2 * p;
+          m[o + w * 4 + 1] = u2 * b + v * e + t2 * q;
+          m[o + w * 4 + 2] = u2 * c2 + v * g2 + t2 * r;
+          m[o + w * 4 + 3] = u2 * x + v * y2 + t2 * z + m[H + w * 4 + 3];
+        }
+      };
+      const mv = (i, sx, y2, z) => put(i, sx, 0, 0, 0, 1, 0, 0, 0, 1, 0, y2, z), J = F.jaw, a = J[2] * f.jaw, c = cos(a), s = sin(a);
+      put(FB, 1, 0, 0, 0, c, -s, 0, s, c, 0, J[0] - c * J[0] + s * J[1], J[1] - s * J[0] - c * J[1]);
+      mv(FB + 1, 1, F.lidU[0] * f.lu, F.lidU[1] * f.lu);
+      mv(FB + 2, 1, F.lidD[0] * f.ld, 0);
+      mv(FB + 3, 1 - 0.1 * max(0, -f.bi), F.browI[0] * f.bi, 0);
+      mv(FB + 4, 1, F.browO[0] * f.bo, 0);
+      mv(FB + 5, 1 + F.mouth[0] * f.mo, F.mouth[1] * f.mo, F.mouth[2] * abs(f.mo));
+      const cy = cos(f.ey), sy = sin(f.ey), cp = cos(f.ep), sp = sin(f.ep), E2 = F.eye;
+      for (let i = 0; i < 2; i++) {
+        const X2 = E2[i * 3], Y = E2[i * 3 + 1], Z = E2[i * 3 + 2], a0 = cy, a1 = sy * sp, a2 = sy * cp, b1 = cp, b2 = -sp, c0 = -sy, c1 = cy * sp, c2 = cy * cp;
+        put(FB + 6 + i, a0, a1, a2, 0, b1, b2, c0, c1, c2, X2 - a0 * X2 - a1 * Y - a2 * Z, Y - b1 * Y - b2 * Z, Z - c0 * X2 - c1 * Y - c2 * Z);
+      }
+    }
     // attach extra bone i rigidly to a skinned bone: bind-space position/orientation
     attach(i, bone, P3, Q3) {
       const m = this.m, o = bone * 12, w = [0, 0, 0];
@@ -30308,9 +30340,9 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
   };
   var BASEPAL = ["c99a78", "2b2f3a", "333b4c", "5a5e68", "3a3230", "6a665e", "24242a", "17120f", "7a1c18", "a8925e", "2c241e", "1c1c20", "6a1a18", "a8803c", "7a7466", "4a4238", "c4c8cc", "4a4a52", "1c1c26", "1a1416"];
   var LOOK = {
-    ren: { m: "ren", w: "nin", sh: "nins", st: "one", scarf: "9c1f1a", pal: { 19: "16161c" } },
+    ren: { m: "ren", w: "nin", sh: "nins", st: "one", scarf: "9c1f1a", pal: { 12: "9c1f1a", 19: "16161c" } },
     yuki: { m: "yuki", w: "nin", sh: "nins", st: "one", pal: { 4: "8a8a94", 18: "3a2238", 19: "1a141c" } },
-    yuki_mask: { m: "yuki_mask", w: "nin", sh: "nins", st: "one", scarf: "5a1a30", sl: 0.7, pal: { 18: "3a2238", 19: "1a141c" } },
+    yuki_mask: { m: "yuki_mask", w: "nin", sh: "nins", st: "one", scarf: "5a1a30", sl: 0.7, pal: { 12: "5a1a30", 18: "3a2238", 19: "1a141c" } },
     sota: { m: "sota", w: "kat", sh: "kats", st: "two", pal: { 18: "24304a", 19: "1c2438" } },
     gonbei: { m: "gonbei", w: "nin", sh: "nins", st: "one", pal: {} },
     villager: { m: "man" },
@@ -30346,8 +30378,8 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
   var DET = [
     // per material: detail scale, normal strength, base roughness multiplier, spec, sheen, sss, metal
     [5, 0.5, 0.62, 0.7, 0, 0.45, 0],
-    [5.5, 0.9, 0.95, 0.35, 0.5, 0.12, 0],
-    [4, 0.55, 0.62, 0.7, 0.6, 0.05, 0],
+    [11, 0.8, 0.95, 0.35, 0.5, 0.12, 0],
+    [7, 0.55, 0.62, 0.7, 0.6, 0.05, 0],
     [4, 0.9, 0.72, 0.7, 0, 0, 0],
     [3, 0.35, 0.42, 1, 0, 0, 0],
     [3, 0.45, 0.5, 1, 0, 0, 1],
@@ -30360,17 +30392,18 @@ float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(
   ];
   var charV = `
 #ifndef RIB
-in vec3 position; in vec3 normal; in vec4 color; in vec4 aW; in uvec4 aJ; in uvec4 aM; uniform vec4 uB[${NM * 3}]; uniform vec3 uPal[20];
+in vec3 position; in vec3 normal; in vec4 color; in vec4 aW; in uvec4 aJ; in uvec4 aM; uniform vec4 uB[${NM * 3}]; uniform vec3 uPal[20]; uniform vec3 uTie;
 #else
 in vec3 position; in vec3 normal; in vec4 color; uniform vec3 uRib; uniform float uRibM;
 #endif
-uniform vec4 uLag; out vec3 vP; out vec3 vN; out vec3 vL; out vec3 vBN; out vec4 vC; flat out int vM; 
-void main(){
+uniform vec4 uLag; out vec3 vP; out vec3 vN; out vec3 vL; out vec3 vBN; out vec4 vC; flat out int vM; out vec3 vF; flat out int vK;
+void main(){ vF=vec3(0.); vK=0;
 #ifndef RIB
   ivec4 j=ivec4(aJ)*3; vec4 r0=uB[j.x]*aW.x+uB[j.y]*aW.y+uB[j.z]*aW.z+uB[j.w]*aW.w, r1=uB[j.x+1]*aW.x+uB[j.y+1]*aW.y+uB[j.z+1]*aW.z+uB[j.w+1]*aW.w, r2=uB[j.x+2]*aW.x+uB[j.y+2]*aW.y+uB[j.z+2]*aW.z+uB[j.w+2]*aW.w;
   vec4 q=vec4(position,1.); vec3 p=vec3(dot(r0,q),dot(r1,q),dot(r2,q)); vec3 n=normalize(vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal))); float s=float(aM.z)/255.;
   if(s>0.){ vec3 w=windAt(p); float f=sin(uTime*4.3+position.x*9.+position.y*7.+uB[0].w*3.)*.5+.5; vec3 o=uLag.xyz+vec3(w.x,0.,w.z)*(.05+.05*f); o.y=max(o.y,-.02); p+=o*s*uLag.w; }
   vL=position; vBN=normal; vec3 pc=uPal[int(aM.y)]; vC=vec4(pc*color.rgb*2.,color.a); vM=int(aM.x);
+  if(aM.w==128u||aM.w==130u||aM.w==131u){ vec3 b=floor(color.rgb*255.+.5); vF=vec3((b.r*16.+floor(b.g/16.))/4095.,(mod(b.g,16.)*256.+b.b)/4095.,1.); vC.rgb=pc; vK=1; if(aM.w!=128u){ vK=3; vec3 h=aM.w==130u?uTie-position:vec3(0.,-1.,.12*sign(position.z-uTie.z)); h-=normal*dot(h,normal); vBN=vec3(dot(r0.xyz,h),dot(r1.xyz,h),dot(r2.xyz,h)); vBN/=max(length(vBN),1e-4); } } else if(aM.w==129u){ vF=color.rgb*2.-1.; vK=2; }
 #else
   vec3 p=position,n=normal; vL=vec3(color.rg*2.,0.); vBN=vec3(0.,0.,1.); vC=vec4(uRib*color.b,color.a); vM=int(uRibM);
 #endif
@@ -30380,12 +30413,19 @@ void main(){
 #endif
 }`;
   var arrF = (n2, i) => `float[12](${DET.map((d) => d[i].toFixed(3)).join(",")})`;
-  var charF = `uniform sampler2DArray uDet; uniform vec4 uFx; uniform vec4 uRimC; in vec3 vP; in vec3 vN; in vec3 vL; in vec3 vBN; in vec4 vC; flat in int vM;
+  var charF = `uniform sampler2DArray uDet; uniform sampler2D uFace; in vec3 vF; flat in int vK; uniform vec4 uFx; uniform vec4 uRimC; in vec3 vP; in vec3 vN; in vec3 vL; in vec3 vBN; in vec4 vC; flat in int vM;
 const float DS[12]=${arrF("s", 0)}; const float DN[12]=${arrF("n", 1)}; const float DR[12]=${arrF("r", 2)}; const float DK[12]=${arrF("k", 3)}; const float DH[12]=${arrF("h", 4)}; const float DT[12]=${arrF("t", 5)}; const float DM[12]=${arrF("m", 6)};
-void main(){ vec3 N=normalize(vN); int m=vM; if(!gl_FrontFacing&&m!=11) N=-N; float L=float(m), S=DS[m]; vec3 w=pow(abs(vBN),vec3(4.)); w/=w.x+w.y+w.z+1e-4; vec4 a=texture(uDet,vec3(vL.zy*S,L)),b=texture(uDet,vec3(vL.xz*S,L)),c=texture(uDet,vec3(vL.xy*S,L)); vec4 d=a*w.x+b*w.y+c*w.z;
+void main(){ vec3 N=normalize(vN); int m=vM; if(!gl_FrontFacing&&m!=11) N=-N; float L=float(m), S=DS[m]; vec3 w=pow(abs(vBN),vec3(4.)); w/=w.x+w.y+w.z+1e-4; vec4 d; if(vK==3) d=texture(uDet,vec3(vF.xy*4.,7.)); else if(vK>0) d=vec4(.5); else { vec4 a=texture(uDet,vec3(vL.zy*S,L)),b=texture(uDet,vec3(vL.xz*S,L)),c=texture(uDet,vec3(vL.xy*S,L)); d=a*w.x+b*w.y+c*w.z; if(m==0) d=mix(vec4(.5),d,vec4(.45,.45,.35,1.)); }
   vec3 dx=dFdx(vP),dy=dFdy(vP); float px=length(dx)+length(dy); float fade=smoothstep(.030,.004,px); vec2 t=(d.rg*2.-1.)*DN[m]*(.35+.65*fade); vec3 T=normalize(cross(N,abs(N.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))); vec3 n=normalize(N+T*t.x+cross(N,T)*t.y);
   vec3 alb=vC.rgb*mix(.92,d.b*1.9,.55); float big=texture(uNoise,vL.xy*.9+vL.zx*.37).g; if(m==1||m==2||m==3||m==10) alb*=.84+.34*big;
-  Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.); { float mx=max(col.r,max(col.g,col.b)); if(mx>.9) col*=(.9+1.3*(1.-exp(-(mx-.9)/1.3)))/mx; } // glints stay below what MSAA can smooth
+  Surf s=surf(); s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP);
+  vec3 hT=vec3(0.);
+  if(vK==1){ vec3 f=texture(uFace,vF.xy).rgb*2.; alb=vC.rgb*f; float lip=smoothstep(1.25,1.7,f.r/max(f.g,.05)); s.rough=mix(.50,.36,lip); s.spec=.75; if(fade>.02){ const float E=1./1024.; vec2 g=vec2(texture(uFace,vF.xy+vec2(E,0.)).g,texture(uFace,vF.xy+vec2(0.,E)).g)*2.-f.g; n=nmap(N,vP,vF.xy,clamp(-g*1.6,-.45,.45)*fade); } else n=N; }
+  else if(vK==2){ vec3 e=normalize(vF); float r=e.z>0.?length(e.xy):1.; float an=atan(e.y,e.x), fb=texture(uNoise,vec2(an*.48,r*.35)).g; vec3 wh=mix(vec3(.60,.54,.48),vec3(.46,.20,.15),smoothstep(.55,1.,abs(e.x))*.55); vec3 ir=mix(vec3(.022,.011,.007),vec3(.088,.040,.017),sat(fb*1.1-.12+.30*sat(-e.y/max(r,.01))*smoothstep(.12,.40,r)))*(1.-.75*smoothstep(.33,.43,r)); alb=mix(ir,wh,smoothstep(.415,.465,r)); alb*=smoothstep(.155,.195,r); alb*=1.-.62*smoothstep(.05,.62,e.y); n=N; s.rough=.10; s.spec=1.; s.sss=.25; s.sssc=vec3(1.1,.6,.45); }
+  else if(vK==3){ vec2 hu=vF.xy*4.; alb=vC.rgb*mix(.45,1.55,d.b); hT=normalize(vBN+1e-5); vec3 hb=cross(N,hT); n=normalize(N+hb*(d.r*2.-1.)*.42*(.25+.75*fade)); s.rough=.66; s.spec=.30; s.sss=.10; }
+  s.alb=alb; s.n=n; vec3 col=shade(s,vP,v,1.); { float mx=max(col.r,max(col.g,col.b)); if(mx>.9) col*=(.9+1.3*(1.-exp(-(mx-.9)/1.3)))/mx; } // glints stay below what MSAA can smooth
+  if(vK==3){ vec3 H=normalize(uSunDir+v), H2=normalize(vec3(0.,1.,0.)+v); float q=(d.b-.5)*.55, a=dot(normalize(hT+n*(q+.10)),H), b=dot(normalize(hT+n*(q-.18)),H), c=dot(normalize(hT+n*(q+.06)),H2); float k1=pow(max(0.,1.-a*a),60.), k2=pow(max(0.,1.-b*b),11.), k3=pow(max(0.,1.-c*c),22.); vec3 tint=mix(vec3(1.),alb/max(max(alb.r,alb.g),max(alb.b,.004)),.35); col+=uSunCol*gSh*vC.a*sat(dot(N,uSunDir)*.7+.45)*(k1*.042+k2*.016*tint)+(uSky*.55+uHor*.35)*k3*.075*vC.a*vC.a*(.4+.6*sat(N.y+.4)); }
+  if(vK==2){ vec3 h=normalize(v+normalize(normalize(vec3(uSunDir.x,.35,uSunDir.z))*.55+vec3(0.,.62,0.)+v)); col+=(uSky*.8+uHor*.5+uSunCol*.10)*3.2*pow(max(dot(n,h),0.),1400.)*smoothstep(.2,.6,vC.a+.25); }
   float rim=pow(1.-max(dot(n,v),0.),3.)*sat(n.y*.6+.55); col+=uRimC.rgb*rim*uRimC.w*(.25+alb)*vC.a; col+=(alb+.012)*(uSky*.5+uHor*.35+uSunCol*.035)*uRimC.w*.42*sat(.3+.7*dot(n,v))*vC.a; // figures carry a little light of their own, so they never sink into the shade
 float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.35,.62)*uFx.x*nv*nv*(.25+nv); } if(uFx.z>0.) col+=vec3(1.7,.13,.05)*uFx.z*(.035+nv*nv*nv*1.15); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
   oCol=vec4(fog(col,vP),uFx.y<.98?uFx.y:2.); }`;
@@ -30428,6 +30468,12 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
     return [mixK(ks[1], ks[2], 1 - (1 - t2) * (1 - t2)), 1];
   };
   var CUT = { A: ["atkA", 0, 0.19, 0.3, 0.43], B: ["atkB", 0, 0.17, 0.3, 0.53], C: ["atkC", 0.28, 0.58, 0.72, 1.25], T: ["sdash", 0, 0.25, 0.36, 0.8], H: ["heavy", 1.45, 1.76, 1.9, 2.25], throw: ["throw", 0, 0.3, 0.4, 0.75], punch: ["hook", 0, 0.2, 0.3, 0.6] };
+  function plainTex() {
+    const t2 = new DataTexture(new Uint8Array([188, 188, 188, 255]), 1, 1);
+    t2.colorSpace = SRGBColorSpace;
+    t2.needsUpdate = true;
+    return t2;
+  }
   var Stage = class {
     constructor(eng) {
       this.e = eng;
@@ -30440,6 +30486,37 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       this.free = {};
       this.trailM = null;
       this.t = 0;
+    }
+    // painted skin of one character, fetched when somebody with that face turns up and dropped when nobody wears it any more
+    face(n2) {
+      const F = this.faces || (this.faces = /* @__PURE__ */ new Map());
+      let f = F.get(n2);
+      if (!f) {
+        F.set(n2, f = { u: { value: this.plain || (this.plain = plainTex()) }, n: 0 });
+        if (this.pk.meta.meshes[n2] && this.pk.meta.meshes[n2].fm) f.p = fetch(this.e.base + "faces/" + n2 + ".webp").then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none", ...this.e.q === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {} })).then((im) => {
+          if (f.off) return im.close();
+          const t2 = new Texture(im);
+          t2.colorSpace = SRGBColorSpace;
+          t2.flipY = false;
+          t2.generateMipmaps = true;
+          t2.minFilter = LinearMipmapLinearFilter;
+          t2.anisotropy = this.e.q > 1 ? 4 : 1;
+          t2.needsUpdate = true;
+          f.u.value = f.t = t2;
+        }).catch(() => 0);
+      }
+      f.n++;
+      return f;
+    }
+    freeFaces() {
+      for (const [n2, f] of this.faces || []) if (f.n <= 0) {
+        f.off = 1;
+        if (f.t) {
+          f.t.dispose();
+          f.t.image.close && f.t.image.close();
+        }
+        this.faces.delete(n2);
+      }
     }
     rig(n2) {
       return this.rigs[n2] || (this.rigs[n2] = new Rig(this.cl, this.pk.meta.meshes[n2]));
@@ -30460,7 +30537,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
     mats(u2, rib) {
       const q = this.e.Q.shq;
       const defs = rib ? "#define RIB\n" : "";
-      const uu = Object.assign({}, u2, { uDet: { value: this.det }, uHgt: WU.uHgt });
+      const uu = Object.assign({}, u2, { uDet: { value: this.det }, uTie: u2.uTie || { value: new Vector3(0, 1.6, -0.1) }, uFace: u2.uFace || { value: this.plain || (this.plain = plainTex()) }, uHgt: WU.uHgt });
       return [mat({ v: defs + charV, f: charF, u: uu, shq: q, side: DoubleSide }), depthMat({ v: defs + charV, u: uu, side: DoubleSide })];
     }
     get(id, key) {
@@ -30489,8 +30566,11 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
     }
     clear() {
       for (const id of [...this.act.keys()]) this.drop(id);
+      this.freeFaces();
     }
   };
+  var MOOD = { calm: { jaw: 0, lu: 0.07, ld: 0.05, bi: 0, bo: 0, mo: 0.04 }, warm: { jaw: 0, lu: 0.13, ld: 0.42, bi: 0.18, bo: 0.15, mo: 0.55 }, grim: { jaw: 0, lu: 0.16, ld: 0.28, bi: -0.75, bo: 0.1, mo: -0.18 }, anger: { jaw: 0.05, lu: 0.08, ld: 0.42, bi: -1.15, bo: 0.25, mo: -0.3, blink: 2 }, shout: { jaw: 0.75, lu: 0.02, ld: 0.5, bi: -1.2, bo: 0.3, mo: -0.2, blink: 3 }, shock: { jaw: 0.3, lu: -0.24, ld: -0.1, bi: 0.95, bo: 0.85, mo: -0.1, blink: 2 }, sad: { jaw: 0, lu: 0.26, ld: 0.14, bi: 1, bo: -0.45, mo: -0.42, ep: 0.07 }, doubt: { jaw: 0, lu: 0.12, ld: 0.18, bi: 0.25, bo: 0.75, mo: -0.1 }, think: { jaw: 0, lu: 0.22, ld: 0.1, bi: -0.25, bo: 0.05, mo: -0.06, ep: 0.1 }, pain: { jaw: 0.35, lu: 0.7, ld: 0.75, bi: -0.6, bo: -0.2, mo: 0.12, shut: 1 }, down: { jaw: 0.16, lu: 0.74, ld: 0.25, bi: 0.45, bo: -0.2, mo: -0.25, shut: 1 }, dead: { jaw: 0.24, lu: 0.9, ld: 0, bi: 0.15, bo: -0.1, mo: -0.15, shut: 1 } };
+  var REST = { jaw: 0, lu: 0.07, ld: 0, bi: 0, bo: 0, mo: 0, ey: 0, ep: 0 };
   var pA = new Pose();
   var pB = new Pose();
   var pC = new Pose();
@@ -30532,13 +30612,18 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       if (mp) mp.forEach((h, i) => pal[i] = h);
       for (const k in L.pal || {}) pal[k] = L.pal[k];
       this.palU = { value: pal.map((h) => new Vector3(...lin("#" + h))) };
-      this.u = { uB: { value: this.sk.m }, uPal: this.palU, uLag: { value: this.lag }, uFx: { value: new Vector4(0, 1, 0, L.ghost ? 0.55 : 0) }, uRimC: { value: new Vector4(0.85, 0.92, 1, key === "ren" ? 1.7 : 0.9) } };
+      this.face_ = st.face(L.m);
+      this.fm = st.pk.meta.meshes[L.m].fm;
+      this.fc = { jaw: 0, lu: 0.06, ld: 0, bi: 0, bo: 0, mo: 0, ey: 0, ep: 0 };
+      this.ft = { b: Math.random() * 4 + 1, s: 0, x: 0, y: 0, sx: 0, sy: 0, k: 0 };
+      const fe = this.fm ? this.fm.eye : [0, 1.55, 0.08];
+      this.u = { uFace: this.face_.u, uTie: { value: new Vector3(0, fe[1] + 0.085, fe[2] - 0.165) }, uB: { value: this.sk.m }, uPal: this.palU, uLag: { value: this.lag }, uFx: { value: new Vector4(0, 1, 0, L.ghost ? 0.55 : 0) }, uRimC: { value: new Vector4(0.85, 0.92, 1, key === "ren" ? 1.7 : 0.9) } };
       [this.m, this.md] = st.mats(this.u);
       this.objs = [];
       const bo = this.mesh(st.geo(L.m));
       this.sil = new Sil(st.e, bo[1].geometry, charV, Object.assign({}, this.u, { uHgt: WU.uHgt }));
       if (L.w) this.setWeapon(L.w, L.sh);
-      if (L.scarf) this.scarf = new Ribbon(st, L.scarf, 0.17, 0.92 * (L.sl || 1), 15, 1, L.sl ? 1 : 2);
+      if (L.scarf) this.scarf = new Ribbon(st, L.scarf, 0.17, 0.92 * (L.sl || 1), 15, 1, L.sl ? 1 : 2, this.fm && this.fm.knot, L.sh ? L.sh === "nins" ? 0.62 : 0.78 : 0);
     }
     mesh(g2) {
       const e = this.st.e, a = new Mesh(g2, this.m), d = new Mesh(g2.l2 || g2, this.md);
@@ -30578,6 +30663,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       this.sil.set(r, g2, b, this.u.uFx.value.y > 0.5 ? k : 0);
     }
     dispose() {
+      this.face_.n--;
       this.sil.dispose();
       for (const [a, d] of this.objs) {
         this.st.e.extra.remove(a);
@@ -30610,6 +30696,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
           m[o + r * 4 + 3] = [x, y2 - 0.02, z][r];
         }
       }
+      sk.face(h, this.fm, this.fm && { jaw: 0.35, lu: 0.92, ld: 0.1, bi: 0.3, bo: -0.2, mo: -0.2, ey: 0, ep: 0 });
       this.lag.w = 0.4;
       if (this.wo) this.wo[0].visible = this.wo[1].visible = false;
       if (this.so) this.so[0].visible = this.so[1].visible = false;
@@ -30764,6 +30851,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       }
       this.weapon(dt2, s, v, act ? A2 : up);
       sk.palette();
+      this.facial(dt2, s, lk);
       this.sheath(s);
       const T2 = [-vx * 0.035, abs2(vx) + abs2(vz) > 0.5 ? 0.03 : 0, -vz * 0.035], l = this.lag;
       if (!this.lgv) this.lgv = [0, 0, 0];
@@ -30780,6 +30868,42 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       this.fx(s, dt2);
       this.v = v;
       this.pos = [s.x, s.y, s.z];
+    }
+    // blinking, eyes that lead the head, brows and mouth: s.mood picks an expression, s.talk 0..1 moves the jaw
+    facial(dt2, s, lk) {
+      const h = this.cl.bi.Head, F = this.fm, e = this.st.e;
+      if (!F) return this.sk.face(h);
+      if (e.dist > 15 && !e.near) {
+        return this.sk.face(h, F, REST);
+      }
+      const f = this.fc, t2 = this.ft, M = MOOD[s.mood] || MOOD.calm, d = (k2, v, r) => {
+        f[k2] = dt2 > 0 ? damp(f[k2], v, r, dt2) : v;
+      };
+      t2.b -= dt2;
+      let bl = 0;
+      if (t2.b < 0.17) bl = t2.b > 0.1 ? (0.17 - t2.b) / 0.07 : t2.b > 0.06 ? 1 : max2(0, t2.b / 0.06);
+      if (t2.b <= 0) t2.b = Math.random() < 0.16 ? 0.3 : (1.6 + Math.random() * 4.2) * (M.blink || 1);
+      t2.s -= dt2;
+      if (t2.s <= 0) {
+        t2.s = 0.5 + Math.random() * 2.2;
+        t2.sx = (Math.random() - 0.5) * 0.2;
+        t2.sy = (Math.random() - 0.5) * 0.09;
+      }
+      const rest = s.look != null ? max2(-0.42, min2(0.42, lk - this.look * 0.95)) : 0, k = s.look != null ? 0.35 : 1;
+      t2.x = damp(t2.x, rest + t2.sx * k, 26, dt2);
+      t2.y = damp(t2.y, (M.ep || 0) + t2.sy * k, 26, dt2);
+      f.ey = t2.x;
+      f.ep = t2.y;
+      t2.k += dt2 * (s.talk ? 1 : 0);
+      const T2 = s.talk || 0, sy = T2 * max2(0, 0.42 + 0.36 * sin2(t2.k * 23) + 0.3 * sin2(t2.k * 14.3 + 1) + 0.22 * sin2(t2.k * 37)), pu = T2 * 0.3 * sin2(t2.k * 9.1 + 2);
+      d("jaw", M.jaw + sy * 0.42, T2 ? 26 : 12);
+      d("ld", M.ld, 10);
+      d("bi", M.bi + T2 * 0.25 * sin2(t2.k * 3.1), 9);
+      d("bo", M.bo + T2 * 0.22 * max2(0, sin2(t2.k * 2.3)), 9);
+      d("mo", M.mo + pu, T2 ? 16 : 7);
+      d("lu0", M.lu + max2(0, t2.y) * 0.9, 12);
+      f.lu = f.lu0 + (1.02 - f.lu0) * (M.shut ? 0 : bl);
+      this.sk.face(h, F, f);
     }
     stancePose(o) {
       const cl = this.cl, t2 = this.L.st;
@@ -30974,44 +31098,37 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
     }
   };
   var TS = new Float32Array(6);
-  var CP = [["pelvis", "spine_03", 0.185], ["spine_03", "Head", 0.135], ["thigh_l", "calf_l", 0.115], ["thigh_r", "calf_r", 0.115]];
+  var CP = [["pelvis", "spine_03", 0.168], ["spine_03", "neck_01", 0.15], ["upperarm_l", "upperarm_r", 0.098], ["neck_01", "Head", 0.1], ["thigh_l", "calf_l", 0.108], ["thigh_r", "calf_r", 0.108], ["calf_l", "foot_l", 0.07], ["calf_r", "foot_r", 0.07], ["upperarm_l", "lowerarm_l", 0.068], ["upperarm_r", "lowerarm_r", 0.068]];
   var RC = 7;
+  var CW = new Float32Array((CP.length + 1) * 7);
   var Ribbon = class {
-    constructor(st, col, w, len2, n2, mt, tails) {
+    constructor(st, col, w, len2, n2, mt, tails, knot, sheath) {
       this.st = st;
       this.n = n2;
       this.w = w;
       this.seg = len2 / (n2 - 1);
       this.T = tails;
+      this.kn = knot || [0, 1.47, -0.12];
+      this.sh = sheath;
       const N = n2 * tails;
       this.p = new Float32Array(N * 3);
       this.o = new Float32Array(N * 3);
+      this.cn = new Float32Array(N * 4);
       this.init = false;
-      const g2 = this.g = new BufferGeometry(), V4 = N * RC + 24 * 2;
+      this.a = null;
+      const R = this.R = 2 * n2 - 1, g2 = this.g = new BufferGeometry(), V4 = R * tails * RC;
       this.pos = new BufferAttribute(new Float32Array(V4 * 3), 3);
       this.nor = new BufferAttribute(new Float32Array(V4 * 3), 3);
       this.pos.setUsage(DynamicDrawUsage);
       this.nor.setUsage(DynamicDrawUsage);
       const c = new Uint8Array(V4 * 4), I2 = [];
-      for (let t2 = 0; t2 < tails; t2++) for (let i = 0; i < n2; i++) for (let k = 0; k < RC; k++) {
-        const a = (t2 * n2 + i) * RC + k;
-        c[a * 4] = k * 9;
-        c[a * 4 + 1] = i / n2 * 255;
-        c[a * 4 + 2] = 255 * (k % (RC - 1) ? 1 : 0.86);
-        c[a * 4 + 3] = 235;
-        if (i < n2 - 1 && k < RC - 1) I2.push(a, a + 1, a + RC, a + 1, a + RC + 1, a + RC);
-      }
-      const B2 = N * RC;
-      for (let k = 0; k < 24; k++) {
-        for (const r of [0, 1]) {
-          const a = B2 + k * 2 + r;
-          c[a * 4] = k * 10;
-          c[a * 4 + 1] = r * 40;
-          c[a * 4 + 2] = r ? 225 : 255;
-          c[a * 4 + 3] = r ? 190 : 230;
-        }
-        const j = (k + 1) % 24;
-        I2.push(B2 + k * 2, B2 + k * 2 + 1, B2 + j * 2, B2 + j * 2, B2 + k * 2 + 1, B2 + j * 2 + 1);
+      for (let t2 = 0; t2 < tails; t2++) for (let i = 0; i < R; i++) for (let k = 0; k < RC; k++) {
+        const a = (t2 * R + i) * RC + k;
+        c[a * 4] = 8 + k / (RC - 1) * w * 127;
+        c[a * 4 + 1] = i / R * len2 * 127 + t2 * 90;
+        c[a * 4 + 2] = i === R - 2 ? 178 : k % (RC - 1) ? 255 : 214;
+        c[a * 4 + 3] = 150 + 100 * min2(1, i / 5);
+        if (i < R - 1 && k < RC - 1) I2.push(a, a + 1, a + RC, a + 1, a + RC + 1, a + RC);
       }
       g2.setAttribute("position", this.pos);
       g2.setAttribute("normal", this.nor);
@@ -31036,138 +31153,226 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.){ col*=1.+uFx.x*1.1; col+=vec3(2.6,1.3
       this.m.dispose();
       this.md.dispose();
     }
+    capsules(sk) {
+      const b = sk.rig.bi, pw = sk.pw, K3 = sk.rig.h / 1.74;
+      let c = 0;
+      for (const A2 of CP) {
+        const i = b[A2[0]] * 3, j = b[A2[1]] * 3, o = c++ * 7;
+        for (let k = 0; k < 3; k++) {
+          CW[o + k] = pw[i + k];
+          CW[o + 3 + k] = pw[j + k];
+        }
+        CW[o + 6] = A2[2] * K3;
+      }
+      if (this.sh) {
+        const m = sk.m, H = 33 * 12, o = c++ * 7;
+        for (let k = 0; k < 3; k++) {
+          CW[o + k] = m[H + k * 4 + 3] - m[H + k * 4 + 1] * 0.16;
+          CW[o + 3 + k] = m[H + k * 4 + 3] + m[H + k * 4 + 1] * this.sh;
+        }
+        CW[o + 6] = 0.045;
+      }
+      return c;
+    }
     step(dt2, sk, vx, vz, yaw, jump) {
-      const b = sk.rig.bi, nk = b.neck_01, pw = sk.pw, n2 = this.n, p = this.p, o = this.o, h = min2(0.034, dt2) || 0;
-      const f = [sin2(yaw), cos2(yaw)], r = [f[1], -f[0]];
-      const nx = pw[nk * 3], ny = pw[nk * 3 + 1] + 0.035, nz = pw[nk * 3 + 2];
-      const hdx = pw[b.Head * 3] - nx, hdz = pw[b.Head * 3 + 2] - nz;
-      if (!this.init || jump) {
+      const nk = sk.rig.bi.neck_01 * 12, M = sk.m, K3 = this.kn, n2 = this.n, p = this.p, o = this.o, cn2 = this.cn, T2 = this.T, h = min2(0.034, dt2) || 0;
+      const ax = (j) => M[nk + j * 4] * K3[0] + M[nk + j * 4 + 1] * K3[1] + M[nk + j * 4 + 2] * K3[2] + M[nk + j * 4 + 3], nx = ax(0), ny = ax(1), nz = ax(2);
+      let bx = -M[nk + 2], by = -M[nk + 6], bz = -M[nk + 10], l = hypot2(bx, by, bz) || 1;
+      bx /= l;
+      by /= l;
+      bz /= l;
+      let rx = M[nk], ry = M[nk + 4], rz = M[nk + 8];
+      l = hypot2(rx, ry, rz) || 1;
+      rx /= l;
+      ry /= l;
+      rz /= l;
+      l = hypot2(bx, bz) || 1;
+      const hx = bx / l, hz = bz / l, hd = atan22(hx, hz);
+      if (!this.init || jump || hypot2(nx - this.ax, nz - this.az) > 1.2) {
         this.init = true;
-        for (let t2 = 0; t2 < this.T; t2++) for (let i = 0; i < n2; i++) {
-          const a = (t2 * n2 + i) * 3;
-          p[a] = o[a] = nx - f[0] * (0.1 + i * this.seg * 0.4) + r[0] * (t2 - 0.5) * 0.08;
-          p[a + 1] = o[a + 1] = ny - i * this.seg * 0.8;
-          p[a + 2] = o[a + 2] = nz - f[1] * (0.1 + i * this.seg * 0.4) + r[1] * (t2 - 0.5) * 0.08;
+        for (let t2 = 0; t2 < T2; t2++) for (let i = 0; i < n2; i++) {
+          const a = (t2 * n2 + i) * 3, s = T2 > 1 ? t2 * 2 - 1 : 0;
+          p[a] = o[a] = nx + hx * (0.02 + i * this.seg * 0.3) + rx * s * 0.05;
+          p[a + 1] = o[a + 1] = ny - i * this.seg * 0.92;
+          p[a + 2] = o[a + 2] = nz + hz * (0.02 + i * this.seg * 0.3) + rz * s * 0.05;
+        }
+      } else {
+        const da = wrap(hd - this.hd), mx = nx - this.ax, my = ny - this.ay, mz = nz - this.az;
+        if (abs2(da) > 1e-4 || my || mx || mz) for (let t2 = 0; t2 < T2; t2++) for (let i = 1; i < n2; i++) {
+          const q = i / (n2 - 1), k = 0.92 - 0.5 * q, m = 0.3 * (1 - q) * (1 - q), c = cos2(da * k), s = sin2(da * k);
+          for (const P3 of [p, o]) {
+            const a = (t2 * n2 + i) * 3, X2 = P3[a] - this.ax, Z = P3[a + 2] - this.az;
+            P3[a] = this.ax + X2 * c + Z * s + mx * m;
+            P3[a + 1] += my * m;
+            P3[a + 2] = this.az - X2 * s + Z * c + mz * m;
+          }
         }
       }
-      const W = U.uWind.value, tm = U.uTime.value, W0 = this.st.e.world, sub2 = h > 0.02 ? 2 : 1, hs = h / sub2;
-      for (let q = 0; q < sub2; q++) {
-        for (let t2 = 0; t2 < this.T; t2++) {
-          const sg = this.T > 1 ? t2 * 2 - 1 : 0.6;
-          for (let i = 0; i < n2; i++) {
-            const a = (t2 * n2 + i) * 3;
-            if (i < 1) {
-              p[a] = nx - f[0] * 0.075 + r[0] * sg * 0.035;
-              p[a + 1] = ny - 0.01;
-              p[a + 2] = nz - f[1] * 0.075 + r[1] * sg * 0.035;
-              continue;
-            }
-            const wv = 1 + 0.9 * sin2(tm * 6.1 + i * 0.75 + t2 * 2.1) + 0.5 * sin2(tm * 9.7 + i * 1.3 + t2);
-            const wf = max2(0, W.x * f[0] + W.y * f[1]) * 0.85, wx = W.x - f[0] * wf, wy = W.y - f[1] * wf;
-            const ax = wx * W.z * 5.2 * wv - f[0] * 0.6 + r[0] * sin2(tm * 5.3 + i * 0.6 + t2 * 3) * 2.2, az = wy * W.z * 5.2 * wv - f[1] * 0.6 + r[1] * sin2(tm * 5.3 + i * 0.6 + t2 * 3) * 2.2;
-            const ay = -6.8 + 1.6 * sin2(tm * 7.3 + i * 0.8 + t2);
-            const dr = 0.955;
-            const x = p[a], y2 = p[a + 1], z = p[a + 2];
-            p[a] = x + (x - o[a]) * dr + ax * hs * hs;
-            p[a + 1] = y2 + (y2 - o[a + 1]) * dr + ay * hs * hs;
-            p[a + 2] = z + (z - o[a + 2]) * dr + az * hs * hs;
-            o[a] = x;
-            o[a + 1] = y2;
-            o[a + 2] = z;
-          }
-          for (let it2 = 0; it2 < 5; it2++) for (let i = 1; i < n2; i++) {
-            const a = (t2 * n2 + i) * 3, c = a - 3;
-            let dx = p[a] - p[c], dy = p[a + 1] - p[c + 1], dz = p[a + 2] - p[c + 2];
-            const L = hypot2(dx, dy, dz) || 1e-5, e = (L - this.seg) / L;
-            if (i === 1) {
-              p[a] -= dx * e;
-              p[a + 1] -= dy * e;
-              p[a + 2] -= dz * e;
-            } else {
-              p[a] -= dx * e * 0.5;
-              p[a + 1] -= dy * e * 0.5;
-              p[a + 2] -= dz * e * 0.5;
+      this.ax = nx;
+      this.ay = ny;
+      this.az = nz;
+      this.hd = hd;
+      const nc = this.capsules(sk), sg = this.seg, W = U.uWind.value, tm = U.uTime.value, W0 = this.st.e.world, sub2 = h > 0.02 ? 2 : 1, hs = h / sub2, sp = min2(1, hypot2(vx, vz) / 3);
+      for (let i = 0; i < T2 * n2; i++) cn2[i * 4 + 3] *= Math.exp(-h * 9);
+      const facing = -(W.x * hx + W.y * hz);
+      for (let q = 0; q < sub2; q++) for (let t2 = 0; t2 < T2; t2++) {
+        const s = T2 > 1 ? t2 * 2 - 1 : 0;
+        p[t2 * n2 * 3] = nx + rx * s * 0.018 + bx * 0.012;
+        p[t2 * n2 * 3 + 1] = ny + ry * s * 0.018 - 6e-3;
+        p[t2 * n2 * 3 + 2] = nz + rz * s * 0.018 + bz * 0.012;
+        for (let i = 1; i < n2; i++) {
+          const a = (t2 * n2 + i) * 3, f = i / n2, wv = 1 + 0.8 * sin2(tm * 5.3 + i * 0.62 + t2 * 2.1) + 0.4 * sin2(tm * 8.9 + i * 1.1 + t2), ws = W.z * (facing > 0 ? 2.6 : 4.4) * wv, wb = max2(0, facing) * 0.9, wx = W.x + hx * wb, wz = W.y + hz * wb, fl = (1.1 + 2.2 * sp) * sin2(tm * (4.6 + 4 * sp) - i * 0.72 + t2 * 2.7) * f;
+          const X2 = wx * ws + hx * 0.5 + rx * fl, Z = wz * ws + hz * 0.5 + rz * fl, Y = -7.6 + 1.3 * sin2(tm * 6.1 + i * 0.8 + t2) * (0.35 + sp), x = p[a], y2 = p[a + 1], z = p[a + 2], dr = 0.956;
+          p[a] = x + (x - o[a]) * dr + X2 * hs * hs;
+          p[a + 1] = y2 + (y2 - o[a + 1]) * dr + Y * hs * hs;
+          p[a + 2] = z + (z - o[a + 2]) * dr + Z * hs * hs;
+          o[a] = x;
+          o[a + 1] = y2;
+          o[a + 2] = z;
+        }
+        for (let it2 = 0; it2 < 6; it2++) {
+          for (let i = 1; i < n2; i++) {
+            const a = (t2 * n2 + i) * 3, c = a - 3, dx = p[a] - p[c], dy = p[a + 1] - p[c + 1], dz = p[a + 2] - p[c + 2], L = hypot2(dx, dy, dz) || 1e-5, e = (L - sg) / L, k = i === 1 ? 1 : 0.5;
+            p[a] -= dx * e * k;
+            p[a + 1] -= dy * e * k;
+            p[a + 2] -= dz * e * k;
+            if (i > 1) {
               p[c] += dx * e * 0.5;
               p[c + 1] += dy * e * 0.5;
               p[c + 2] += dz * e * 0.5;
             }
-          }
-          for (let i = 1; i < n2; i++) {
-            const a = (t2 * n2 + i) * 3;
-            for (let c = 0; c < 4; c++) {
-              const A2 = CP[c], k0 = b[A2[0]] * 3, k1 = b[A2[1]] * 3;
-              const ux = pw[k1] - pw[k0], uy = pw[k1 + 1] - pw[k0 + 1], uz = pw[k1 + 2] - pw[k0 + 2], q3 = min2(1, max2(0, ((p[a] - pw[k0]) * ux + (p[a + 1] - pw[k0 + 1]) * uy + (p[a + 2] - pw[k0 + 2]) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
-              const cx = pw[k0] + ux * q3, cy = pw[k0 + 1] + uy * q3, cz = pw[k0 + 2] + uz * q3;
-              const dx = p[a] - cx, dy = p[a + 1] - cy, dz = p[a + 2] - cz, L = hypot2(dx, dy, dz), rad = A2[2] * min2(1, 0.55 + i * 0.16);
-              if (L < rad) {
-                const e = rad / (L || 1e-4);
-                p[a] = cx + dx * e;
-                p[a + 1] = cy + dy * e;
-                p[a + 2] = cz + dz * e;
+            if (i > 1) {
+              const d = a - 6, ux = p[a] - p[d], uy = p[a + 1] - p[d + 1], uz = p[a + 2] - p[d + 2], D2 = hypot2(ux, uy, uz) || 1e-5;
+              if (D2 < sg * 1.55) {
+                const g2 = (D2 - sg * 1.55) / D2 * 0.35;
+                p[a] -= ux * g2;
+                p[a + 1] -= uy * g2;
+                p[a + 2] -= uz * g2;
               }
             }
-            {
-              const fd = (p[a] - nx) * f[0] + (p[a + 2] - nz) * f[1], sd = abs2((p[a] - nx) * r[0] + (p[a + 2] - nz) * r[1]), lim = -0.1 + max2(0, sd - 0.16) * 1.6;
-              if (fd > lim) {
-                const e = (fd - lim) * min2(1, h * 14 / sub2);
-                p[a] -= f[0] * e;
-                p[a + 2] -= f[1] * e;
-              }
-            }
-            const gy = W0.map ? W0.hAt(p[a], p[a + 2]) + 0.03 : 0.03;
-            if (p[a + 1] < gy) p[a + 1] = gy;
           }
+          if (it2 % 2) this.collide(t2, nc, nx, nz, hx, hz, rx, rz, W0);
         }
       }
-      const P3 = this.pos.array, N = this.nor.array;
-      for (let t2 = 0; t2 < this.T; t2++) for (let i = 0; i < n2; i++) {
-        const a = (t2 * n2 + i) * 3, i0 = (t2 * n2 + max2(0, i - 1)) * 3, i1 = (t2 * n2 + min2(n2 - 1, i + 1)) * 3;
-        let tx = p[i1] - p[i0], ty = p[i1 + 1] - p[i0 + 1], tz = p[i1 + 2] - p[i0 + 2];
-        const L = hypot2(tx, ty, tz) || 1;
-        tx /= L;
-        ty /= L;
-        tz /= L;
-        const an2 = 0.5 * sin2(tm * 2.1 + i * 0.5 + t2 * 2) + i * 0.06;
-        let sx = r[0] * cos2(an2) + f[0] * sin2(an2) * 0.6, sy = sin2(an2) * 0.55, sz = r[1] * cos2(an2) + f[1] * sin2(an2) * 0.6;
-        const d = sx * tx + sy * ty + sz * tz;
-        sx -= tx * d;
-        sy -= ty * d;
-        sz -= tz * d;
-        const l2 = hypot2(sx, sy, sz) || 1;
-        const ww = this.w * 0.5 * (i === 0 ? 0.4 : i === 1 ? 0.62 : 0.74 + 0.34 * i / n2);
-        sx /= l2;
-        sy /= l2;
-        sz /= l2;
-        const mx = ty * sz - tz * sy, my = tz * sx - tx * sz, mz = tx * sy - ty * sx, ml = hypot2(mx, my, mz) || 1;
-        const am = ww * (0.13 + 0.1 * (1 - i / n2)), ph = i * 0.42 + t2 * 1.9 + tm * 1.1;
-        for (let k = 0; k < RC; k++) {
-          const u2 = k / (RC - 1) * 2 - 1, v = ((t2 * n2 + i) * RC + k) * 3, cu = am * sin2(u2 * 4.3 + ph) + (1 - u2 * u2) * 0.014, du = (am * 4.3 * cos2(u2 * 4.3 + ph) - u2 * 0.028) / ww, w = u2 * ww * (1 - am * 1.2), e = i === n2 - 1 ? u2 * 0.035 : 0;
-          P3[v] = p[a] + sx * w + mx / ml * cu + tx * e;
-          P3[v + 1] = p[a + 1] + sy * w + my / ml * cu + ty * e;
-          P3[v + 2] = p[a + 2] + sz * w + mz / ml * cu + tz * e;
-          N[v] = mx / ml - sx * du;
-          N[v + 1] = my / ml - sy * du;
-          N[v + 2] = mz / ml - sz * du;
+      if (T2 > 1) for (let i = 2; i < n2; i++) {
+        const a = i * 3, c = (n2 + i) * 3;
+        let dx = p[c] - p[a], dy = p[c + 1] - p[a + 1], dz = p[c + 2] - p[a + 2];
+        const L = hypot2(dx, dy, dz), m = 0.035 + 0.045 * min2(1, i / 5);
+        if (L < m) {
+          if (L < 4e-3) {
+            dx = rx * 0.01;
+            dy = 0;
+            dz = rz * 0.01;
+          }
+          const e = (m - L) / (L || 0.01) * 0.25;
+          p[a] -= dx * e;
+          p[a + 2] -= dz * e;
+          p[c] += dx * e;
+          p[c + 2] += dz * e;
         }
       }
-      const B2 = n2 * this.T * RC;
-      for (let k = 0; k < 24; k++) {
-        const an2 = k / 24 * PI2 * 2, c = cos2(an2), s = sin2(an2);
-        const wx = r[0] * s + f[0] * c, wz = r[1] * s + f[1] * c;
-        const R = 0.088 + 0.012 * sin2(k * 2.6), fr = max2(0, c);
-        for (const j of [0, 1]) {
-          const v = (B2 + k * 2 + j) * 3;
-          const y2 = ny + (j ? -0.052 - 0.035 * fr : 0.04 - 0.012 * fr) + 6e-3 * sin2(k * 3.1 + j);
-          const rr = R * (j ? 1.16 + 0.12 * fr : 0.92);
-          P3[v] = nx + hdx * (j ? 0 : 0.35) + wx * rr + f[0] * 0.012;
-          P3[v + 1] = y2;
-          P3[v + 2] = nz + hdz * (j ? 0 : 0.35) + wz * rr + f[1] * 0.012;
-          N[v] = wx;
-          N[v + 1] = j ? -0.25 : 0.45;
-          N[v + 2] = wz;
-        }
-      }
+      this.skin(rx, ry, rz, bx, by, bz, tm);
       this.pos.needsUpdate = this.nor.needsUpdate = true;
+    }
+    collide(t2, nc, nx, nz, hx, hz, rx, rz, W0) {
+      const p = this.p, n2 = this.n, cn2 = this.cn;
+      for (let i = 1; i < n2; i++) {
+        const a = (t2 * n2 + i) * 3, N = (t2 * n2 + i) * 4;
+        for (let c = 0; c < nc; c++) {
+          const k = c * 7, ux = CW[k + 3] - CW[k], uy = CW[k + 4] - CW[k + 1], uz = CW[k + 5] - CW[k + 2], q = min2(1, max2(0, ((p[a] - CW[k]) * ux + (p[a + 1] - CW[k + 1]) * uy + (p[a + 2] - CW[k + 2]) * uz) / (ux * ux + uy * uy + uz * uz || 1))), dx = p[a] - CW[k] - ux * q, dy = p[a + 1] - CW[k + 1] - uy * q, dz = p[a + 2] - CW[k + 2] - uz * q, L = hypot2(dx, dy, dz) || 1e-4, r = CW[k + 6] * (c < 4 ? min2(1, 0.62 + i * 0.13) : 1) + 0.012;
+          if (L < r + 0.05) {
+            const w = L < r ? 1 : 1 - (L - r) / 0.05;
+            if (w > cn2[N + 3]) {
+              cn2[N] = dx / L;
+              cn2[N + 1] = dy / L;
+              cn2[N + 2] = dz / L;
+              cn2[N + 3] = w;
+            }
+            if (L < r) {
+              const e = r / L - 1;
+              p[a] += dx * e;
+              p[a + 1] += dy * e;
+              p[a + 2] += dz * e;
+            }
+          }
+        }
+        const fd = -(p[a] - nx) * hx - (p[a + 2] - nz) * hz, sd = abs2((p[a] - nx) * rx + (p[a + 2] - nz) * rz), lim = -0.01 + max2(0, sd - 0.2) * 1.2;
+        if (fd > lim) {
+          const e = (fd - lim) * 0.34;
+          p[a] += hx * e;
+          p[a + 2] += hz * e;
+        }
+        const gy = W0.map ? W0.hAt(p[a], p[a + 2]) + 0.025 : 0.025;
+        if (p[a + 1] < gy) {
+          p[a + 1] = gy;
+          cn2[N] = 0;
+          cn2[N + 1] = 1;
+          cn2[N + 2] = 0;
+          cn2[N + 3] = 1;
+        }
+      }
+    }
+    // a smooth strip through the points; its width turns with the flutter in the air and lies along the body where it touches
+    skin(rx, ry, rz, bx, by, bz, tm) {
+      const p = this.p, n2 = this.n, R = this.R, P3 = this.pos.array, N = this.nor.array, cn2 = this.cn;
+      for (let t2 = 0; t2 < this.T; t2++) {
+        const at = (i, k) => p[(t2 * n2 + (i < 0 ? 0 : i >= n2 ? n2 - 1 : i)) * 3 + k];
+        let qx = 0, qy = 0, qz = 0;
+        for (let j = 0; j < R; j++) {
+          const i = j >> 1, half = j & 1, i1 = half ? i + 1 : i, x = half ? (9 * (at(i, 0) + at(i + 1, 0)) - at(i - 1, 0) - at(i + 2, 0)) / 16 : at(i, 0), y2 = half ? (9 * (at(i, 1) + at(i + 1, 1)) - at(i - 1, 1) - at(i + 2, 1)) / 16 : at(i, 1), z = half ? (9 * (at(i, 2) + at(i + 1, 2)) - at(i - 1, 2) - at(i + 2, 2)) / 16 : at(i, 2);
+          const ia = half ? i : i - 1, ib = i + 1;
+          let tx = at(ib, 0) - at(ia, 0), ty = at(ib, 1) - at(ia, 1), tz = at(ib, 2) - at(ia, 2), L = hypot2(tx, ty, tz) || 1;
+          tx /= L;
+          ty /= L;
+          tz /= L;
+          const s = j / 2, an2 = 0.55 * sin2(tm * 2.1 + s * 0.5 + t2 * 2) + s * 0.05;
+          const A2 = (t2 * n2 + i) * 4, B2 = (t2 * n2 + i1) * 4, w0 = cn2[A2 + 3], w1 = cn2[B2 + 3], cw = min2(1, (w0 + w1) * 0.5), gx = cn2[A2] * w0 + cn2[B2] * w1, gy = cn2[A2 + 1] * w0 + cn2[B2 + 1] * w1, gz = cn2[A2 + 2] * w0 + cn2[B2 + 2] * w1;
+          const ca = cos2(an2), sa = sin2(an2) * 0.6;
+          let sx = rx * ca + bx * sa, sy = ry * ca + sin2(an2) * 0.5, sz = rz * ca + bz * sa;
+          if (cw > 0.02) {
+            let ex = ty * gz - tz * gy, ey = tz * gx - tx * gz, ez = tx * gy - ty * gx;
+            const l = hypot2(ex, ey, ez);
+            if (l > 1e-4) {
+              const g2 = (ex * sx + ey * sy + ez * sz < 0 ? -1 : 1) / l * cw;
+              sx = sx * (1 - cw) + ex * g2;
+              sy = sy * (1 - cw) + ey * g2;
+              sz = sz * (1 - cw) + ez * g2;
+            }
+          }
+          if (j) {
+            sx = sx * 0.55 + qx * 0.45;
+            sy = sy * 0.55 + qy * 0.45;
+            sz = sz * 0.55 + qz * 0.45;
+          }
+          const d = sx * tx + sy * ty + sz * tz;
+          sx -= tx * d;
+          sy -= ty * d;
+          sz -= tz * d;
+          L = hypot2(sx, sy, sz) || 1;
+          sx /= L;
+          sy /= L;
+          sz /= L;
+          qx = sx;
+          qy = sy;
+          qz = sz;
+          let mx = ty * sz - tz * sy, my = tz * sx - tx * sz, mz = tx * sy - ty * sx;
+          if (mx * gx + my * gy + mz * gz < 0) {
+            mx = -mx;
+            my = -my;
+            mz = -mz;
+          }
+          const u0 = min2(1, s / 3), ww = this.w * 0.5 * (0.34 + 0.46 * u0 * (2 - u0) + 0.26 * s / n2), am = ww * (0.2 - 0.09 * s / n2) * (1 - 0.55 * cw), ph = s * 0.42 + t2 * 1.9 + tm * 1.1, lift = 8e-3 + 0.01 * cw;
+          for (let k = 0; k < RC; k++) {
+            const u2 = k / (RC - 1) * 2 - 1, v = ((t2 * R + j) * RC + k) * 3, cu = am * sin2(u2 * 4.3 + ph) + lift, du = am * 4.3 * cos2(u2 * 4.3 + ph) / ww, q = u2 * ww * (1 - am / ww * 0.8), e = j === R - 1 ? u2 * 0.022 : 0;
+            P3[v] = x + sx * q + mx * cu + tx * e;
+            P3[v + 1] = y2 + sy * q + my * cu + ty * e;
+            P3[v + 2] = z + sz * q + mz * cu + tz * e;
+            N[v] = mx - sx * du;
+            N[v + 1] = my - sy * du;
+            N[v + 2] = mz - sz * du;
+          }
+        }
+      }
     }
   };
   var trV = `in vec3 position; in vec4 color; out vec4 vC; void main(){ vC=color; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
@@ -32734,6 +32939,12 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         p.poseT = 0;
       }
     }
+    {
+      const D2 = talker();
+      s.mood = p.state === "dead" ? "dead" : p.state === "hurt" || p.state === "stagger" ? "pain" : p.state === "deathblow" ? "shout" : p.state === "cast" ? "think" : armed ? p.state === "attack" || p.state === "spin" ? "anger" : "grim" : "calm";
+      if (D2 && D2.name === "Ren") says(s, D2, "ren");
+      else if (D2 && D2.name && S3.cv) s.mood = D2.mood === "sad" ? "sad" : D2.mood === "shock" ? "doubt" : "calm";
+    }
     if (p.state === "normal" && !p.poseT) {
       const D2 = talker();
       if (D2 && D2.name === "Ren" && !D2.think) {
@@ -32831,6 +33042,27 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     }
     return S3.spk = near;
   }
+  var TEMPER = { ren: "calm", yuki: "calm", yuki_mask: "grim", sota: "calm", gonbei: "warm", woman: "warm", innkeep: "warm", oldwoman: "warm", merchant: "warm", child: "warm", priest: "calm", smith: "calm", monk_npc: "calm", gensai: "grim", magistrate: "grim", crow2: "grim", samurai: "grim", ashigaru: "grim", gate_guard: "grim", bandit: "grim", tozo: "anger", hanzaki: "anger" };
+  var HARD = { gensai: 1, magistrate: 1, crow: 1, crow2: 1, samurai: 1, oda_officer: 1, ashigaru: 1, gate_guard: 1, gunner: 1, bandit: 1, looter: 1, tozo: 1, ronin: 1, monk: 1, hanzaki: 1 };
+  function mood(D2, spr) {
+    if (D2.mk === D2.pi && D2.ms === spr) return D2.mood;
+    D2.mk = D2.pi;
+    D2.ms = spr;
+    const x = (D2.pages[D2.pi] || []).join(" "), hard = HARD[spr];
+    let m = TEMPER[spr] || "calm";
+    if (/[A-Z]{4,}[^a-z]*!|!!/.test(x)) m = "shout";
+    else if (/!/.test(x)) m = hard ? "anger" : /\b(thank|good|ha|welcome|glad|look)\b/i.test(x) ? "warm" : "shock";
+    else if (/\b(dead|died|buried|grave|graves|ashes|burned|cried|weep|tears|sorry|forgive|alone|lost|mother|father|goodbye|last time|too late)\b/i.test(x)) m = hard ? "grim" : "sad";
+    else if (/\b(kill|blood|traitor|coward|liar|fool|knife|blade)\b/i.test(x)) m = "grim";
+    else if (/\b(ha|heh|laugh|laughed|smile|joke|thank you|thanks|welcome|friend|rice|sake|supper|lucky)\b/i.test(x)) m = hard ? "doubt" : "warm";
+    else if (/\?\s*$/.test(x)) m = "doubt";
+    else if (/…|\.\.\./.test(x) || D2.think) m = "think";
+    return D2.mood = m;
+  }
+  var says = (s, D2, spr) => {
+    s.mood = mood(D2, spr);
+    s.talk = D2.think || D2.ch >= D2.total() ? 0 : 1;
+  };
   var CROWS = { village: [[12, 9, 6.5, 6, 2]], forest: [[22, 6, 7, 6.5, 2], [10, 13, 7.5, 6, 1]], town: [[33, 6, 7.5, 6, 2]], pass: [[12, 24, 6.5, 6, 2], [26, 13, 7.5, 7, 2]], fortress: [[14, 24, 6, 5.5, 3], [22, 26, 7.5, 7, 2]], castle: [[14, 35, 6, 6, 3]] };
   var GEST = { ren: ["talk", 0, "no", 0, "interact"], yuki: ["no", "talk", 0, "interact"], yuki_mask: [0, "no", 0, "talk"], gensai: ["arms", "no", "arms", "lantern", "no"], sota: ["no", 0, "no"], magistrate: ["no", "interact", 0], priest: ["formal2", "no", "interact"], informant: ["arms", "no", "arms", "lantern"], merchant: ["talk", "interact", "arms"], crow2: ["arms", "no"], samurai: ["arms", "no"], gonbei: ["no", "talk", 0, "no"], "": ["talk", "no", 0, "interact", "talk"] };
   var ONCE = { interact: 1, lantern: 1, no: 0.8 };
@@ -32895,7 +33127,11 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       const lst = IDLES[n2.spr] || ["idle"], h = hash(n2.x0, n2.y0);
       s.idle = lst[floor2(h * lst.length)];
       s.idleR = 0.7 + h * 0.3;
+      s.mood = n2 === near && D2 ? null : TEMPER[n2.spr];
+      if (n2 === near && D2) says(s, D2, n2.spr);
       if (n2.spr === "dead" || n2.pose === "dead") {
+        s.mood = "dead";
+        s.talk = 0;
         s.act = { k: "lie", c: h < 0.5 ? "death1" : "death2", t: 9 };
         if (h >= 0.5) s.act.t = 0.83;
       } else if (n2.pose === "sit") {
@@ -32931,6 +33167,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       s.st = "relax";
       s.out = !(LOOK[D2.por] || {}).sh;
       s.idle = (IDLES[D2.por] || ["idle"])[0];
+      says(s, D2, D2.por);
       const q = gesture(D2, D2.por, 1);
       if (q) s.act = q;
       s.pitch = nodding(D2);
@@ -32980,10 +33217,12 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         if (k < 0.75) s.trail = ["#6a3a58", "#e090b8", "#fff0f8"];
       }
       m.at = c.atkT;
+      s.mood = c.down ? "pain" : cb ? "grim" : TEMPER[c.spr];
       if (c.down) s.act = { k: "down", c: "kneel", t: min5(2.4, 0.4 + c.t), nol: 1 };
       else if (S3.spk === c) {
         const D2 = talker();
         if (D2) {
+          says(s, D2, c.spr);
           s.yaw = atan23(G.pl.x - c.x, G.pl.y - c.y);
           const q = gesture(D2, c.spr, 1);
           if (q) s.act = q;
@@ -33038,6 +33277,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       const tr = e.perilous ? PER : RED, AB = "AB"[m.n % 2];
       const near = hypot5(e.x - G.pl.x, e.y - G.pl.y);
       if (near < 130 && cb) s.look = atan23(G.pl.x - e.x, G.pl.y - e.y);
+      s.mood = e.dead ? "dead" : e.state === "hurt" || e.state === "stagger" || e.state === "broken" || e.state === "executed" || e.st.stun > 0 ? "pain" : u2 >= 1 && u2 < 2.2 ? "shout" : cb ? "anger" : "calm";
       if (e.dead) {
         if (!m.dk) {
           m.dk = Math.random() < 0.6 ? "death1" : "death2";

@@ -1,3 +1,4 @@
+import os
 """Parametric garments lofted around the body, draped with Blender's cloth solver. y-up metres, +z = front, +x = left."""
 import bpy, numpy as np, math
 from mathutils.bvhtree import BVHTree
@@ -78,7 +79,17 @@ def path(ctrl, m):
     c = np.array(ctrl, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
     return PchipInterpolator(d, c)(np.linspace(0, d[-1], m)), np.linspace(0, 1, m)
 
-def cloth(o, colliders, pin=None, frames=40, quality=6, mass=0.25, tension=18, bending=0.6, shrink=0.0, self_col=False, wind=None, dist=0.006):
+CLOTH_CACHE = os.environ.get('KG_CLOTH')      # folder: reuse a finished drape while body and cut stay the same
+def cloth(ob, colliders, pin=None, **kw):
+    if not CLOTH_CACHE: return cloth_(ob, colliders, pin, **kw)
+    import hashlib; h = hashlib.sha1(repr(sorted(kw.items())).encode()); top = max(v.co.y for v in colliders[0].data.vertices)
+    for o in [ob] + list(colliders): P = np.zeros(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', P); P = P.reshape(-1, 3); h.update(np.round(np.where(P[:, 1:2] < top * .865, P, 0), 5).tobytes())
+    if pin is not None: h.update(np.round(np.asarray(pin, float), 4).tobytes())
+    f = f'{CLOTH_CACHE}/{h.hexdigest()}.npy'
+    if os.path.exists(f):
+        V = np.load(f); ob.data.vertices.foreach_set('co', V.astype(np.float32).ravel()); ob.data.update(); return V
+    V = cloth_(ob, colliders, pin, **kw); os.makedirs(CLOTH_CACHE, exist_ok=True); np.save(f, V); return V
+def cloth_(o, colliders, pin=None, frames=40, quality=6, mass=0.25, tension=18, bending=0.6, shrink=0.0, self_col=False, wind=None, dist=0.006):
     for c in colliders:
         if not any(md.type == 'COLLISION' for md in c.modifiers):
             md = c.modifiers.new('col', 'COLLISION'); c.collision.thickness_outer = dist; c.collision.cloth_friction = 12

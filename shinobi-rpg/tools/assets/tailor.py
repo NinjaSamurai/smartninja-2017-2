@@ -139,11 +139,11 @@ class Char:
 
     # ---- final assembly
     def finish(s, aorays=40, aodist=0.35, body_ao_only=False):
-        out = dict(P=[], N=[], C=[], M=[], W=[], J=[], I=[]); k = 0; lo = []
+        out = dict(P=[], N=[], C=[], L=[], M=[], W=[], J=[], I=[]); k = 0; lo = []
         for p in s.parts:
             V, T = decimate(p.V, p.F, p.budget) if p.budget else (p.V, tri(p.F))
             hb = bvh_of(p.V, p.F); HN = vnormals(p.V, p.F)
-            N = vnormals(V, T)
+            N = vnormals(V, T) if getattr(p, 'N', None) is None else p.N
             if not p.hard and p.budget:
                 N2 = interp(hb, p.V, p.F, HN, V); N2 /= np.linalg.norm(N2, axis=1, keepdims=True) + 1e-9; N = np.where((N2 * N).sum(1, keepdims=True) > 0.2, N2, N)
             W = interp(hb, p.V, p.F, p.W, V) if p.W is not None else s.bodyW(V)
@@ -164,14 +164,19 @@ class Char:
             c = p.tint(V, N) if callable(p.tint) else np.tile(np.array(p.tint if p.tint is not None else (1, 1, 1), float), (len(V), 1))
             Q, J = skel.top4(W)
             mm = np.c_[np.full(len(V), MAT[p.mat]), np.full(len(V), p.slot), np.clip(sw * 255, 0, 255), np.full(len(V), 255 if p.two else 0)]
-            nT = T
-            out['P'].append(V); out['N'].append(N); out['C'].append(np.c_[c * 0.5, ao]); out['M'].append(mm); out['W'].append(Q); out['J'].append(J); out['I'].append(nT + k); k += len(V)
+            nT = T; uv = getattr(p, 'UV', None); fc = uv is not None; hr = getattr(p, 'hair', False)
+            if fc: uv = uv(V) if callable(uv) else uv; mm[:, 3] = (131 if getattr(p, 'hang', False) else 130) if hr else 128
+            if p.name == 'eye': mm[:, 3] = 129
+            out['P'].append(V); out['N'].append(N); out['L'].append((uv[:, [0, 0, 0]] * 0 + .5 if hr else np.c_[uv, uv[:, :1] * 0 + .5]) if fc else np.clip(c * .5, 0, 1)); out['C'].append(np.c_[pack_uv(uv) if fc else c * 0.5, ao]); out['M'].append(mm); out['W'].append(Q); out['J'].append(J); out['I'].append(nT + k); k += len(V)
         return {a: np.concatenate(b) for a, b in out.items()}
     def write(s, pk, name, **kw):
         d = s.finish(**kw); inv = np.linalg.inv(s.bind)
         pk.mesh(name, d['P'], d['I'], N=d['N'], C=d['C'], W=d['W'], J=d['J'], M=d['M'], extra={'inv': [round(float(x), 6) for x in inv.transpose(0, 2, 1).reshape(-1)], 'height': float(s.B.H), 'leg': float(s.B.j('pelvis')[1])})
         print(name, 'verts', len(d['P']), 'tris', len(d['I'])); return d
 
+def pack_uv(U):
+    """two 12-bit texture coordinates in the three colour bytes"""
+    q = np.clip(np.round(U * 4095), 0, 4095).astype(int); return np.stack([q[:, 0] >> 4, (q[:, 0] & 15) << 4 | q[:, 1] >> 8, q[:, 1] & 255], 1) / 255.
 def boundary(F, n):
     from collections import Counter
     c = Counter()

@@ -1,5 +1,6 @@
 """Wardrobe pieces for Sengoku-era characters."""
 from tailor import *
+import faces
 V3 = lambda *a: np.array(a, float)
 def lerp(a, b, t): return a + (b - a) * t
 def dirt(lo=0.62, y0=0.0, y1=0.5, base=1.0):
@@ -8,9 +9,23 @@ def dirt(lo=0.62, y0=0.0, y1=0.5, base=1.0):
         t = smoothstep(y0, y1, V[:, 1] + 0.05 * np.sin(V[:, 0] * 31) * np.sin(V[:, 2] * 27)); k = (lo + (1 - lo) * t)[:, None] * base; return np.repeat(k, 3, 1) * np.where(t[:, None] < 1, 1 + (1 - t[:, None]) * np.array([[.10, .02, -.08]]), 1)
     return f
 
+HU, HV = .28, 1.4        # metres covered by the packed hair coordinates (across, along)
+def strand(c, rad, n, up, flat, rs, cap=False):
+    """one tapered lock along c: vertices, faces and hair coordinates (u across the lock in metres, v along it)"""
+    c = np.asarray(c, float); V, F = sweep(c, rad, n, up=up, flat=flat, cap=cap); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; tri_ = np.abs(2 * np.arange(n) / n - 1); r = np.max(rad); o = rs.uniform(0, .9 - 2 * r / HU); v0 = rs.uniform(0, .5)
+    return V, F, np.array([(o + 2 * r * tri_[k] / HU, v0 + L[i] / HV) for i in range(len(c)) for k in range(n)])
 class Kit(Char):
+    def addhair(s, L, slot, name, bone='Head', W=None, sway=None):
+        V, F = merge(*[(v, f) for v, f, _ in L]); p = Part(V, F, 'hair', slot, W=W, two=True, name=name, sway=sway); p.UV = np.concatenate([u for _, _, u in L]); p.hair = True; p.hang = name not in ('lock', 'bun2', 'wing')
+        if W is None: p.W = np.zeros((len(V), len(BN))); p.W[:, bi[bone]] = 1
+        s.parts.append(p); return p
+    def polar(s, th=math.pi, h=.80):
+        """hair coordinates of a scalp combed towards the point (th, h)"""
+        c = s.hc(); t = s.onscalp(th, h, 0) - c; t /= np.linalg.norm(t); e1 = np.cross(t, [1., 0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(t, e1)
+        def f(V): d = V - c; d = d / np.linalg.norm(d, axis=1, keepdims=True); a = np.abs(np.arctan2(d @ e2, d @ e1)) / math.pi; return np.c_[np.clip(a * .98, 0, .99), np.arccos(np.clip(d @ t, -1, 1)) * .10 / HV]
+        return f
     # ------------------------------------------------ skin
-    def skin(s, hands=True, head=True, forearm=False, feet=False, shins=False, torso=False, arms=False, chest=True, slot=0, budget=2600, cap=None):
+    def skin(s, hands=True, head=True, forearm=False, feet=False, shins=False, torso=False, arms=False, chest=True, slot=0, budget=2600, cap=None, fbudget=6400):
         B = s.B; y = B.V[:, 1]; k = np.zeros(len(B.V), bool); ch = B.H - 0.232 * B.H / 1.74
         if head: k |= (s.wHead + s.wNeck > 0.45) | ((y > s.yN - 0.05) & (s.arm < 0.4) & (np.hypot(B.V[:, 0], B.V[:, 2]) < 0.13))
         if hands: k |= (s.tArm > 0.90) & (s.arm > .5)
@@ -21,34 +36,40 @@ class Kit(Char):
         if feet: k |= s.tLeg > 0.93
         if shins: k |= s.tLeg > 0.48
         if cap: thc = np.abs(np.arctan2(B.V[:, 0], B.V[:, 2] - B.j('head')[2] - .012)); k &= ~((y - ch) / (B.H - ch) > cap - .30 * smoothstep(.9, 1.9, thc))      # the helmet hides the crown: leave it out, so nothing can poke through
-        u, F = s.region(k); V = B.V[u]
+        hd, mb, sk = faces.topo(); on = lambda ids: [q for q in ids if all(k[i] for i in B.F[q])]; face = on(hd) if head else []; out = set(hd) | set(mb) | set(sk) if head else set()
+        Fk = [f for q, f in enumerate(B.F) if q not in out and all(k[i] for i in f)]; u = np.array(sorted({i for f in Fk for i in f}), int); m = {a: j for j, a in enumerate(u)}; F = [tuple(m[i] for i in f) for f in Fk]; V = B.V[u]
         def tint(V, N):
-            c = np.ones((len(V), 3)); h = (V[:, 1] - ch) / (B.H - ch); fr = V[:, 2] > B.j('head')[2] + 0.05
-            lw = np.exp(-(V[:, 0] / .021) ** 2 * 1.2 - ((h - .197) / .026) ** 2) * fr; c *= 1 - lw[:, None] * np.array([[.10, .30, .30]])
-            cheek = np.exp(-((np.abs(V[:, 0]) - 0.042) ** 2 + (V[:, 1] - lerp(ch, B.H, .36)) ** 2) / 0.0007) * fr; c *= 1 - cheek[:, None] * np.array([[0.0, .10, .12]])
-            kn = (s.B.H * 0.3 < V[:, 1]) & (np.abs(V[:, 0]) > 0.4); c[kn] *= (1, .95, .92); return c
-        W = laplace(s.A[u], edges(F), 0)
-        p = Part(V, F, 'skin', slot, budget, tint, W, name='skin'); s.parts.append(p)
-        if head: s.eyes()
+            c = np.ones((len(V), 3)); kn = (s.B.H * 0.3 < V[:, 1]) & (np.abs(V[:, 0]) > 0.4); c[kn] *= (1, .95, .92); return c
+        p = Part(V, F, 'skin', slot, budget - (900 if head else 0), tint, s.A[u], name='skin'); s.parts.append(p); s.shaved = getattr(s, 'shaved', False)
+        if head:
+            FW, _ = faces.fbones(s); V, U, src, T = faces.welded(s, face); N = s.N[src]; V, U, src, T, N = faces.reduce(V, U, src, T, N, FW[src], fbudget)
+            q = Part(V, T, 'skin', slot, None, None, FW[src], name='face'); q.UV, q.N = U, N; s.parts.append(q)
+            for ids, nm, c in ((on(mb), 'mouth', (.34, .10, .09)), (on(sk), 'socket', (.96, .74, .68))):
+                fs = [B.F[i] for i in ids]
+                if fs: u = sorted({i for f in fs for i in f}); m = {a: j for j, a in enumerate(u)}; s.parts.append(Part(B.V[u], [tuple(m[i] for i in f) for f in fs], 'skin', slot, None, c, FW[u], name=nm))
+            s.eyes()
         return p
-    def eyes(s, iris=(.12, .07, .045)):
-        _, _, F, _, G = mh.base()
+    def eyes(s):
+        """eyeballs (the colour carries the position on the ball, the shader paints white, iris and pupil), lashes and teeth"""
+        FW, _ = faces.fbones(s); male = s.male; k = s.B.k
         for q in 'lr':
-            fs = [f for f, g in zip(F, G) if g == f'helper-{q}-eye']; u = sorted({i for f in fs for i in f}); m = {a: k for k, a in enumerate(u)}; V = s.B.Vall[u]; c = (V.max(0) + V.min(0)) / 2; r = (V[:, 0].max() - V[:, 0].min()) / 2
-            V, F2 = subdivide(V, [tuple(m[i] for i in f) for f in fs], 1); V = c + (V - c) * 1.035 + V3(0, 0, .0016)
-            def tint(P, N, c=c, r=r):
-                d = np.hypot(P[:, 0] - c[0], P[:, 1] - c[1]) / r; o = np.tile([1.5, 1.45, 1.4], (len(P), 1)); f = P[:, 2] > c[2]; o[f & (d < .62)] = np.array(iris) * 1.6; o[f & (d < .28)] = .02; return o
-            s.add(V, F2, 'eye', 0, 'Head', tint=tint, name='eye'); sg = 1 if c[0] > 0 else -1       # lash line on the upper lid
-            pts = []
-            for a in np.linspace(-1.05, 1.12, 9): x = c[0] + sg * math.sin(a) * r * 1.04; h = s.body_bvh.ray_cast(Vector((x, c[1] + r * (.40 * math.cos(a * 1.25) + .02 + .05 * a), .4)), Vector((0, 0, -1)), .6); pts.append(np.array(h[0]) + V3(0, 0, .0008) if h[0] is not None else c + V3(x - c[0], r * .4, r))
-            LV, LF = sweep(pts, [.0004, .0011, .0016, .0018, .0019, .0019, .0018, .0014, .0005], 5, up=[0, 0, 1], flat=.6); s.add(LV, LF, 'eye', 10, 'Head', tint=(.10, .08, .08), name='lash')
-    def brows(s, slot, w=0.0065, angle=0.15, y=0.605, thick=1.0, length=.034):
-        B = s.B; ch = B.H - 0.232 * B.H / 1.74
-        for q in (1, -1):
-            pts = []
-            for i in range(7):
-                t = i / 6; x = q * (0.013 + length * t); yy = lerp(ch, B.H, y) + 0.006 * math.sin(t * 2.4) + angle * 0.02 * (t - .5); h = s.body_bvh.ray_cast(Vector((x, yy, 0.4)), Vector((0, 0, -1)), 0.6); pts.append(np.array(h[0]) + V3(0, 0, 0.0012))
-            V, F = sweep(pts, [w * thick * f for f in (.55, .9, 1, .95, .8, .55, .2)], 6, flat=0.35, up=[0, 0, 1]); s.add(V, F, 'hair', slot, 'Head', name='brow')
+            c, r = s.EC[q], s.EC['r' + q] * 1.05; an = np.radians([0, 7, 14, 21, 27, 33, 42, 54, 68, 84, 100]); n = 18; V, C, F = [], [], []
+            for a in an:
+                bulge = 1 + .055 * max(0, 1 - (a / math.radians(31)) ** 2)
+                for j in range(n): t = j / n * TAU; d = V3(math.sin(a) * math.cos(t), math.sin(a) * math.sin(t), math.cos(a)); V.append(c + V3(0, 0, -.05 * r) + d * r * bulge); C.append([1 + d[0], 1 + d[1], 1 + d[2] * .999])
+            for i in range(len(an) - 1):
+                for j in range(n): F.append((i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n))
+            W = np.zeros((len(V), faces.NBF)); W[:, faces.FB['eyeL' if q == 'l' else 'eyeR']] = 1; C = np.array(C); p = Part(np.array(V), F, 'eye', 0, None, lambda P, N, C=C: C, W, name='eye'); s.parts.append(p); vf = []; ws = []
+            for up, num, ln, wd in ((True, 17, 1.0 if not male else .62, .00062 if not male else .0005), (False, 9, .62 if not male else .0, .0004)):
+                if not ln: continue
+                L = faces.lidline(s, up, q); t = np.linspace(.02, .98, num) * (len(L) - 1); ip = lambda j: np.stack([np.interp(t, np.arange(len(L)), [l[j][e] for l in L]) for e in range(3)], 1); A, Z = ip(1), ip(2); idx = [L[int(round(x))][0] for x in t]; tan = np.gradient(A, axis=0); tan /= np.linalg.norm(tan, axis=1, keepdims=True)
+                for i in range(num):
+                    d = (Z[i] - A[i]); d = d / (np.linalg.norm(d) + 1e-9) * k * 10 * .0085 * ln * (.75 + .35 * i / num) * (.9 + .2 * ((i * 7) % 5) / 4); sp = tan[i] * (i / (num - 1) - .45) * .0022; a = A[i] + d * .04; m = a + d * .55 + V3(0, -.0004 if up else .0004, 0); z = a + d + sp + V3(0, .0008 if up else -.0004, 0); w = tan[i] * wd * k * 10
+                    vf.append((np.array([a - w, a + w, m + w * .6, m - w * .6, z]), [(0, 1, 2, 3), (3, 2, 4)])); ws += [FW[idx[i]]] * 5
+            V, F = merge(*vf); p = Part(V, F, 'cord', 7, None, (.55, .5, .5), np.array(ws), True, name='lash', hard=True); s.parts.append(p)
+        _, _, F, _, G = mh.base(); iv = np.clip(np.array([.62, .55, .42]) / np.array(s.pal[0]), 0, 2)
+        for g in ('helper-upper-teeth', 'helper-lower-teeth'): fs = [f for f, x in zip(F, G) if x == g]; u = sorted({i for f in fs for i in f}); m = {a: j for j, a in enumerate(u)}; s.parts.append(Part(s.B.Vall[u], [tuple(m[i] for i in f) for f in fs], 'lacquer', 0, None, iv, FW[u], name='teeth'))
+    def brows(s, *a, **k): pass      # painted hair by hair in faces.bake
     # ------------------------------------------------ cloth
     def pants(s, slot, knee=0.065, cuff=0.66, mat='linen', budget=2400, thigh=0.03, sim=True, name='pants', bend=0.35, tint=None, top=None):
         """tattsuke-hakama: full at the knee, gathered into the cuff at `cuff` (0 hip .. 1 ankle)"""
@@ -167,50 +188,53 @@ class Kit(Char):
         B = s.B; P = B.V[u] - V3(0, 0, B.j('head')[2] + .012); th = np.abs(np.arctan2(P[:, 0], P[:, 2])); ch = B.H - .232 * B.H / 1.74; return (P[:, 1] - ch) / (B.H - ch), th
     def hairline(s, th, front=.845, temple=.70, ear=.60, nape=.18):
         return np.interp(th, [0, .35, .7, .95, 1.12, 1.30, 1.42, 1.62, 1.85, 2.4, math.pi], [front - .008, front, front - .02, temple + .02, temple - .06, .47, .43, ear - .02, ear - .12, nape + .06, nape])
-    def hair(s, slot, off=.012, budget=1000, swept='back', groove=.0035, seed=3, shave=False, **hl):
+    def hair(s, slot, off=.012, budget=1300, swept='back', groove=.0022, seed=3, shave=False, tie=(math.pi, .80), **hl):
         """scalp mass with combed grooves; swept back into a tie by default"""
         B = s.B; al = np.arange(len(B.V)); h, th = s.scalp(al); hl_ = s.hairline(th, **hl); hl_ = hl_ + .010 * np.sin(th * 21 + 1.3) * np.sin(th * 34) + .006 * np.sin(th * 57)      # no ruler-straight edge
-        for q in s.parts:      # a shadow of fine hair on the skin, so that the edge is not a cap
-            if q.name == 'skin':
-                t0 = q.tint
-                def soft(V, N, t0=t0):
-                    P = V - V3(0, 0, B.j('head')[2] + .012); tq = np.abs(np.arctan2(P[:, 0], P[:, 2])); ch = B.H - .232 * B.H / 1.74; hq = (V[:, 1] - ch) / (B.H - ch); e = smoothstep(-.075, .015, hq - s.hairline(tq, **hl)) * (hq > .1) * (np.hypot(P[:, 0], P[:, 2]) < .2); return t0(V, N) * (1 - e[:, None] * np.array([[.62, .66, .68]]))
-                q.tint = soft
+        s.hl = hl; s.shaved = shave
         k = np.where(s.wHead > .3, (h - hl_) * .232, -1)
         if shave: k = np.where((np.abs(B.V[:, 0]) < .052) & (B.V[:, 2] > B.j('head')[2] - .045) & (h > .72), -.004, k)
         r = np.random.RandomState(seed); ph = r.rand(5) * TAU
         def o(u):
             h1, t1 = h[u], th[u] * np.sign(B.V[u, 0]); g = sum(np.sin(t1 * f + ph[i]) for i, f in enumerate((17, 29, 41))) / 3; e = smoothstep(0, .13, h1 - hl_[u]); return (.0012 + off * e) + groove * g * e
-        p = s.shell(k, o, 'hair', slot, budget, 1, 2, None, None, 'hair', None, .002, 0, False); W = np.zeros_like(p.W); W[:, bi['Head']] = 1; p.W = W; return p
-    def clumps(s, slot, roots, name='clump', n=5, sway=.0):
-        """roots: list of (pos, [(dx,dy,dz)...] control offsets, width)"""
-        vf = []
+        p = s.shell(k, o, 'hair', slot, budget, 1, 2, None, None, 'hair', None, .002, 0, False); W = np.zeros_like(p.W); W[:, bi['Head']] = 1; p.W = W; p.UV = s.polar(*((math.pi, .93) if shave else tie)); p.hair = True; return p
+    def clumps(s, slot, roots, name='clump', n=4, sway=.0, split=1, fine=1.0, W=None):
+        """roots: list of (pos, [(dx,dy,dz)...] control offsets, width); split: every clump becomes a few finer ones that part towards the tip"""
+        L = []; r = np.random.RandomState(len(roots) + len(name)); ws = []
         for p, ctl, w in roots:
-            c, _ = path([p] + [np.asarray(p) + np.asarray(d) for d in ctl], 7); vf.append(sweep(c, [w * f for f in (.7, 1, 1, .85, .62, .35, .04)], n, up=np.asarray(p) - s.hc(), flat=.42, cap=False))
-        V, F = merge(*vf); s.add(V, F, 'hair', slot, 'Head', two=True, name=name)
-    def locks(s, slot, tie_th=math.pi, tie_h=.80, n=30, w=.015, off=.014, seed=5, spread=1.0, name='lock', **hl):
+            p = np.asarray(p, float); D = [np.asarray(d, float) for d in ctl]; l = np.linalg.norm(D[-1]); up = p - s.hc(); sd = np.cross(D[-1], up); sd /= np.linalg.norm(sd) + 1e-9
+            for k in range(split):
+                q = (k - (split - 1) / 2) / max(1, split - 1) * 2 if split > 1 else 0; j = r.normal(0, 1, 3) * l * .035; ln = r.uniform(.78, 1.12) if split > 1 else 1; ww = w * (1 if split == 1 else 1.25 / split) * fine
+                c, _ = path([p + sd * q * w * .8] + [p + d * (1 if i < len(D) - 1 else ln) + sd * q * w * (.9 + .5 * i) + j * (i + 1) / len(D) for i, d in enumerate(D)], 8); L.append(strand(c, [ww * f for f in (.30, .85, 1, .95, .80, .58, .32, .03)], n, up, .42, r))
+                if W is not None: ws += [W] * len(L[-1][0])
+        return s.addhair(L, slot, name, W=np.array(ws) if ws else None)
+    def locks(s, slot, tie_th=math.pi, tie_h=.80, n=84, w=.0072, off=.0125, seed=5, spread=1.0, name='lock', **hl):
         """combed locks lying on the scalp, from the hairline to the tie"""
-        r = np.random.RandomState(seed); vf = []; T = s.onscalp(tie_th, tie_h, off); c = s.hc()
+        r = np.random.RandomState(seed); L = []; T = s.onscalp(tie_th, tie_h, off); c = s.hc()
         for i in range(n):
-            th = lerp(-2.5, 2.5, (i + .5 + r.uniform(-.35, .35)) / n) * spread; h0 = float(s.hairline(np.abs(th), **hl)) + .02; A = s.onscalp(th, h0, .004); pts = [A]
+            th = lerp(-2.6, 2.6, (i + .5 + r.uniform(-.45, .45)) / n) * spread; h0 = float(s.hairline(np.abs(th), **hl)) + r.uniform(-.004, .045); A = s.onscalp(th, h0, .0015); pts = [A]
             for t in (.2, .42, .65, .86):
-                d = (A - c) * (1 - t) + (T - c) * t; d = d / np.linalg.norm(d); d = d + V3(0, .55 * math.sin(math.pi * t) * (1 if h0 > .5 else .15), 0); d /= np.linalg.norm(d); rr = s.rad(c, d, s.body_bvh, .2); pts.append(c + d * (rr + off * (.75 + .5 * r.rand())))
-            pts.append(T); cc, _ = path(pts, 10); vf.append(sweep(cc, [w * f * (.8 + .4 * r.rand()) for f in (.35, .8, 1, 1, 1, .95, .85, .7, .55, .4)], 5, up=A - c, flat=.36, cap=False))
-        V, F = merge(*vf); W = np.zeros((len(V), len(BN))); W[:, bi['Head']] = 1; s.add(V, F, 'hair', slot, W=W, two=True, name=name)
+                d = (A - c) * (1 - t) + (T - c) * t; d = d / np.linalg.norm(d); d = d + V3(0, .55 * math.sin(math.pi * t) * (1 if h0 > .5 else .15), 0); d /= np.linalg.norm(d); rr = s.rad(c, d, s.body_bvh, .2); pts.append(c + d * (rr + off * (.92 + .42 * r.rand())))
+            pts.append(T); cc, _ = path(pts, 10); L.append(strand(cc, [w * f * (.8 + .4 * r.rand()) for f in (.10, .38, .72, .95, 1, .95, .85, .7, .55, .4)], 4, A - c, .30, r))
+        return s.addhair(L, slot, name)
     def hc(s): return s.B.j('head') + V3(0, .075, .012)
     def onscalp(s, th, h, off=.012):
         c = s.hc(); y = lerp(s.B.H - .232 * s.B.H / 1.74, s.B.H, h); o = V3(c[0], min(y, c[1] + .02), c[2]); d = V3(math.sin(th), 0, math.cos(th)); up = max(0, (y - o[1])); d = d * .10 + V3(0, up, 0); d /= np.linalg.norm(d); r = s.rad(o, d, s.body_bvh, .2); return o + d * (r + off)
     def ponytail(s, slot, tie, h=.80, length=.26, w=.026, high=True, n=9, seed=1, up=.045):
         """bundle of tapered locks from a tied knot at the crown/back"""
-        r = np.random.RandomState(seed); p = s.onscalp(math.pi, h, .008); vf = []
+        r = np.random.RandomState(seed); p = s.onscalp(math.pi, h, .008); L_ = []; n = int(n * 2.4)
         for i in range(n):
-            j = r.normal(0, 1, 3) * .35; a = i / n * TAU; o = V3(math.cos(a), math.sin(a) * .6, 0) * w * .45; L = length * (.75 + .4 * r.rand())
-            pts = [p + o * .6, p + o + V3(0, up, -.03), p + o * 1.7 + V3(j[0] * .02, up * .55, -.085), p + o * 1.9 + V3(j[0] * .035, -L * .42, -.105 + j[2] * .02), p + o * 1.1 + V3(j[0] * .05, -L, -.085 + j[2] * .03)]
-            c, _ = path(pts, 9); vf.append(sweep(c, [w * .55 * f for f in (.55, .8, 1, 1, .95, .85, .65, .4, .05)], 6, up=[0, 0, 1], flat=.7, cap=False))
-        V, F = merge(*vf); s.add(V, F, 'hair', slot, 'Head', name='tail', two=True, sway=np.clip((p[1] - V[:, 1]) / length, 0, 1) * .8)
-        V, F = sweep([p + V3(0, 0, .004), p + V3(0, up * .5, -.016), p + V3(0, up * 1.05, -.032)], w * .62, 8); s.add(V, F, 'cord', tie, 'Head', name='tie')
+            j = r.normal(0, 1, 3) * .35; q = math.sqrt((i + .5) / n); a = i * 2.4; o = V3(math.cos(a) * q, math.sin(a) * .6 * q, 0) * w * .50; L = length * (.70 + .42 * r.rand())
+            pts = [p + o * .6, p + o + V3(0, up, -.03), p + o * 1.7 + V3(j[0] * .02, up * .55, -.085), p + o * 1.9 + V3(j[0] * .035, -L * .42, -.105 + j[2] * .02), p + o * (1.1 + .5 * r.rand()) + V3(j[0] * .05, -L, -.085 + j[2] * .03)]
+            c, _ = path(pts, 11); L_.append(strand(c, [w * (.34 if i % 4 else .20) * f for f in (.55, .8, 1, 1, 1, .95, .88, .76, .58, .34, .03)], 4, [0, 0, 1], .62, r))
+        y = np.concatenate([v[:, 1] for v, _, _ in L_]); s.addhair(L_, slot, 'tail', sway=np.clip((p[1] - y) / length, 0, 1) * .8)
+        V, F = sweep([p + V3(0, 0, .004), p + V3(0, up * .5, -.016), p + V3(0, up * 1.05, -.032)], w * .62, 10); s.add(V, F, 'cord', tie, 'Head', name='tie')
     def topknot(s, slot, tie):
-        p = s.onscalp(math.pi, .93, .01); c, _ = path([p, p + V3(0, .028, .0), p + V3(0, .042, .035), p + V3(0, .032, .085)], 8); V, F = sweep(c, [.012, .014, .013, .013, .014, .016, .017, .014], 8, flat=.8); s.add(V, F, 'hair', slot, 'Head', name='tail'); V, F = sweep([p + V3(0, .012, 0), p + V3(0, .03, .002)], .0165, 8); s.add(V, F, 'cord', tie, 'Head', name='tie')
+        """chonmage: the oiled queue folded forward over the pate"""
+        r = np.random.RandomState(8); p = s.onscalp(math.pi, .93, -.002); f0 = s.onscalp(math.pi, .97, .008); c, _ = path([p + V3(0, -.004, -.004), p + V3(0, .014, -.014), p + V3(0, .030, -.006), f0 + V3(0, .020, .012), f0 + V3(0, .012, .050), f0 + V3(0, .009, .078)], 12); L = []
+        for i in range(9):
+            a = i / 8 * TAU; o = V3(math.cos(a), math.sin(a) * .55, 0) * (.0075 if i < 8 else 0); cc = c + o * np.interp(np.arange(12), [0, 3, 4, 8, 11], [1.1, .8, .62, 1.15, 1.35])[:, None]; L.append(strand(cc, [.0062 * f for f in (1.1, 1, .95, .85, .8, .9, 1, 1.05, 1.05, 1, .95, .8)], 5, [0, 1, 0], .85, r, cap=True))
+        s.addhair(L, slot, 'tail'); V, F = sweep(c[3:6], .0125, 10); s.add(V, F, 'cord', tie, 'Head', name='tie')
     def band(s, slot, h=.80, w=.03, mat='linen', tails=True, off=.016):
         """hachimaki"""
         ob = s.outer_bvh(); c = s.hc(); ch = s.B.H - .232 * s.B.H / 1.74; y = lerp(ch, s.B.H, h); cs = np.array([[0, y + e * w, c[2]] for e in (-.5, -.4, .4, .5)]); V, F = s.rings(cs, lambda i, a: .003 + (.004 if i in (1, 2) else 0), 28, ob, tilt=lambda i, a: .012 * math.cos(a), rmax=.16, smooth=6); s.add(V, F, mat, slot, 'Head', two=True, name='band')

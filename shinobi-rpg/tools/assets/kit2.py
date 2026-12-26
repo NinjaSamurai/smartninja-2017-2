@@ -99,15 +99,45 @@ class Kit2(Kit):
         k = np.minimum.reduce([(lim - h) * .232, (h + .22) * .232, (1.42 - th) * .08]); k = np.where(s.wHead + s.wNeck > .5, k, -1)
         def tint(V, N): hh = (V[:, 1] - ch) / (B.H - ch); w = np.exp(-(V[:, 0] / .024) ** 2 - ((hh - .185) / .018) ** 2); c = np.ones((len(V), 3)); c *= 1 - .9 * w[:, None]; g = np.abs(np.sin(hh * 38 + np.abs(V[:, 0]) * 40)) ** 8 * (np.abs(V[:, 0]) > .02) * (hh > .05); return c * (1 - .35 * g[:, None])
         s.shell(k, lambda u: off + .006 * np.exp(-((h[u] - .10) / .05) ** 2) * np.exp(-(P[u, 0] / .03) ** 2), mat, slot, budget, 1, 3, None, None, 'menpo', tint, .004, 2, False)
-        if stache is not None: s.clumps(stache, [(s.face(q * x, .245) + V3(0, 0, off + .004), [(q * .012, -.006, .006), (q * .030, -.012, .002), (q * .045, -.030, -.008)], .0055) for q in (-1, 1) for x in (.006, .012, .018)], 'stache')
+        if stache is not None: s.stache(stache, .0050, 11, .030, .046, .245, off=off + .004)
     def face(s, x, h):
         B = s.B; ch = B.H - .232 * B.H / 1.74; q = s.body_bvh.ray_cast(Vector((x, lerp(ch, B.H, h), .5)), Vector((0, 0, -1)), 1); return np.array(q[0])
     def beard(s, slot, length=.09, n=26, w=.007, full=True, seed=4, stache=True):
-        r = np.random.RandomState(seed); L = []
+        """fine tufts rooted along the jaw; they follow the jaw bone"""
+        r = np.random.RandomState(seed); L = []; n = int(n * 3.2); w = w * .52; K = s.B.H / 1.74
         for i in range(n):
-            a = r.uniform(-1, 1); x = a * .042; h = lerp(.10, .26, abs(a)) + r.normal(0, .015) if full else .07 + r.uniform(0, .04); p = s.face(x * (1 if full else .5), h); l = length * r.uniform(.7, 1.15) * (1 - .45 * abs(a)); L.append((p - V3(0, 0, .003), [(x * .10, -l * .35, .014), (x * .1 + r.normal(0, .004), -l * .7, .013), (r.normal(0, .006), -l, .004)], w * r.uniform(.8, 1.3)))
-        if stache: L += [(s.face(q * x, .27), [(q * .010, -.004, .006), (q * .024, -.014, .003), (q * .032, -.034, -.004)], w * .7) for q in (-1, 1) for x in (.005, .010, .016, .021)]
-        s.clumps(slot, L, 'beard')
+            a = r.uniform(-1, 1); x = a * .044 * K; h = lerp(.085, .265, abs(a) ** 1.5) + r.normal(0, .020) if full else .07 + r.uniform(0, .05); p = s.face(x * (1 if full else .5), h); l = length * r.uniform(.55, 1.15) * (1 - .50 * abs(a)); L.append((p - V3(0, 0, .002), [(x * .10, -l * .35, .010 + .006 * (1 - abs(a))), (x * .06 + r.normal(0, .003), -l * .7, .010), (-x * .12 + r.normal(0, .005), -l, .003)], w * r.uniform(.7, 1.3)))
+        if L: s.clumps(slot, L, 'beard', n=3, W=s.jawW(.85))
+        if stache: s.stache(slot, w * 1.5)
+    def jawW(s, k): W = np.zeros(faces.NBF); W[5] = 1 - k; W[faces.FB['jaw']] = k; return W
+    def stache(s, slot, w=.0045, n=15, drop=.034, reach=.032, h=.262, seed=2, off=0):
+        r = np.random.RandomState(seed); L = []
+        for q in (-1, 1):
+            for i in range(n): t = (i + .5) / n; x = .002 + .021 * t; k = .55 + .45 * math.sin(math.pi * min(1, t + .25)); L.append((s.face(q * x, h + r.normal(0, .006)) + V3(0, 0, off - .001), [(q * reach * .32 * k, -.005 + r.normal(0, .0012), .0050), (q * reach * .72 * k, -drop * .38 * (1 - .4 * t) + r.normal(0, .0015), .0025), (q * reach * (.95 + .2 * r.rand()) * k, -drop * (1 - .55 * t) * r.uniform(.75, 1.15), -.004)], w * r.uniform(.6, 1.0)))
+        W = np.zeros(faces.NBF); W[5] = .75; W[faces.FB['mouth']] = .25; s.clumps(slot, L, 'stache', n=3, W=W)
+    # ------------------------------------------------ scarf wound twice around the neck; its free ends are simulated in the game (Ribbon in actors.js) and hang from s.knot
+    def scarf(s, slot, seed=5, high=1.0):
+        B = s.B; K = B.H / 1.74; ob = s.outer_bvh(); cz = B.j('neck_01')[2] + .012; r = np.random.RandomState(seed); nu, nv = 60, 22; A = np.arange(nu) / nu * TAU; ch = B.H - .232 * K
+        def loop(yf, ys, yb, h, th, gap, folds, tw, ph, squash):
+            # yf, ys, yb: height in front, at the sides and at the back; h half height, th half thickness of the roll
+            y = np.array([ys + (yf - ys) * max(0, math.cos(a)) ** 1.6 + (yb - ys) * max(0, -math.cos(a)) ** 1.6 for a in A]); R = np.zeros(nu)
+            for i, a in enumerate(A):
+                d = V3(math.sin(a), 0, math.cos(a)); R[i] = max(s.rad(V3(0, y[i] + e * h, cz), d, ob, .150 * K) * (1 if e > -.5 else .97) for e in (-.8, -.3, .2, .7))
+            for _ in range(5): R = np.maximum(R, (np.roll(R, 1) + np.roll(R, -1)) / 2) * .5 + (np.roll(R, 1) + np.roll(R, -1)) * .25
+            V = []
+            for i, a in enumerate(A):
+                d = V3(math.sin(a), 0, math.cos(a)); c = V3(0, y[i], cz) + d * (R[i] + th * .62 + gap); w = 1 + .16 * math.sin(a * 2 + ph) + .10 * math.sin(a * 5 + ph * 2)
+                for j in range(nv):
+                    f = j / nv * TAU; o = math.cos(f); u = math.sin(f); q = f + a * tw + ph + .5 * math.sin(a * 3 + ph)
+                    fo = (abs(math.sin(q * folds / 2)) ** .7 - .55) * .0085 * K + .003 * K * math.sin(q * (folds + 2) + a * 2); k = max(0, o) ** .5 if o > 0 else 0
+                    hh = h * w * (1 + squash * math.sin(a * 1 + ph) * .15); V.append(c + d * (o * th * w + fo * (.25 + .75 * k)) + V3(0, u * hh - o * .006 * K + fo * .5 * u, 0))
+            F = [(i * nv + j, i * nv + (j + 1) % nv, ((i + 1) % nu) * nv + (j + 1) % nv, ((i + 1) % nu) * nv + j) for i in range(nu) for j in range(nv)]; return np.array(V), [f[::-1] for f in F]
+        yN = s.yN; lo = loop(yN - .040 * K, yN + .012 * K, yN - .006 * K, .034 * K, .019 * K, .004, 5, .8, 1.1, 1); hi = loop(yN + .010 * K * high, yN + .040 * K, yN + .038 * K, .029 * K, .017 * K, .007, 4, -1.1, 3.4, -1)
+        back = max(lo[0][(np.abs(lo[0][:, 0]) < .03) & (lo[0][:, 2] < cz)][:, 2].min(), -9); kn = V3(.014 * K, yN + .004 * K, back + .004 * K); s.knot = kn
+        k, kf = lathe([(0, -.024), (.017, -.021), (.026, -.010), (.027, .004), (.022, .016), (.012, .022), (0, .023)], 14); a = np.arctan2(k[:, 2], k[:, 0]); k = k * (1 + .10 * np.sin(a * 4 + k[:, 1] * 90))[:, None] * [1.25, 1, .85] @ np.array([[.94, .34, 0], [-.34, .94, 0], [0, 0, 1]]) * K + kn
+        for V, F, nm in ((*lo, 'scarf1'), (*hi, 'scarf2'), (k, kf, 'scarfk')):
+            W = np.zeros((len(V), len(BN))); t = smoothstep(yN - .055 * K, yN + .070 * K, V[:, 1]); fr = smoothstep(-.02, .10, V[:, 2] - cz); hd = np.clip(t - .45, 0, 1) * .62 * (1 - .35 * fr); lowr = (1 - t) * .72; W[:, bi['Head']] = hd; W[:, bi['spine_03']] = lowr; W[:, bi['neck_01']] = 1 - hd - lowr
+            s.add(V, F, 'linen', slot, W=W, name=nm)
     # ------------------------------------------------ hats and hoods
     def jingasa(s, slot, crest=None, R=.215, h=.085):
         c = s.hc() + V3(0, .052, .004); V, F = lathe([(.0, h), (.02, h - .003), (R * .45, h * .62), (R * .8, h * .18), (R, -.012), (R * 1.005, -.018), (R * .98, -.016), (R * .5, h * .5), (.05, h * .8)], 36, c, tilt=-.10); s.add(V, F, 'lacquer', slot, 'Head', name='hat', two=True)
@@ -179,18 +209,26 @@ class Kit2(Kit):
         V, F = merge(*vf); s.add(V, F, 'fur', slot, W=np.array(wt), two=True, name='fur', tint=lambda V, N: np.repeat(r.uniform(.65, 1.25, len(V))[:, None], 3, 1))
     def bun(s, slot, pin=None, style='shimada'):
         """nihongami: swept volume with a folded topknot and combs"""
-        p = s.onscalp(math.pi, .86, .006); vf = [lathe([(0, -.03), (.022, -.028), (.034, -.012), (.036, .004), (.028, .020), (.012, .028), (0, .030)], 14)]; V, F = vf[0]; V = V * [1.15, 1, 1.35] + p + V3(0, .022, -.012); s.add(V, F, 'hair', slot, 'Head', name='bun')
-        c, _ = path([p + V3(0, .02, -.03), p + V3(0, .055, -.025), p + V3(0, .062, .015), p + V3(0, .040, .045)], 8); V, F = sweep(c, [.018, .021, .022, .021, .020, .019, .017, .012], 8, flat=1.3); s.add(V, F, 'hair', slot, 'Head', name='bun2')
-        for q in (-1, 1): V, F = sweep([s.onscalp(q * 1.2, .55, .010), s.onscalp(q * 1.55, .58, .030), s.onscalp(q * 2.0, .52, .030), s.onscalp(q * 2.6, .42, .022)], [.012, .024, .026, .014], 8, flat=1.5); s.add(V, F, 'hair', slot, 'Head', name='wing')
+        p = s.onscalp(math.pi, .86, .006); vf = [lathe([(0, -.03), (.022, -.028), (.034, -.012), (.036, .004), (.028, .020), (.012, .028), (0, .030)], 14)]; V, F = vf[0]; V = V * [1.15, 1, 1.35] + p + V3(0, .022, -.012); q = s.add(V, F, 'hair', slot, 'Head', name='bun'); q.UV = (lambda P, o=p: np.c_[np.abs(np.arctan2(P[:, 0] - o[0], P[:, 2] - o[2])) / math.pi * .45, np.abs(P[:, 1] - o[1]) / 1.4]); q.hair = True
+        c, _ = path([p + V3(0, .02, -.03), p + V3(0, .055, -.025), p + V3(0, .062, .015), p + V3(0, .040, .045)], 8); V, F = sweep(c, [.018, .021, .022, .021, .020, .019, .017, .012], 8, flat=1.3); s.addhair([strand(c + V3(x, 0, 0), [.62 * f for f in (.018, .021, .022, .021, .020, .019, .017, .012)], 6, None, 1.2, s.rs, cap=True) for x in (-.012, 0, .012)], slot, 'bun2')
+        s.addhair([strand(path([s.onscalp(q * 1.15, .56 + e * .4, .006), s.onscalp(q * 1.55, .58 + e, .026), s.onscalp(q * 2.0, .52 + e, .028), s.onscalp(q * 2.6, .42 + e * .6, .014)], 8)[0], [.7 * f for f in (.006, .013, .018, .020, .020, .018, .014, .008)], 6, None, 1.3, s.rs, cap=True) for q in (-1, 1) for e in (-.055, 0, .055)], slot, 'wing')
         if pin is not None: V, F = sweep([p + V3(-.075, .040, .01), p + V3(.075, .040, .01)], .0035, 6); s.add(V, F, 'metal', pin, 'Head', name='pin'); V, F = sweep([s.onscalp(a, .90, .014) for a in np.linspace(-.7, .7, 7)], [.006, .010, .012, .012, .012, .010, .006], 6, flat=.4); s.add(V, F, 'lacquer', pin, 'Head', name='comb')
     def shorthair(s, slot, n=46, L=.055, w=.012, seed=9, messy=1.0, **hl):
         """tousled short cut: tapered tufts following the scalp"""
-        r = np.random.RandomState(seed); R = []
+        r = np.random.RandomState(seed); R = []; n = int(n * 2.0)
         for i in range(n):
-            th = r.uniform(-math.pi, math.pi); h0 = float(s.hairline(np.abs(th), **hl)); h = lerp(h0 + .05, 1.0, r.rand() ** .8); p = s.onscalp(th, h, .006); d = V3(math.sin(th), 0, math.cos(th)); l = L * r.uniform(.7, 1.3); j = r.normal(0, .010 * messy, 3); R.append((p, [d * l * .35 + V3(0, .012, 0) + j * .4, d * l * .8 - V3(0, l * .15, 0) + j, d * l * 1.05 - V3(0, l * .75, 0) + j * 1.4], w * r.uniform(.8, 1.3)))
-        s.clumps(slot, R, 'tufts')
+            th = r.uniform(-math.pi, math.pi); h0 = float(s.hairline(np.abs(th), **hl)); h = lerp(h0 + .02, 1.0, r.rand() ** .8); p = s.onscalp(th, h, .004); N = p - s.hc()
+            if i % 5 < 2: e = r.uniform(.70, 1.5); h = 1.; N = V3(math.sin(th) * math.cos(e), math.sin(e), math.cos(th) * math.cos(e)); p = s.hc() + N * (s.rad(s.hc(), N, s.body_bvh, .2) + .006)
+            N = N / np.linalg.norm(N); l = L * r.uniform(.7, 1.25)
+            g = p - s.onscalp(math.pi, .97, .004); g = g / (np.linalg.norm(g) + 1e-6) * .5 + V3(math.sin(th) * .2, -1.1 * (1 - .75 * h), math.cos(th) * .2) + r.normal(0, .20 * messy, 3); g -= N * np.dot(g, N); g /= np.linalg.norm(g); k = r.uniform(.6, 1.4) * messy
+            up = .010 + .010 * h; q = [p + g * l * f for f in (.35, .72, 1)]; q = [s.hc() + (x - s.hc()) / np.linalg.norm(x - s.hc()) * (s.rad(s.hc(), x - s.hc(), s.body_bvh, .2) + o) for x, o in zip(q, (up + .003 * k, up + .004 * k, up * .6 + .007 * max(0, r.normal(0, 1)) * messy))]; R.append((p, [q[0] - p, q[1] - p, q[2] - p - V3(0, l * .16 * (1 - h), 0)], w * .78 * r.uniform(.8, 1.3)))
+        s.clumps(slot, R, 'tufts', split=2)
     def bangs(s, slot, seed=2, L=.075, n=11, w=.0085, spread=.75):
-        r = np.random.RandomState(seed); s.clumps(slot, [(s.onscalp(a, .84, .008), [(math.sin(a) * .012, .008, .020), (math.sin(a) * .026 + r.normal(0, .004), -.030, .028), (math.sin(a) * .034 + r.normal(0, .006), -L * r.uniform(.8, 1.2) - .02 * abs(a), .018 - .012 * abs(a))], w) for a in np.linspace(-spread, spread, n) + r.normal(0, .03, n)], 'bangs')
+        """fringe: rooted well behind the hairline, falling in loose groups over the forehead"""
+        r = np.random.RandomState(seed); R = []; K = s.B.H / 1.74
+        for a in np.linspace(-spread, spread, n) + r.normal(0, .05, n):
+            h = .915 + r.uniform(-.025, .025); p = s.onscalp(a * .86, h, .004); q = s.onscalp(a, .850, .0125); l = L * r.uniform(.72, 1.22); o = V3(math.sin(a), 0, math.cos(a)); g = r.normal(0, .010); R.append((p, [(q - p) * .55 + o * .004 + V3(0, .004, 0), q - p + o * .002, q - p + o * .003 + V3(g, -l * .5, 0) , q - p + o * (-.004 - .010 * abs(a)) + V3(g * 2.1, -l - .015 * abs(a), 0)], w * .82))
+        s.clumps(slot, R, 'bangs', split=3)
     def pouch(s, slot, th=-.9, y=None, size=.045):
         y = y or s.yW - .035; ob = s.outer_bvh(); d = V3(math.sin(th), 0, math.cos(th)); c = V3(0, y, s.B.j('spine_01')[2]); r = s.rad(c, d, ob, .3); p = c + d * (r + size * .42); V, F = lathe([(0, -size), (size * .75, -size * .85), (size, -size * .2), (size * .9, size * .5), (size * .55, size * .8), (0, size * .85)], 12, sx=1, sz=.62); a = th; V = np.c_[V[:, 0] * math.cos(a) + V[:, 2] * math.sin(a), V[:, 1], -V[:, 0] * math.sin(a) + V[:, 2] * math.cos(a)] + p; s.add(V, F, 'leather', slot, 'pelvis', name='pouch')
     def apron(s, slot, y0=.30, length=.42, w=.30, bib=False):

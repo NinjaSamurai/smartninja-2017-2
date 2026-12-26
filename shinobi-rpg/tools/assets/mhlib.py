@@ -27,25 +27,25 @@ def target(path):
         s = l.split(); idx.append(int(s[0])); d.append([float(x) for x in s[1:4]])
     return np.array(idx, int), np.array(d, float).reshape(-1, 3)
 
-def body(gender=1.0, age='young', muscle=0.6, weight=0.45, race='asian', height=0.5, extra=()):
-    """gender 1 male 0 female; muscle/weight 0..1 (0.5 average). Returns vertices (MH units: dm, y up)."""
-    V = base()[0].copy()
+def body(gender=1.0, age=.5, muscle=0.6, weight=0.45, race='asian', height=0.5, extra=()):
+    """gender 1 male 0 female; age .19 child .5 young 1 old; muscle/weight 0..1 (0.5 average). Returns vertices (MH units: dm, y up)."""
+    V = base()[0].copy(); ages = [('child', max(0, min(1, (.5 - age) / .3125))), ('young', max(0, 1 - abs(age - .5) / (.3125 if age < .5 else .5))), ('old', max(0, (age - .5) * 2))]
     def add(p, w):
         if abs(w) < 1e-4: return
         try: i, d = target(p)
         except FileNotFoundError: print('missing target', p); return
         V[i] += d * w
-    for gn, gw in (('male', gender), ('female', 1 - gender)):
-        if gw <= 0: continue
-        add(f'macrodetails/{race}-{gn}-{age}', gw)
-        ms = [('minmuscle', max(0, 1 - 2 * muscle)), ('averagemuscle', 1 - abs(2 * muscle - 1)), ('maxmuscle', max(0, 2 * muscle - 1))]
-        ws = [('minweight', max(0, 1 - 2 * weight)), ('averageweight', 1 - abs(2 * weight - 1)), ('maxweight', max(0, 2 * weight - 1))]
-        for m, mw in ms:
-            for w, ww in ws: add(f'macrodetails/universal-{gn}-{age}-{m}-{w}', gw * mw * ww)
-            for w, ww in ws:
-                if height != 0.5:
-                    hn = 'maxheight' if height > 0.5 else 'minheight'
-                    add(f'macrodetails/height/{gn}-{age}-{m}-{w}-{hn}', gw * mw * ww * abs(height - 0.5) * 2)
+    for gn, gg in (('male', gender), ('female', 1 - gender)):
+        for ag, aw in ages:
+            gw = gg * aw
+            if gw <= 1e-4: continue
+            add(f'macrodetails/{race}-{gn}-{ag}', gw)
+            ms = [('minmuscle', max(0, 1 - 2 * muscle)), ('averagemuscle', 1 - abs(2 * muscle - 1)), ('maxmuscle', max(0, 2 * muscle - 1))]
+            ws = [('minweight', max(0, 1 - 2 * weight)), ('averageweight', 1 - abs(2 * weight - 1)), ('maxweight', max(0, 2 * weight - 1))]
+            for m, mw in ms:
+                for w, ww in ws: add(f'macrodetails/universal-{gn}-{ag}-{m}-{w}', gw * mw * ww)
+                for w, ww in ws:
+                    if height != 0.5: add(f'macrodetails/height/{gn}-{ag}-{m}-{w}-{"maxheight" if height > .5 else "minheight"}', gw * mw * ww * abs(height - 0.5) * 2)
     for p, w in extra: add(p, w)
     return V
 

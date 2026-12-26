@@ -1,17 +1,22 @@
 """All human characters. usage: cast.py <outDir> name...   (one process per name is fastest; castpack.py merges)
 slots: 0 skin 1 legs 2 jacket 3 collar 4 belt 5 wraps 6 tabi 7 hair 8 accent 9 straw 10 dark cord/leather 11 plate 12 lacing 13 trim 14 hat 15 coat"""
-import sys, os, time; from kit2 import *
+import sys, os, time, json, cv2; from kit2 import *; import faces
 def H(h): h = h.lstrip('#'); return tuple(((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 if int(h[i:i + 2], 16) > 10 else int(h[i:i + 2], 16) / 255 / 12.92 for i in (0, 2, 4))
-BASE = ['c99a78', '2b2f3a', '333b4c', '5a5e68', '3a3230', '6a665e', '24242a', '17120f', '7a1c18', 'a8925e', '2c241e', '1c1c20', '6a1a18', 'a8803c', '7a7466', '4a4238']
+BASE = ['c99a78', '2b2f3a', '333b4c', '5a5e68', '3a3230', '6a665e', '24242a', '1d1713', '7a1c18', 'a8925e', '2c241e', '1c1c20', '6a1a18', 'a8803c', '7a7466', '4a4238']
 def pal(**k): p = list(BASE); [p.__setitem__(int(a[1:]), v) for a, v in k.items()]; return p
 def feet(c, sole=True, wr=True): wr and c.wraps(5); c.tabi(6, 9 if sole else None, straps=10 if sole else None)
-def strands(c, slot, L=((-.60, -.003, .085, .006), (-.42, .003, .065, .0045), (.34, .003, .075, .0055), (.62, .004, .095, .006), (-.78, -.002, .10, .005), (.05, .003, .045, .0035))): c.clumps(slot, [(c.onscalp(a, .86, .002), [(math.sin(a) * .012 + b, .004, .014), (math.sin(a) * .026 + b * 2, -.03, .026), (math.sin(a) * .032 + b * 3, -l, .020)], w) for a, b, l, w in L])
+def strands(c, slot):      # Ren's loose fringe: two uneven curtains, open in the middle
+    r = np.random.RandomState(12); R = []
+    for a, l, w, g in ((-.52, .078, .0060, -.012), (-.40, .062, .0052, -.008), (-.27, .050, .0046, -.010), (.20, .056, .0046, .010), (.31, .072, .0056, .010), (.46, .088, .0062, .014), (.60, .094, .0060, .012), (-.70, .096, .0056, -.012)):
+        p = c.onscalp(a * .8, .915 + r.uniform(-.02, .02), .004); q = c.onscalp(a, .850, .0125); o = V3(math.sin(a), 0, math.cos(a)); R.append((p, [(q - p) * .5 + o * .004 + V3(0, .004, 0), q - p + o * .003, q - p + o * .005 + V3(g * .6, -l * .5, 0), q - p + o * -.003 + V3(g * 1.5, -l, 0)], w))
+    c.clumps(slot, R, 'fringe', split=3)
+def strands_(c, slot, L=((-.60, -.003, .085, .006), (-.42, .003, .065, .0045), (.34, .003, .075, .0055), (.62, .004, .095, .006), (-.78, -.002, .10, .005), (.05, .003, .045, .0035))): c.clumps(slot, [(c.onscalp(a, .86, .002), [(math.sin(a) * .012 + b, .004, .014), (math.sin(a) * .026 + b * 2, -.03, .026), (math.sin(a) * .032 + b * 3, -l, .020)], w) for a, b, l, w in L])
 S = dict(frames=16)
 def ren(c):
-    c.skin(); c.brows(7); c.pants(1); c.jacket(2, collar=3, sleeve=.74, loose=.05); c.belt(4, knot='left'); c.wraps(5, .66, .97, 'arm', turns=6, off=.011); feet(c); c.pouch(10, -1.0); c.plates(11, .70, .95, 'arm', .017, 4); c.hair(7); c.ponytail(7, 8); c.locks(7); strands(c, 7)
+    c.skin(); c.brows(7); c.pants(1); c.jacket(2, collar=3, sleeve=.74, loose=.05); c.belt(4, knot='left'); c.wraps(5, .66, .97, 'arm', turns=6, off=.011); feet(c); c.pouch(10, -1.0); c.plates(11, .70, .95, 'arm', .017, 4); c.hair(7); c.ponytail(7, 8); c.locks(7); strands(c, 7); c.scarf(12)
 def yuki(c, mask=False):
     c.skin(); c.brows(7, .0048, .12, .612); c.pants(1, .055, .62, thigh=.022); c.jacket(2, collar=3, sleeve=.56, loose=.035, open_=.045, hem=.20, vdepth=.16); c.belt(4, h=.095, knot='back'); c.wraps(5, .60, .97, 'arm', turns=7, off=.009); c.wraps(5, .54); c.tabi(6, 9, straps=10); c.pouch(10, 1.1, size=.038)
-    if mask: c.hood(14, open_=(.36, .68)); c.fox(15, 8)
+    if mask: c.hood(14, open_=(.36, .68)); c.fox(15, 8); c.scarf(12, 9)
     else: c.hair(7); c.ponytail(7, 8, .84, .42, .028, n=11, up=.055); c.locks(7); c.bangs(7, 3, .07, 9, .0075, .6)
 def yuki_mask(c): yuki(c, True)
 def sota(c):
@@ -44,7 +49,7 @@ def beads(c):
         vf.append(lathe([(0, -.009), (.0075, -.005), (.0095, 0), (.0075, .005), (0, .009)], 7, np.array(p[0]) + V3(0, 0, .010)))
     V, F = merge(*vf); c.add(V, F, 'wood', 8, W=c.bodyW(V), name='beads')
 def magistrate(c):
-    c.skin(); c.brows(7, .0068, .15); c.hakama(1, .11, .97); c.jacket(2, collar=3, sleeve=.90, loose=.055, cuffpin=False, wide=.13, hem=.06, mat='silk'); c.belt(4, h=.07, knot='front', mat='silk'); c.coat(1, .06, .06, .08, .028, 'silk', sim=False); c.wings(1); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.beard(7, .02, 0, .005, False); c.clumps(7, [(c.face(q * x, .27), [(q * .012, -.004, .005), (q * .026, -.010, .001)], .0052) for q in (-1, 1) for x in (.006, .014)], 'stache')
+    c.skin(); c.brows(7, .0068, .15); c.hakama(1, .11, .97); c.jacket(2, collar=3, sleeve=.90, loose=.055, cuffpin=False, wide=.13, hem=.06, mat='silk'); c.belt(4, h=.07, knot='front', mat='silk'); c.coat(1, .06, .06, .08, .028, 'silk', sim=False); c.wings(1); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.beard(7, .02, 0, .005, False); c.stache(7, .0036, 12, .012, .026)
 def ashigaru(c):
     c.skin(); c.brows(7); c.pants(1, .055); c.jacket(2, collar=3, sleeve=.78, loose=.045); c.belt(4, h=.05); c.cuirass(11, None, lames=5, off=.012); c.kusazuri(11, 12, 5, .20, 3, .07); c.wraps(5, .52, .95, off=.007); c.plates(11, .54, .93, 'leg', .016, 4); c.wraps(5, .60, .97, 'arm', turns=5, off=.009); c.plates(11, .64, .95, 'arm', .015, 4); c.tabi(6, 9, straps=10); c.hair(7, .009); c.jingasa(11, 13); c.band(3, .70, .03, tails=False, off=.010)
 def bandit(c):
@@ -62,7 +67,7 @@ def monk(c):
 def hanzaki(c):
     c.skin(cap=.80); c.brows(7); c.pants(1, .08); c.jacket(2, collar=3, sleeve=.80, loose=.06); c.belt(4, h=.08, knot='front'); c.cuirass(11, 12, lames=8, off=.022, ridge=.009, bulge=.030); c.kusazuri(11, 12, 7, .33, 5, .13); c.plates(11, .52, .95, 'arm', .022, 4); c.sode(11, 12, .22, .27, 6, .055); c.plates(11, .46, .94, 'leg', .022, 5); c.tabi(6, 9, straps=10); c.kabuto(11, 13, 12, 13, 'horns', 5, .138); c.menpo(8, .41, .014, stache=5); c.fur(15, c.yC + .06, n=170, L=.10, w=.022, arms=.10)
 def gensai(c):
-    c.skin(); c.brows(7, .008, .35, thick=1.2); c.hakama(1, .10, .93); c.jacket(2, collar=3, sleeve=.84, loose=.055, mat='silk'); c.belt(4, h=.07, knot='front', mat='silk'); c.cuirass(11, 12, lames=7, off=.015); c.kusazuri(11, 12, 7, .24, 4, .11); c.sode(11, 12, .17, .20, 5); c.plates(11, .62, .95, 'arm', .017, 4); feet(c, True, True); c.coat(15, .04, .66, .115, .044, 'silk', trim=13, sim=False); c.hair(7, .012, front=.87); c.ponytail(7, 8, .86, .30, .028, n=11); c.locks(7); c.beard(7, .055, 16, .006, False); c.clumps(7, [(c.face(q * x, .27), [(q * .012, -.004, .006), (q * .026, -.016, .002), (q * .030, -.040, -.004)], .0055) for q in (-1, 1) for x in (.006, .013)], 'stache')
+    c.skin(); c.brows(7, .008, .35, thick=1.2); c.hakama(1, .10, .93); c.jacket(2, collar=3, sleeve=.84, loose=.055, mat='silk'); c.belt(4, h=.07, knot='front', mat='silk'); c.cuirass(11, 12, lames=7, off=.015); c.kusazuri(11, 12, 7, .24, 4, .11); c.sode(11, 12, .17, .20, 5); c.plates(11, .62, .95, 'arm', .017, 4); feet(c, True, True); c.coat(15, .04, .66, .115, .044, 'silk', trim=13, sim=False); c.hair(7, .012, front=.87); c.ponytail(7, 8, .86, .30, .028, n=11); c.locks(7); c.beard(7, .055, 16, .006, False); c.stache(7, .0040, 15, .040, .030)
 CAST = {  # mesh: (builder, body, palette)
  'ren': (ren, dict(height=1.74, gender=1, muscle=.62, weight=.42), pal(_1='262b3a', _2='2f3a52', _3='565c6a', _4='4a2420', _5='6e6a62', _6='1d1d22', _8='8c1f1a', _11='22242a')),
  'yuki': (yuki, dict(height=1.63, gender=0, muscle=.55, weight=.38), pal(_0='d8ad90', _1='2c2030', _2='4a2a44', _3='b8a8ac', _4='9c2430', _5='5c5058', _6='1f1a22', _8='a82430')),
@@ -96,4 +101,4 @@ def preview(d, p, path):
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     for name in sys.argv[2:]:
-        t = time.time(); fn, body, p = CAST[name]; reset(); bpy.context.scene.render.threads = 1; c = Kit2(seed=len(name), **body); fn(c); d = c.finish(aorays=32); inv = np.linalg.inv(c.bind); np.savez_compressed(f'{out}/{name}.npz', **d, inv=inv, height=c.B.H, leg=c.B.j('pelvis')[1]); print(name, 'verts', len(d['P']), 'tris', len(d['I']), round(time.time() - t, 1), 's', flush=True); preview(d, p, f'{out}/{name}'); print('render', round(time.time() - t, 1))
+        t = time.time(); fn, body, p = CAST[name]; reset(); bpy.context.scene.render.threads = 1; c = Kit2(seed=len(name), extra=faces.extra(name), **body); c.pal = [H(x) for x in p]; c.male = body.get('gender', 1) > .5; fn(c); d = c.finish(aorays=32); inv = np.linalg.inv(c.bind); np.savez_compressed(f'{out}/{name}.npz', **d, inv=inv, height=c.B.H, leg=c.B.j('pelvis')[1], fm=json.dumps(dict(c.FM, **({'knot': list(c.knot)} if hasattr(c, 'knot') else {})), default=float)); cv2.imwrite(f'{out}/{name}_face.png', np.round(faces.bake(c, name, c.pal, body.get('age', .5), body.get('gender', 1))[..., ::-1] * 255).astype(np.uint8)); print(name, 'verts', len(d['P']), 'tris', len(d['I']), round(time.time() - t, 1), 's', flush=True); os.environ.get('PV') and preview(d, p, f'{out}/{name}'); print('render', round(time.time() - t, 1))

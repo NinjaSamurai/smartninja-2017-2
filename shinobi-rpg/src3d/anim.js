@@ -1,5 +1,5 @@
 // skeletal animation: clip sampling, crossfades, layers, foot-speed matching, two-bone IK, secondary motion
-export const NB = 32, NM = 34;
+export const NB = 32, NM = 42, FB = 34; // 32 weapon, 33 sheath, 34..41 face: jaw, upper lids, lower lids, inner brows, outer brows, mouth corners, eyes
 const { sin, cos, sqrt, abs, min, max, PI, atan2, hypot, exp } = Math;
 export const sm = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export const damp = (a, b, k, dt) => b + (a - b) * exp(-k * dt);
@@ -44,6 +44,14 @@ export class Skel {
   gripWorld(s, P, Q) { const h = this.rig.bi['hand_' + s], g = GRIP[s]; qmul(Q, 0, this.qw, h * 4, g.q, 0); qrot(this.qw, h * 4, g.o[0], g.o[1], g.o[2], P, 0); P[0] += this.pw[h * 3]; P[1] += this.pw[h * 3 + 1]; P[2] += this.pw[h * 3 + 2]; }
   setExtra(i, P, Q, s = 1) { this.qw.set(Q, i * 4); this.pw.set(P, i * 3); mat34(this.m, i * 12, Q, 0, P[0], P[1], P[2], s); }
   palette() { const m = this.m, inv = this.rig.inv, t = T12; for (let i = 0; i < NB; i++) { mat34(t, 0, this.qw, i * 4, this.pw[i * 3], this.pw[i * 3 + 1], this.pw[i * 3 + 2], 1); const k = i * 16, o = i * 12; for (let r = 0; r < 3; r++) { const a = t[r * 4], b = t[r * 4 + 1], c = t[r * 4 + 2], d = t[r * 4 + 3]; m[o + r * 4] = a * inv[k] + b * inv[k + 1] + c * inv[k + 2]; m[o + r * 4 + 1] = a * inv[k + 4] + b * inv[k + 5] + c * inv[k + 6]; m[o + r * 4 + 2] = a * inv[k + 8] + b * inv[k + 9] + c * inv[k + 10]; m[o + r * 4 + 3] = a * inv[k + 12] + b * inv[k + 13] + c * inv[k + 14] + d; } } }
+  // the face bones hang on the head: h head bone, F the character's face numbers (faces.py), f the wanted pose (null = at rest)
+  face(h, F, f) {
+    const m = this.m, H = h * 12; if (!F || !f) { for (let i = FB; i < NM; i++) for (let k = 0; k < 12; k++) m[i * 12 + k] = m[H + k]; return; }
+    const put = (i, a, b, c, d, e, g, p, q, r, x, y, z) => { const o = i * 12; for (let w = 0; w < 3; w++) { const u = m[H + w * 4], v = m[H + w * 4 + 1], t = m[H + w * 4 + 2]; m[o + w * 4] = u * a + v * d + t * p; m[o + w * 4 + 1] = u * b + v * e + t * q; m[o + w * 4 + 2] = u * c + v * g + t * r; m[o + w * 4 + 3] = u * x + v * y + t * z + m[H + w * 4 + 3]; } };
+    const mv = (i, sx, y, z) => put(i, sx, 0, 0, 0, 1, 0, 0, 0, 1, 0, y, z), J = F.jaw, a = J[2] * f.jaw, c = cos(a), s = sin(a); put(FB, 1, 0, 0, 0, c, -s, 0, s, c, 0, J[0] - c * J[0] + s * J[1], J[1] - s * J[0] - c * J[1]);
+    mv(FB + 1, 1, F.lidU[0] * f.lu, F.lidU[1] * f.lu); mv(FB + 2, 1, F.lidD[0] * f.ld, 0); mv(FB + 3, 1 - .10 * max(0, -f.bi), F.browI[0] * f.bi, 0); mv(FB + 4, 1, F.browO[0] * f.bo, 0); mv(FB + 5, 1 + F.mouth[0] * f.mo, F.mouth[1] * f.mo, F.mouth[2] * abs(f.mo));
+    const cy = cos(f.ey), sy = sin(f.ey), cp = cos(f.ep), sp = sin(f.ep), E = F.eye; for (let i = 0; i < 2; i++) { const X = E[i * 3], Y = E[i * 3 + 1], Z = E[i * 3 + 2], a0 = cy, a1 = sy * sp, a2 = sy * cp, b1 = cp, b2 = -sp, c0 = -sy, c1 = cy * sp, c2 = cy * cp; put(FB + 6 + i, a0, a1, a2, 0, b1, b2, c0, c1, c2, X - a0 * X - a1 * Y - a2 * Z, Y - b1 * Y - b2 * Z, Z - c0 * X - c1 * Y - c2 * Z); }
+  }
   // attach extra bone i rigidly to a skinned bone: bind-space position/orientation
   attach(i, bone, P, Q) { const m = this.m, o = bone * 12, w = [0, 0, 0]; for (let r = 0; r < 3; r++) w[r] = m[o + r * 4] * P[0] + m[o + r * 4 + 1] * P[1] + m[o + r * 4 + 2] * P[2] + m[o + r * 4 + 3]; const k = bone * 16, inv = this.rig.inv; const iq = qbasis([inv[k], inv[k + 1], inv[k + 2]], [inv[k + 4], inv[k + 5], inv[k + 6]], [inv[k + 8], inv[k + 9], inv[k + 10]]), t = new Float32Array(4), q = new Float32Array(4); qmul(t, 0, this.qw, bone * 4, iq, 0); qmul(q, 0, t, 0, Q, 0); this.setExtra(i, w, q); }
 }
