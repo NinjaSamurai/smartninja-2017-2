@@ -104,7 +104,6 @@ const pDef = () => Math.floor(stat('end') * 0.6) + ((ITEMS[P.eq.armor] || {}).de
 const pCrit = () => 5 + Math.floor(stat('agi') * 0.35) + Math.floor(stat('foc') * 0.2);
 const xpNext = l => 5 * l * (l + 1);
 
-const SKILL_ACTIVE_DEFAULT = ['breath', 'smoke', 'blind', 'iai', 'needle', 'mist', 'stitch', 'camellia'];
 const STAT_INFO = {
   str: ['STR', 'Strength', 'Raises the power of your blade.'],
   agi: ['AGI', 'Agility', 'Speed, evasion, accuracy and critical strikes.'],

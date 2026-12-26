@@ -50,7 +50,7 @@ void main(){ if(uFx.y<.999&&ign(gl_FragCoord.xy+floor(vL.y*0.))>uFx.y) discard; 
   vec3 alb=vC.rgb*mix(.92,d.b*1.9,.55); float big=texture(uNoise,vL.xy*.9+vL.zx*.37).g; if(m==1||m==2||m==3||m==10) alb*=.84+.34*big;
   Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.);
   float rim=pow(1.-max(dot(n,v),0.),3.)*sat(n.y*.6+.55); col+=uRimC.rgb*rim*uRimC.w*(.25+alb)*vC.a; 
-  if(uFx.x>0.) col=mix(col,vec3(1.6,1.5,1.35),min(1.,uFx.x*(.55+1.6*pow(1.-max(dot(n,v),0.),1.6)))); if(uFx.z>0.) col+=vec3(1.5,.10,.04)*uFx.z*(.12+pow(1.-max(dot(n,v),0.),1.5)); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
+float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09),uFx.x)+vec3(1.7,1.45,1.15)*uFx.x*nv*nv*.9; if(uFx.z>0.) col+=vec3(1.7,.13,.05)*uFx.z*(.035+nv*nv*nv*1.15); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
   oCol=vec4(fog(col,vP),1.); }`;
 export function detailArray(tex) { const im = tex.image, n = 12, S = im.width; const c = document.createElement('canvas'); c.width = S; c.height = S * n; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, S, S * n).data; const t = new THREE.DataArrayTexture(new Uint8Array(d.buffer), S, S, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t; }
 /* ------------------------------------------------ keyed two-handed weapon poses (character space: +z forward, +x left) */
@@ -117,6 +117,8 @@ export class Actor {
     sk.solve(po, s.x, s.y, s.z, this.yaw + (s.spin || 0)); const R = [F[1], 0, -F[0]]; // character left axis
     const pitch = this.lean[0] + br + hz * .5, roll = this.lean[1] - hx * .5; if (abs(pitch) + abs(roll) > .002) { const k = .5; let q = qaxis(R[0], 0, R[2], pitch * k); const q2 = qaxis(F[0], 0, F[1], roll * k); const q3 = new Float32Array(4); qmul(q3, 0, q2, 0, q, 0); sk.turn(po, b.spine_01, q3); sk.turn(po, b.spine_02, q3); }
     if (s.twist) sk.turn(po, b.spine_02, qaxis(0, 1, 0, s.twist));
+    // at ease: feet under the hips and arms by the side, not the wide fighter's stance of the source clip
+    this.ease = damp(this.ease || 0, act || (s.idle && s.idle !== 'idle') ? 0 : (1 - this.sneakK) * (1 - this.cbt) * (1 - sm(.1, .9, v)), 8, dt); if (this.ease > .01) { const e = this.ease, t = (n, a) => sk.turn(po, b[n], qaxis(F[0], 0, F[1], a * e)); t('thigh_l', -.085); t('thigh_r', .085); t('foot_l', .085); t('foot_r', -.085); if (!up) { t('upperarm_l', -.16); t('upperarm_r', .16); } }
     let lk = 0; if (s.look != null && !(act && !A.look)) { lk = wrap(s.look - this.yaw); if (abs(lk) > 2.2) lk = 0; lk = max(-1.15, min(1.15, lk)); } this.look = damp(this.look, lk, 6, dt); if (abs(this.look) > .01) { sk.turn(po, b.spine_03, qaxis(0, 1, 0, this.look * .2)); sk.turn(po, b.neck_01, qaxis(0, 1, 0, this.look * .3)); sk.turn(po, b.Head, qaxis(0, 1, 0, this.look * .45)); }
     this.weapon(dt, s, v, act ? A : up); sk.palette(); this.sheath(s);
     // cloth lag: spring towards -velocity, local wind handled in the shader

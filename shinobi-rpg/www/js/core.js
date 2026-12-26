@@ -35,7 +35,6 @@ const DIFF_NAMES = ['Story', 'Easy', 'Normal', 'Hard'];
 const diffLv = () => (G.flags.diff != null ? G.flags.diff : (G.flags.easy ? 1 : 2));
 const diffK = k => ({ ehp: [0.5, 0.75, 1, 1.25], aware: [0.5, 0.7, 1, 1.25], dmg: [0.35, 0.6, 1, 1.35] })[k][diffLv()];
 const setDiff = d => { G.flags.diff = (d + 4) % 4; G.flags.easy = G.flags.diff <= 1; };
-function seeded(s) { s = (s * 9301 + 49297) % 233280 || 1; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 resize();
 const lerp = (a, b, t) => a + (b - a) * t;

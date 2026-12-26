@@ -9,7 +9,9 @@ export function installOverlay(S) {
   const danger = (x, y, t) => { const k = .5 + .5 * sin(t * 26); ctx.save(); ctx.translate(x, y); ctx.rotate(PI / 4); ctx.fillStyle = `rgba(${150 + 70 * k | 0},16,10,.92)`; ctx.fillRect(-6.4, -6.4, 12.8, 12.8); ctx.strokeStyle = '#ffd9c8'; ctx.lineWidth = .7; ctx.strokeRect(-5.4, -5.4, 10.8, 10.8); ctx.restore(); text('危', x, y - 5.6, { size: 10.5, bold: true, align: 'center', color: '#fff2ea', shadow: false }); };
   S.drawOverlay = function () {
     if (!this.ready || this.cur !== (G.map && G.map.id)) return; const sp = (x, y, h) => this.toScreen(x, y, h), t = this.time;
-    const lk = G.lastKnown; if (lk && lk.a > 0 || typeof drawLastKnown === 'function') { try { drawLastKnown((x, y) => sp(x, y, 0)); } catch (e) { /* cosmetic */ } }
+    // where searching guards believe you are: a brush circle on the ground
+    const seen = []; for (const e of G.ents) if (!e.dead && e.state === 'search' && e.lastSeen && !seen.some(q => Math.hypot(q.x - e.lastSeen.x, q.y - e.lastSeen.y) < 24)) seen.push(e.lastSeen);
+    for (const q of seen) { if (Math.hypot(q.x - G.pl.x, q.y - G.pl.y) < 20) continue; const [x, y] = sp(q.x, q.y, .05), r = 15 + sin(t * 2.6) * 1; ctx.save(); ctx.translate(x, y); ctx.scale(1, .74); ctx.rotate(t * .25); inkImg('enso', -r, -r, r * 2, r * 2, '#cfd8ea', .42); ctx.restore(); eye(x, y, .5, false); }
     for (const e of G.ents) {
       if (e.dead) continue; const m = this.st.act.get('e' + this.idOf(e)), hh = (m ? m.rig.h : 1.05) * (e.pose ? .8 : 1) + (e.z || 0) * .05; const [ex, top] = sp(e.x, e.y, hh + .30); if (ex < -30 || ex > VW + 30 || top < -30 || top > VH + 30) continue;
       if (e.state === 'alert') mark(ex, top, '#ff4a2c', 1 + .35 * max(0, 1 - e.t * 5)); else if (e.state === 'suspicious' || (e.aware > .05 && !inCombat(e))) eye(ex, top - 5, cl(e.aware), e.aware > .6); else if (e.state === 'search') eye(ex, top - 5, .55 + .2 * sin(t * 4), false);

@@ -56,7 +56,7 @@ class Dress:
                 def door_(xa, xb, zz):
                     g.box(((xa + xb) / 2, fl + .92, zz), (xb - xa, 1.80, .04), 'boards' if kind in ('hut', 'barrack', 'smith') else 'cedar', tint=(1.5, 1.35, 1.2), grain=1); [g.box(((xa + xb) / 2, fl + y, zz + .01), (xb - xa, .06, .055), 'cedar', tint=wd) for y in (.05, .62, 1.2, 1.78)]
                 door_(a + .05, a + wdt * .56, z - .05)
-                if kind in ('shop', 'inn', 'smith'): cell = s.nor.pop(0) if s.nor else 14; g.cyl((a - .05, top - .02, z + .16), (c + .05, top - .02, z + .16), .022, n=6, lay='bamboo'); g.cloth(a + .02, c - .02, top - .04, top - .82, z + .16, cell, splits=2 if cell in (0, 1, 2, 3) else 3); s.cells = cell
+                if kind in ('shop', 'inn', 'smith'): cell = NOREN.get((x0, y0), 14); g.cyl((a - .05, top - .02, z + .16), (c + .05, top - .02, z + .16), .022, n=6, lay='bamboo'); g.cloth(a + .02, c - .02, top - .04, top - .82, z + .16, cell, splits=2 if cell in (0, 1, 2, 3) else 3); s.cells = cell
                 g.box((m, fl * .45 - .05, zf + .42), (wdt * .8, fl * .9, .42), 'rock', .04, tint=(1, 1, .96), grain=0)
             elif kind == 'shrine':
                 g.quad((a, fl, z), (c, fl, z), (c, top, z), (a, top, z), 'flat', tint=(1.3, 1.2, 1.0), rough=.95, flag=205); [g.box((a + wdt * k / 6, (fl + top) / 2, z + .03), (.03, top - fl, .04), 'cedar', .004, tint=wd) for k in range(1, 6)]; [g.box((m, fl + .02 + 1.93 * k / 7, z + .03), (wdt, .03, .04), 'cedar', .004, tint=wd) for k in range(8)]; g.box((m, fl + .28, z + .035), (wdt - .1, .5, .03), 'cedar', tint=(1.2, 1.05, .9))
@@ -364,8 +364,6 @@ class Dress:
     def waterfall(s): pass
     def run(s):
         g, r = s.g, s.r; id_ = s.id; t = s.t; H_, W_ = t.shape
-        s.nor = {'town': [0, 1, 3, 4, 2, 5]}.get(id_, [])[:]
-        kinds = {'town': ['shop', 'inn', 'house', 'house', 'smith', 'shop', 'shop', 'house', 'hut', 'shrine']}
         rg = regions(t, 'RHD', 0, 0); s.reg = rg
         for i, (x0, y0, x1, y1) in enumerate(rg):
             yH = y1 - 1; door = [x for x in range(x0, x1) if t[yH, x] == 'D']; door = door[0] if door else None
@@ -388,7 +386,8 @@ class Dress:
         for x, y in np.argwhere(t.T == 'o'): X, Z = x * T, (y + .5) * T; g.fence(X, X + T, Z)
         # soften the cut: finish
         return g
-TOWN = {(3, 2): 'shop', (12, 2): 'inn', (26, 2): 'house', (3, 8): 'smith', (26, 8): 'shop', (3, 15): 'house', (11, 15): 'shop', (26, 15): 'inn', (33, 15): 'hut', (3, 24): 'shrine'}
+TOWN = {(3, 2): 'inn', (12, 2): 'shop', (26, 2): 'shop', (3, 8): 'smith', (26, 8): 'shop', (3, 15): 'house', (11, 15): 'shop', (26, 15): 'house', (33, 15): 'hut', (3, 24): 'shrine'}
+NOREN = {(3, 2): 1, (12, 2): 5, (26, 2): 2, (3, 8): 4, (26, 8): 0, (11, 15): 3}      # inn, provisions, teahouse, smith, magistrate, medicine
 def dress(b):
     s = Dress(b); g = s.run()
     if not g.V: b.static = None; return None

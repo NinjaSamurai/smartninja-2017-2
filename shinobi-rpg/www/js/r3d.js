@@ -28407,7 +28407,8 @@ void main() {
     uWet: { value: 0 },
     uBend: { value: Array.from({ length: 6 }, () => new Vector4(0, 0, 0, 0)) },
     uExpo: { value: 1 },
-    uFlash: { value: 0 }
+    uFlash: { value: 0 },
+    uNear: { value: 0 }
   };
   var HEAD_V = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix; uniform float uTime; uniform vec4 uWind; uniform vec3 uCam; uniform sampler2D uNoise; uniform vec4 uBend[6];
@@ -28455,7 +28456,11 @@ vec3 fog(vec3 c,vec3 p){ vec3 d=p-uCam; float L=length(d); d/=L; float hf=uFog.y
   od+=uFog.x*2.2*max(0.,length(p.xz-uHero.xz)-9.)*exp(-hf*max(p.y,-1.)); float n=textureLod(uNoise,p.xz*.012-uWind.xy*uTime*.004,0.).r; od*=.55+.9*n; float f=1.-exp(-max(od,0.)); float s=pow(sat(dot(d,uSunDir)*.5+.5),6.)*uFog.w; return mix(c,uFogCol*(1.+0.*s)+uSunCol*s*.06,f); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 // see-through: geometry between the camera and the hero dissolves in a soft disc
-void seeThrough(vec3 p,float amt){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); float r=length(q*vec2(1.,.8))/uHeroS.z; if(r<1.&&uHeroS.w>0.){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz); if(dc<dh-.9 && p.y>uHero.y+.7){ float k=smoothstep(1.,.45,r)*amt*uHeroS.w; if(ign(gl_FragCoord.xy)<k) discard; } } }
+// (foliage thins out leaf by leaf, everything else fades with a fine pattern; in dialogue uNear also clears what stands right before the lens)
+uniform float uNear;
+bool seen(vec3 p,float amt,float n){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+1.8,uNear,dc); if(uHeroS.w>0.&&dc<dh-.9&&p.y>uHero.y+.7){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); float r=length(q*vec2(1.,.8))/uHeroS.z; k=max(k,smoothstep(1.,.5,r)*amt*uHeroS.w); } return k>0.&&n<k; }
+void seeThrough(vec3 p,float amt){ if(seen(p,amt,ign(gl_FragCoord.xy))) discard; }
+void seeLeaf(vec3 p,float amt,float h){ if(seen(p,amt,mix(h,ign(gl_FragCoord.xy),.22))) discard; }
 vec3 nmap(vec3 n,vec3 p,vec2 uv,vec2 t){ vec3 q0=dFdx(p),q1=dFdy(p); vec2 s0=dFdx(uv),s1=dFdy(uv); vec3 a=cross(q1,n),b=cross(n,q0); vec3 T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); return normalize(n*sqrt(max(1.-dot(t,t),.05))+(T*t.x+B*t.y)*m); }
 `;
   function mat(o) {
@@ -28532,9 +28537,9 @@ void main(){ vec3 N=normalize(vN); vec3 a,t; float r,ao; ground(vP,N,a,t,r,ao); 
 vec3 place(vec3 p,out vec3 nrm,vec3 n,float sway){ float c=cos(aI0.w),s=sin(aI0.w); mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c); vec3 q=R*(p*aI1.x); nrm=R*n; q.xz+=q.y*aI1.zw; nrm.xz+=nrm.y*aI1.zw*.0; vec3 b=aI0.xyz; vec3 w=windAt(b+q*.35); float h=q.y/uTree; 
   vec3 o=vec3(w.x,0.,w.z)*h*h*.10*uTree; float ph=dot(b.xz,vec2(.7,1.3)); o+=sway*(vec3(w.x,-.35*abs(w.x),w.z)*.16+vec3(sin(uTime*3.1+ph+q.x*2.3),sin(uTime*3.9+q.z*2.1+ph),cos(uTime*2.7+q.y*1.9+ph))*(.012+.028*length(w.xz))); return b+q+o; }
 `;
-  var leafV = INST + `in vec3 position; in vec3 normal; in vec2 uv; in vec4 color; out vec3 vP; out vec3 vN; out vec2 vU; out vec3 vC; void main(){ vec3 n; vec3 p=place(position,n,normal,color.g*aI1.x); vP=p; vN=n; vU=uv; vC=vec3(color.r,aI1.y,position.y/uTree); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-  var leafF = `uniform sampler2D uFol,uFoln; uniform vec4 uSeason; uniform vec3 uTintA,uTintB; uniform float uTrans; in vec3 vP; in vec3 vN; in vec2 vU; in vec3 vC;
-void main(){ vec4 t=texture(uFol,vU); vec2 px=vU*vec2(textureSize(uFol,0)); vec2 dx=dFdx(px),dy=dFdy(px); float ml=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=t.a*(1.+ml*.28); a=(a-.45)/max(fwidth(a),1e-4)+.5; if(a<.12) discard; seeThrough(vP,.92);
+  var leafV = INST + `in vec3 position; in vec3 normal; in vec2 uv; in vec4 color; out vec3 vP; out vec3 vN; out vec2 vU; out vec3 vC; out float vH; void main(){ vec3 n; vec3 p=place(position,n,normal,color.g*aI1.x); vP=p; vH=fract(color.b*3.7+aI0.x*7.31); vN=n; vU=uv; vC=vec3(color.r,aI1.y,position.y/uTree); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  var leafF = `uniform sampler2D uFol,uFoln; uniform vec4 uSeason; uniform vec3 uTintA,uTintB; uniform float uTrans; in vec3 vP; in vec3 vN; in vec2 vU; in vec3 vC; in float vH;
+void main(){ vec4 t=texture(uFol,vU); vec2 px=vU*vec2(textureSize(uFol,0)); vec2 dx=dFdx(px),dy=dFdy(px); float ml=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=t.a*(1.+ml*.28); a=(a-.45)/max(fwidth(a),1e-4)+.5; if(a<.12) discard; seeLeaf(vP,.95,vH);
   vec4 nt=texture(uFoln,vU); vec3 N=normalize(vN); vec3 n=nmap(N,vP,vU,(nt.rg*2.-1.)*.8); vec3 v=normalize(uCam-vP); 
   vec3 alb=t.rgb*t.rgb*mix(uTintA,uTintB,vC.y); Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.rough=.62; s.spec=.55; s.ao=vC.r*mix(.55,1.,nt.b); s.sss=uTrans; s.sssc=vec3(1.05,1.0,.55); vec3 c=shade(s,vP,v,mix(.55,1.,smoothstep(.25,.85,vC.r))); oCol=vec4(fog(c,vP),clamp(a,0.,1.)); }`;
   var leafDF = `uniform sampler2D uFol; in vec2 vU; void main(){ if(texture(uFol,vU).a<.42) discard; oCol=vec4(1.); }`;
@@ -29893,7 +29898,7 @@ void main(){ if(uFx.y<.999&&ign(gl_FragCoord.xy+floor(vL.y*0.))>uFx.y) discard; 
   vec3 alb=vC.rgb*mix(.92,d.b*1.9,.55); float big=texture(uNoise,vL.xy*.9+vL.zx*.37).g; if(m==1||m==2||m==3||m==10) alb*=.84+.34*big;
   Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.metal=DM[m]; s.rough=clamp(DR[m]*mix(.8,1.2,d.a),.10,1.); s.spec=DK[m]; s.sheen=DH[m]; s.sss=DT[m]; s.sssc=m==0?vec3(1.3,.55,.35):vec3(1.); s.ao=vC.a; vec3 v=normalize(uCam-vP); vec3 col=shade(s,vP,v,1.);
   float rim=pow(1.-max(dot(n,v),0.),3.)*sat(n.y*.6+.55); col+=uRimC.rgb*rim*uRimC.w*(.25+alb)*vC.a; 
-  if(uFx.x>0.) col=mix(col,vec3(1.6,1.5,1.35),min(1.,uFx.x*(.55+1.6*pow(1.-max(dot(n,v),0.),1.6)))); if(uFx.z>0.) col+=vec3(1.5,.10,.04)*uFx.z*(.12+pow(1.-max(dot(n,v),0.),1.5)); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
+float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col,col*1.9+vec3(.12,.11,.09),uFx.x)+vec3(1.7,1.45,1.15)*uFx.x*nv*nv*.9; if(uFx.z>0.) col+=vec3(1.7,.13,.05)*uFx.z*(.035+nv*nv*nv*1.15); if(uFx.w>0.) col=mix(col,vec3(.25,.35,.9)*(.15+2.*pow(1.-max(dot(n,v),0.),2.)),uFx.w);
   oCol=vec4(fog(col,vP),1.); }`;
   function detailArray(tex) {
     const im = tex.image, n2 = 12, S4 = im.width;
@@ -30203,6 +30208,18 @@ void main(){ if(uFx.y<.999&&ign(gl_FragCoord.xy+floor(vL.y*0.))>uFx.y) discard; 
         sk.turn(po, b.spine_02, q3);
       }
       if (s.twist) sk.turn(po, b.spine_02, qaxis(0, 1, 0, s.twist));
+      this.ease = damp(this.ease || 0, act || s.idle && s.idle !== "idle" ? 0 : (1 - this.sneakK) * (1 - this.cbt) * (1 - sm(0.1, 0.9, v)), 8, dt2);
+      if (this.ease > 0.01) {
+        const e = this.ease, t2 = (n2, a) => sk.turn(po, b[n2], qaxis(F[0], 0, F[1], a * e));
+        t2("thigh_l", -0.085);
+        t2("thigh_r", 0.085);
+        t2("foot_l", 0.085);
+        t2("foot_r", -0.085);
+        if (!up) {
+          t2("upperarm_l", -0.16);
+          t2("upperarm_r", 0.16);
+        }
+      }
       let lk = 0;
       if (s.look != null && !(act && !A2.look)) {
         lk = wrap(s.look - this.yaw);
@@ -31530,12 +31547,18 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     S4.drawOverlay = function() {
       if (!this.ready || this.cur !== (G.map && G.map.id)) return;
       const sp = (x, y2, h) => this.toScreen(x, y2, h), t2 = this.time;
-      const lk = G.lastKnown;
-      if (lk && lk.a > 0 || typeof drawLastKnown === "function") {
-        try {
-          drawLastKnown((x, y2) => sp(x, y2, 0));
-        } catch (e) {
-        }
+      const seen = [];
+      for (const e of G.ents) if (!e.dead && e.state === "search" && e.lastSeen && !seen.some((q) => Math.hypot(q.x - e.lastSeen.x, q.y - e.lastSeen.y) < 24)) seen.push(e.lastSeen);
+      for (const q of seen) {
+        if (Math.hypot(q.x - G.pl.x, q.y - G.pl.y) < 20) continue;
+        const [x, y2] = sp(q.x, q.y, 0.05), r = 15 + sin6(t2 * 2.6) * 1;
+        ctx.save();
+        ctx.translate(x, y2);
+        ctx.scale(1, 0.74);
+        ctx.rotate(t2 * 0.25);
+        inkImg("enso", -r, -r, r * 2, r * 2, "#cfd8ea", 0.42);
+        ctx.restore();
+        eye(x, y2, 0.5, false);
       }
       for (const e of G.ents) {
         if (e.dead) continue;
@@ -31775,9 +31798,25 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
   var F0 = new V3();
   S3.titleCam = () => {
     S3.title = 1;
-    S3.camO = { d: 13, p: 16, y: -0.35, fy: 1.7, x: G.pl.x * K2 + 2.4, z: G.pl.y * K2 - 1.5, dof: 0.5, k: 1 };
+    S3.camO = { d: 8.6, p: 8, y: -5, fy: 1.72, x: G.pl.x * K2 - 1.9, z: G.pl.y * K2 - 0.5, dof: 0.22, k: 1 };
     S3.snap = true;
   };
+  var BLAZE = [[-2.7, -6.6, 2.1], [-0.9, -5.6, 1.3], [0.8, -6.9, 2.3], [2.6, -5.7, 1.6], [4.4, -7, 2]];
+  function titleFx(dt2) {
+    if (S3.wz0 == null) S3.wz0 = U.uWind.value.z;
+    U.uWind.value.z = 1.25 + 0.3 * sin5(S3.time * 0.5);
+    const x0 = G.pl.x * K2, z0 = G.pl.y * K2, W = S3.e.world;
+    const C4 = S3.camO;
+    C4.y = -5 + 1.6 * sin5(S3.time * 0.11);
+    C4.x = x0 - 1.9 + 0.18 * sin5(S3.time * 0.13 + 1);
+    BLAZE.forEach(([dx, dz, s], i) => {
+      const x = x0 + dx, z = z0 + dz, y2 = W.hAt(x, z);
+      S3.ps.fire("tf" + i, x, y2 + 0.1, z, s, dt2, 0.8);
+      S3.glow(x, y2 + 0.7 * s, z, 2.2 * s, [1.5, 0.62, 0.18], 0.3);
+      S3.LL.push({ id: "tl" + i, x, y: y2 + 1.5, z: z + 0.6, r: 11, c: [6.5, 2.7, 0.85], f: 0.5, pri: -9 });
+      S3.ps.rate("ts" + i, 1.1, dt2, () => S3.ps.add({ k: "smoke", x, y: y2 + 1.4 * s, z, vx: 0, vy: R0(0.8, 1.5), vz: 0, wd: 0.9, w: R0(0.6, 1.1), gr: 2.8, c: [0.09, 0.075, 0.07], a: 0.3, life: R0(4, 7), ro: R0(-0.4, 0.4) }));
+    });
+  }
   var al = () => G.alpha == null ? 1 : G.alpha;
   var ix = (a) => {
     const x = a.px != null && a.isPlayer == null && a.spr && a.x0 != null ? a.px : a.x, o = a._ox;
@@ -31980,6 +32019,13 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         }
       }
     }
+    if (D2 && !near && D2.name) {
+      const q = D2.name.toLowerCase().split(" ").pop();
+      for (const n2 of G.map.npcs) if (visibleNpc(n2) && (n2.id.startsWith(q) || n2.spr === q)) {
+        near = n2;
+        break;
+      }
+    }
     S3.spk = near;
     for (const n2 of G.map.npcs) {
       if (!visibleNpc(n2)) continue;
@@ -32066,7 +32112,15 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       const X2 = e.x * K2, Z = e.y * K2;
       if (hypot5(X2 - S3.f.x, Z - S3.f.z) > 34) continue;
       const m = memo(e), wind = e.state === "wind", u2 = wind ? min5(1, e.t / e.windT) : e.state === "act" ? 1 + min5(1, e.t / max5(0.1, e.actT)) : e.state === "rec" ? 2 + min5(1, e.t / min5(0.6, e.recT)) : 0;
-      if (wind && m.ps !== "wind") m.n++;
+      if (wind && m.ps !== "wind") {
+        m.n++;
+        m.gl = 0;
+      }
+      if (wind && !m.gl && e.move !== "shoot" && !LOOKB[e.spr] && e.t > e.windT * 0.45) {
+        m.gl = 1;
+        const a2 = S3.st.get("e" + m.id, e.spr), bs = a2 && a2.wP ? a2.bladeSeg([]) : null;
+        if (bs) S3.ps.add({ k: "flare", x: bs[3], y: bs[4], z: bs[5], w: e.perilous ? 0.85 : 0.5, c: e.perilous ? [4.5, 0.9, 0.4] : [2.6, 2.7, 3], life: 0.22 });
+      }
       m.ps = e.state;
       const tele = wind && e.move !== "shoot" ? e.perilous ? 0.55 + 0.35 * sin5(e.t * 26) : 0.28 * u2 : 0;
       if (LOOKB[e.spr]) {
@@ -32422,7 +32476,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         }
         const c = cos5(m.a), s = sin5(m.a), o = (d.side ? 1 : -1) * 0.1;
         D2.add(x + c * o, z - s * o, 0.062, 0.15, S3.footC, a * 0.5, 3, m.a);
-      } else if (d.kind === "blood" && !G.flags.noBlood) D2.add(x, z, 0.09 * (d.s || 1) + 0.05, 0.08 * (d.s || 1) + 0.05, [0.2, 0.012, 0.01], a * 0.92, 1, d.x, d.y * 0.13);
+      } else if (d.kind === "blood" && !G.flags.noBlood) D2.add(x, z, 0.09 * (d.s || 1) + 0.05, 0.08 * (d.s || 1) + 0.05, [0.055, 5e-3, 5e-3], a * 0.9, 1, d.x, d.y * 0.13);
       else if (d.kind === "scorch") D2.add(x, z, 2.1, 2, [0.012, 0.01, 9e-3], a * 0.85, 2, d.x, d.y * 0.1);
     }
     for (const b of S3.blots) {
@@ -32439,26 +32493,45 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       }
     }
   }
+  var TALL = { T: 7, P: 6, h: 5, b: 6, v: 4.5, H: 4.5, R: 5.2, c: 5, "#": 2.6, G: 4.5, m: 4, i: 4.2, I: 4.2 };
+  function clearPitch(x, z, base) {
+    const m = G.map, tx = x / T, tz = z / T;
+    let p = base;
+    for (let j = 1; j < 7; j++) for (let i = -1; i <= 1; i++) {
+      const c = (m.grid[floor2(tz) + j] || [])[floor2(tx + i)], h = TALL[c];
+      if (!h) continue;
+      const dz = max5(0.6, (floor2(tz) + j) * T - z), q = atan23(h - 1.2, dz) * 57.3;
+      p = max5(p, min5(58, q));
+    }
+    return p;
+  }
   function camera(dt2) {
     const p = G.pl, m = G.map, C4 = S3.camK, W = S3.e.world, D2 = talker();
     const px = ix(p) * K2, pz = iy(p) * K2, A2 = innerWidth / innerHeight;
-    let d = G.inFight ? 21.5 : S3.combatNear ? 23 : 25, pit = 48, fx = px, fz = pz, fy = 0.95, dof = 0, k = 4.2, yaw = 0;
+    let d = G.inFight ? 19.2 : S3.combatNear ? 20.6 : 22.4, pit = 47, fx = px, fz = pz, fy = 0.95, dof = 0, k = 4.2, yaw = 0;
     if (G.bossBar && !G.bossBar.dead) {
       const b = G.bossBar, bx = b.x * K2 - px, bz = b.y * K2 - pz, l = min5(1, 7 / (hypot5(bx, bz) || 1));
       fx += bx * 0.32 * l;
       fz += bz * 0.32 * l;
-      d = 23;
+      d = 20.8;
     }
     if (D2 && !G.inFight) {
       const n2 = S3.spk;
       d = n2 || !D2.name ? 13.5 : 15;
-      pit = 34;
       dof = 0.5;
       fy = 1.15;
       if (n2) {
-        fx = (px + n2.px * K2) / 2;
-        fz = (pz + n2.py * K2) / 2;
+        const sx2 = n2.px * K2 - px, sz = n2.py * K2 - pz, l = hypot5(sx2, sz), q = l > 9 ? 9 / l : 1;
+        fx = px + sx2 * q / 2;
+        fz = pz + sz * q / 2;
+        d += max5(0, min5(6, l - 4) * 0.8);
       }
+      if (S3.dk !== D2) {
+        S3.dk = D2;
+        S3.dp = clearPitch(px, max5(pz, fz), 34);
+      }
+      pit = S3.dp;
+      fz += (pit - 34) * 0.022;
       k = 2.6;
     } else if (G.busy && !G.inFight && !UI.stack.length) {
       d = 21;
@@ -32534,6 +32607,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     e.setCam(F0, C4.d, C4.p, C4.y, C4.fov);
     e.pp.dof = S3.q > 0 && S3.lens > 0 ? C4.dof * (S3.lens > 1 ? 1.2 : 0.8) : 0;
     e.pp.dofFocus = C4.d;
+    U.uNear.value = damp2(U.uNear.value, D2 && !G.inFight ? C4.d * 0.46 : 3, 5, dt2);
     const hx = px, hz = pz, hy = W.hAt(hx, hz);
     U.uHero.value.set(hx, hy, hz, 1);
     const o = e.project(hx, hy + 1, hz, _o);
@@ -32546,6 +32620,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
   S3.render = function(dt0) {
     if (G.mode === "map" && this.title) {
       this.title = 0;
+      if (S3.wz0 != null) U.uWind.value.z = S3.wz0;
       this.camO = null;
       this.snap = true;
     }
@@ -32564,7 +32639,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     ps.Q.begin();
     ps.D.begin();
     this.pr.begin();
-    const live = !UI.stack.length || G.inFight || talker();
+    const live = !UI.stack.length || G.inFight || talker() || this.title;
     const n2 = this.warmW > 0 ? 90 : 1;
     if (this.warmW > 0) {
       for (let i = 0; i < n2; i++) {
@@ -32574,6 +32649,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       this.warmW = 0;
     }
     props(live ? dt2 : 0);
+    if (this.title) titleFx(dt2);
     hero(adt);
     this.blob(this.hs.x, this.hs.z, 0.36, G.pl.state === "dead" ? 0 : 0.45);
     npcs(dt2);
@@ -32597,6 +32673,10 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     ps.D.end();
     const LL = this.LL;
     if (this.liftL) LL.push(this.liftL);
+    {
+      const hk = this.env.hero == null ? 0.35 : this.env.hero;
+      if (G.map.dark <= 0.3 && hk > 0) LL.push({ id: "hero", x: this.hs.x + 0.5, y: this.hs.y + 2.7, z: this.hs.z + 1.3, r: 6, c: [1.25 * hk, 1.15 * hk, 1.05 * hk], f: 0, pri: -20 });
+    }
     if (G.map.dark > 0.3) LL.push({ id: "hero", x: this.hs.x + 0.4, y: this.hs.y + 2.6, z: this.hs.z + 1.1, r: 7, c: G.map.id === "cave" ? [0.9, 1.15, 1.5] : G.map.id === "castle" ? [1.1, 0.8, 0.6] : [0.55, 0.65, 0.9], f: 0, pri: -20 });
     this.lt.update(dt2, LL, this.f, this.time);
     const B2 = U.uBend.value;

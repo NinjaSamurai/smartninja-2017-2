@@ -21,16 +21,16 @@ class B:
         s.nw += m * (n + 1)
     def card(s, p, d, up, size, cell, c, bend=.25, asp=1.0, segs=2, ao=(.6, 1.0), sway=(.2, 1.0), flip=None, nmix=.65, wide=1):
         """bough card: base p, growing along d, facing up; c = crown centre for soft normals"""
-        d = nz(d); sd = nz(np.cross(d, up)); up = np.cross(sd, d); f = s.r.rand() < .5 if flip is None else flip; cx, cy = cell % 4, cell // 4; e = .004
+        d = nz(d); sd = nz(np.cross(d, up)); up = np.cross(sd, d); f = s.r.rand() < .5 if flip is None else flip; cx, cy = cell % 4, cell // 4; e = .004; hc = (s.nl * .61803) % 1
         for i in range(segs + 1):
             t = i / segs; q = p + d * size * t - up * bend * size * t * t
             for k in (0, 1):
-                x = (k - .5) * size * asp; v = q + sd * x - up * abs(x) * .18 * wide; u = 1 - k if f else k; s.l[0].append(v); fn = nz(up + d * bend * t); s.l[1].append(nz(fn * (1 - nmix) + nz(v - c) * nmix)); s.l[2].append(((cx + e + u * (1 - 2 * e)) / 4, (cy + 1 - e - t * (1 - 2 * e)) / 4)); s.l[3].append((ao[0] + (ao[1] - ao[0]) * t, sway[0] + (sway[1] - sway[0]) * t))
+                x = (k - .5) * size * asp; v = q + sd * x - up * abs(x) * .18 * wide; u = 1 - k if f else k; s.l[0].append(v); fn = nz(up + d * bend * t); s.l[1].append(nz(fn * (1 - nmix) + nz(v - c) * nmix)); s.l[2].append(((cx + e + u * (1 - 2 * e)) / 4, (cy + 1 - e - t * (1 - 2 * e)) / 4)); s.l[3].append((ao[0] + (ao[1] - ao[0]) * t, sway[0] + (sway[1] - sway[0]) * t, hc))
         for i in range(segs): a = s.nl + i * 2; s.l[4] += [(a, a + 1, a + 2), (a + 1, a + 3, a + 2)]
         s.nl += (segs + 1) * 2
     def out(s, pk, name, bark, tint=(1, 1, 1), **ex):
         if s.nw: P, N, U, A, I = [np.array(x) for x in s.w]; pk.mesh(name + '_w', P, I, N=N, UV=U, C=np.c_[np.tile(np.array(tint) * .5, (len(P), 1)), A], extra={'layer': bark, **ex})
-        if s.nl: P, N, U, A, I = [np.array(x) for x in s.l]; cr = s.r; pk.mesh(name + '_l', P, I, N=N, UV=U, C=np.c_[A[:, 0], A[:, 1], np.zeros(len(P)), np.ones(len(P))], extra=ex)
+        if s.nl: P, N, U, A, I = [np.array(x) for x in s.l]; cr = s.r; pk.mesh(name + '_l', P, I, N=N, UV=U, C=np.c_[A[:, 0], A[:, 1], A[:, 2], np.ones(len(P))], extra=ex)
         print(name, 'wood', len(s.w[4]), 'leaf tris', len(s.l[4]))
 def bez(p0, p1, p2, n): t = np.linspace(0, 1, n)[:, None]; return (1 - t) ** 2 * p0 + 2 * t * (1 - t) * p1 + t * t * p2
 

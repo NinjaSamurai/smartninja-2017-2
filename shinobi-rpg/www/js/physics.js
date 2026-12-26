@@ -46,11 +46,6 @@ function physicsStep(e, dt) {
   if (hit && dt > 0) { e.vx = (e.x - ox) / dt; e.vy = (e.y - oy) / dt; }
   return Math.hypot(e.x - ox, e.y - oy);
 }
-// legacy helper used by older code paths (pushes, knockback)
-function substepMove(e, dx, dy) {
-  const ox = e.x, oy = e.y; moveActor(e, dx, dy);
-  return [Math.abs((e.x - ox) - dx) > 0.5, Math.abs((e.y - oy) - dy) > 0.5];
-}
 function boxFreeCircle(x, y, r) {
   const fake = { x, y, r, isPlayer: false };
   for (let ty = Math.floor((y - 3 - r) / 16); ty <= Math.floor((y - 3 + r) / 16); ty++) for (let tx = Math.floor((x - r) / 16); tx <= Math.floor((x + r) / 16); tx++) if (solidFor(fake, tx, ty)) {
@@ -95,11 +90,6 @@ function lightAt(x, y) {
   for (const s of m.lightSrc || []) { if (s.lantern && !m.lit[s.lantern[0] + ',' + s.lantern[1]]) continue; const d = Math.hypot(s.x - x, s.y - y); if (d < s.r) v += (1 - d / s.r) * 0.9; }
   return clamp(v, 0.12, 1);
 }
-function nearestLight(x, y) {
-  let best = null, bd = 1e9;
-  for (const s of G.map.lightSrc || []) { const d = Math.hypot(s.x - x, s.y - y); if (d < bd && d < s.r * 1.4) { bd = d; best = s; } }
-  return best;
-}
 
 /* ----- ground decals ----- */
 function addDecal(d) { G.decals.push(Object.assign({ t: 0, life: 12 }, d)); if (G.decals.length > 220) G.decals.shift(); }
@@ -111,15 +101,3 @@ function bloodBurst(x, y, n, dirx, diry) {
   }
 }
 function updateDecals(dt) { for (const d of G.decals) d.t += dt; G.decals = G.decals.filter(d => d.t < d.life); }
-function drawDecals(cx, cy) {
-  for (const d of G.decals) {
-    const a = clamp(Math.min(1, (d.life - d.t) / 3), 0, 1) * (d.a || 1), x = Math.round(d.x - cx), y = Math.round(d.y - cy);
-    if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
-    ctx.globalAlpha = a;
-    if (d.kind === 'foot') { ctx.fillStyle = d.col || 'rgba(40,24,12,.35)'; ctx.fillRect(x, y, 2, 1); ctx.fillRect(x + (d.side ? 3 : -3), y - 2, 2, 1); }
-    else if (d.kind === 'blood') { ctx.fillStyle = d.col || '#5a0c0c'; ctx.fillRect(x, y, d.s || 1, Math.max(1, (d.s || 1) - 1)); }
-    else if (d.kind === 'scorch') { ctx.fillStyle = 'rgba(10,8,6,.55)'; ctx.beginPath(); ctx.ellipse(x, y, 18, 9, 0, 0, Math.PI * 2); ctx.fill(); }
-    else if (d.kind === 'splash') { const k = d.t / d.life; ctx.strokeStyle = 'rgba(200,220,240,' + (0.6 * (1 - k)) + ')'; ctx.beginPath(); ctx.ellipse(x, y, 1 + k * 4, 0.5 + k * 1.6, 0, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-  }
-}

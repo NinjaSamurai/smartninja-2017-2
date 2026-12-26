@@ -174,73 +174,10 @@ function updateCamera(dt) { const [x, y] = camTarget(); const k = 1 - Math.pow(0
 
 /* ----- drawing ----- */
 function drawMap() { R3.drawOverlay(); drawMapUI(); }
-function drawMap2D() {
-  const m = G.map;
-  const [sx, sy] = Shake.off();
-  const cx = Math.round(G.cam.x - sx), cy = Math.round(G.cam.y - sy);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
-  ctx.drawImage(m.canvas, -cx, -cy);
-  const x0 = Math.max(0, Math.floor(cx / 16) - 1), y0 = Math.max(0, Math.floor(cy / 16) - 1);
-  const x1 = Math.min(m.w - 1, Math.ceil((cx + VW) / 16) + 1), y1 = Math.min(m.h - 1, Math.ceil((cy + VH) / 16) + 2);
-  drawMapAnim(m, cx, cy, x0, y0, x1, y1, G.time);
-  drawDecals(cx, cy);
-  drawGroundFx(cx, cy);
-  const list = [], lights = [], fr = Math.floor(G.time * 7);
-  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (m.grid[ty][tx] === '_') {
-    const pressed = tileAt(tx, ty) === 'O' || (Math.floor(G.pl.x / 16) === tx && Math.floor((G.pl.y - 2) / 16) === ty);
-    ctx.drawImage(objSprite('_', 0, 0, pressed).img, tx * 16 - cx, ty * 16 - cy);
-  }
-  for (const ga of G.gateAnims) { if (ga.t > 0.6) continue; const o = objSprite('V', 0, 0); ctx.globalAlpha = 1 - ga.t / 0.6; ctx.drawImage(o.img, ga.x * 16 + 8 - o.ax - cx, ga.y * 16 + 16 - o.h - cy - ga.t * 30); ctx.globalAlpha = 1; }
-  for (const sl of G.slides) { const k = Math.min(1, sl.t / 0.22), o = objSprite('O', 0, 0); const bx = lerp(sl.fx, sl.tx, k) * 16 + 8 - cx, by = lerp(sl.fy, sl.ty, k) * 16 + 16 - cy; list.push({ y: by + cy - 1, draw: () => ctx.drawImage(o.img, Math.round(bx - o.ax), Math.round(by - o.h)) }); }
-  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    const ch = tileAt(tx, ty);
-    if (OBJS.indexOf(ch) >= 0) {
-      if (G.slides.some(sl => sl.tx === tx && sl.ty === ty)) continue;
-      const v = hash2(tx * 7, ty * 13) * 3 | 0;
-      const opened = (ch === 'C' && G.flags['chest_' + G.mapId + '_' + tx + '_' + ty]) || (ch === 'L' && m.lit[tx + ',' + ty]);
-      const o = objSprite(ch, ch === 'T' || ch === 'h' || ch === 'b' ? v : 0, (ch === 't' || ch === 'L') ? (fr + tx) % 3 : 0, opened);
-      const bx = tx * 16 + 8 - cx, by = ty * 16 + 16 - cy;
-      list.push({ y: ty * 16 + 15, draw: () => {
-        if (ch === 'T' || ch === 'h' || ch === 'P') { const s = shadowImg(20); ctx.drawImage(s, Math.round(bx - 10), Math.round(by - 6)); }
-        const ix = Math.round(bx - o.ax), iy = Math.round(by - o.h + (ch === 'T' || ch === 'h' || ch === 'P' ? 1 : 0));
-        if (SWAY.indexOf(ch) >= 0) drawSway(o.img, ix, iy, tx * 0.7 + ty * 0.45, ch === '"' ? 0.6 : 1); else ctx.drawImage(o.img, ix, iy);
-      } });
-    }
-    if (m.dark) {
-      const fl = 0.92 + Math.sin(G.time * 9 + tx * 3 + ty) * 0.07, lx = tx * 16 + 8 - cx, ly = ty * 16 + 6 - cy;
-      if (ch === 't') lights.push({ x: lx, y: ly, r: 82 * fl, a: 1, glow: 'rgba(255,140,50,.24)' });
-      else if (ch === 'l' || (ch === 'L' && m.lit[tx + ',' + ty])) lights.push({ x: lx, y: ly, r: ch === 'L' ? 64 : 48, a: 0.8, glow: 'rgba(255,190,100,.22)' });
-      else if (ch === 'x' && (tx + ty) % 3 === 0) lights.push({ x: lx, y: ly + 2, r: 42 * fl, a: 0.55, glow: 'rgba(255,80,20,.2)' });
-    }
-  }
-  for (const n of m.npcs) {
-    if (!visibleNpc(n)) continue;
-    list.push({ y: n.py, draw: () => drawActor(n.spr, n.mv ? 'walk' : 'idle', n.dir || 'down', n.mv ? Math.floor(n.af) % 4 : (Math.floor(G.time / 0.9 + n.x0 * 0.37) % 2), n.px - cx, n.py - cy) });
-  }
-  combatDrawables(list, cx, cy);
-  list.sort((a, b) => a.y - b.y);
-  for (const d of list) d.draw();
-  drawCombatOverlay(cx, cy);
-  const amb = AMBIENCE[G.mapId] || {};
-  if (amb.clouds) drawClouds(cx, cy, m);
-  Parts.draw(ctx);
-  if (amb.rays) drawRays(amb.rays);
-  if (m.dark) { lights.push({ x: G.pl.x - cx, y: G.pl.y - cy - 8, r: 78, a: 0.92 }); for (const c of (G.party || [])) lights.push({ x: c.x - cx, y: c.y - cy - 8, r: c.kind === 'kuro' ? 26 : 40, a: 0.5 }); drawLighting(m.dark, m.darkCol, lights); }
-  if (amb.grade) { ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = amb.grade; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; }
-  if (amb.tint) { ctx.fillStyle = amb.tint; ctx.fillRect(0, 0, VW, VH); }
-  if (G.pl.blindT > 0) {
-    const a = Math.min(1, G.pl.blindT) * 0.9, gx = G.pl.x - cx, gy = G.pl.y - cy - 8;
-    const gr = ctx.createRadialGradient(gx, gy, 10, gx, gy, 70); gr.addColorStop(0, 'rgba(10,8,4,0)'); gr.addColorStop(1, 'rgba(10,8,4,' + a + ')');
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, VW, VH);
-  }
-  const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.5, VW / 2, VH / 2, VH * 0.98);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.4)');
-  ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
-}
 function drawMapUI() {
   if (UI.stack.some(w => w instanceof PauseScreen || w instanceof Letter || w instanceof GoldPanel || w instanceof ChapterCard || w instanceof TechWheel)) return;
   if (!G.busy || G.inFight) drawHUD();
-  const B = G.banner; if (B && B.t < 3.4) {
+  const B = G.banner; if (G.inFight && B && B.t < 3) B.t = 9; if (B && B.t < 3.4) {
     // the name of a place, written across the top
     const a = clamp(Math.min(B.t * 2, (3.4 - B.t) * 1.8), 0, 1), parts = B.s.split(' — '), main = parts[parts.length - 1], pre = parts.length > 1 ? parts[0] : ''; ctx.save(); ctx.globalAlpha = a;
     ctx.font = font(20, 0, 0, 'm'); const w = ctx.measureText(main).width + main.length * .8; inkStroke('stroke', VW / 2 - w / 2 - 50, 33, w + 130, 44, INK, .80, .1 + B.t * 1.9);
@@ -342,18 +279,18 @@ const VERSION = '6.0';
 function drawTitle() {
   const t = G.time - (Title.t0 || (Title.t0 = G.time)), k = easeOut(t / 1.8), lx = VW * .235; ctx.save();
   const g = ctx.createLinearGradient(0, 0, VW * .62, 0); g.addColorStop(0, 'rgba(8,7,11,.80)'); g.addColorStop(.55, 'rgba(8,7,11,.42)'); g.addColorStop(1, 'rgba(8,7,11,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY);
-  inkImg('enso', lx - 63, 14, 126, 126, '#a82c22', .95 * k);
-  text('影', lx - 27, 40, { size: 60, fam: 'b', align: 'center', color: '#f4ead4' }); text('沼', lx + 28, 48, { size: 60, fam: 'b', align: 'center', color: '#f4ead4' });
-  ctx.globalAlpha = clamp((t - .5) * 1.2, 0, 1); text('KAGENUMA', lx, 139, { size: 25, fam: 'm', align: 'center', color: '#f4ead4', ls: 5 }); inkStroke('line', lx - 84, 168, 176, 4, VERM, 1, (t - .7) * 1.1); text('Ashes of the Shinobi', lx, 173, { size: 12.5, italic: true, align: 'center', color: '#d9c597', ls: .3 });
+  inkImg('enso', lx - 55, 5, 110, 110, '#a82c22', .95 * k);
+  text('影', lx - 24, 28, { size: 53, fam: 'b', align: 'center', color: '#f4ead4' }); text('沼', lx + 25, 35, { size: 53, fam: 'b', align: 'center', color: '#f4ead4' });
+  ctx.globalAlpha = clamp((t - .5) * 1.2, 0, 1); text('KAGENUMA', lx, 116, { size: 24, fam: 'm', align: 'center', color: '#f4ead4', ls: 5 }); inkStroke('line', lx - 82, 144, 172, 4, VERM, 1, (t - .7) * 1.1); text('Ashes of the Shinobi', lx, 148, { size: 12, italic: true, align: 'center', color: '#d9c597', ls: .3 });
   ctx.globalAlpha = .5; text(VERSION, VW - 8, VH - 15, { size: 8.5, align: 'right', color: BONE }); ctx.restore();
 }
 const Title = {};
 class PressStart extends Widget {
   update() { if (Input.take('ok') || Input.take('menu') || Input.take('cancel')) { Snd.unlock(); this.finish(); } }
-  draw() { ctx.save(); ctx.globalAlpha = clamp((G.time - (Title.t0 || 0) - 1.4), 0, 1) * (.55 + .45 * Math.sin(G.time * 2.4)); text(Input.touch ? 'Tap A to begin' : 'Press Enter', VW * .235, 216, { size: 12.5, align: 'center', color: '#ecdcb6', ls: .5 }); ctx.restore(); }
+  draw() { ctx.save(); ctx.globalAlpha = clamp((G.time - (Title.t0 || 0) - 1.4), 0, 1) * (.55 + .45 * Math.sin(G.time * 2.4)); text(Input.touch ? 'Tap A to begin' : 'Press Enter', VW * .235, 190, { size: 13, align: 'center', color: '#ecdcb6', ls: .5 }); ctx.restore(); }
 }
-// a live scene behind the title: Ren alone on the snowless pass at dusk
-async function titleScene() { if (!P.eq) newPlayer(); await loadMap('pass', 14, 12, 'up'); G.ents = []; G.party = []; G.titleScene = 1; for (const n of G.map.npcs) n.hidden = true; G.mode = 'title'; R3.titleCam(); }
+// a live scene behind the title: Ren before the ruins of his home
+async function titleScene() { if (!P.eq) newPlayer(); await loadMap('village', 14, 7, 'up'); G.ents = []; G.party = []; G.titleScene = 1; for (const n of G.map.npcs) n.hidden = true; G.mode = 'title'; R3.titleCam(); }
 async function titleScreen() {
   G.mode = 'title'; Fade.a = 1; Fade.to(0, 1.6);
   await UI.push(new PressStart());
@@ -361,7 +298,7 @@ async function titleScreen() {
   while (true) {
     const save = hasSave();
     const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Difficulty', right: DIFF_NAMES[diffLv()] }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
-      { x: VW * .235 - 85, y: 190 - (VH < 260 ? 6 : 4), w: 170, lh: 15.2, bare: 1, cancel: false, index: save ? 1 : 0 });
+      { x: VW * .235 - 85, y: 167, w: 170, lh: 17.6, bare: 1, cancel: false, index: save ? 1 : 0 });
     if (i === 0) {
       if (save) { const c = await ask(null, 'Start a new journey? Your recorded progress will be overwritten when you next save.', ['Begin', 'Back']); if (c !== 0) continue; }
       const dl = diffLv();
@@ -432,7 +369,6 @@ function frame(now) {
   } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
 }
-const Load = { p: 0, on: true, el: null };
 async function boot() {
   const bar = document.getElementById('ldbar'), box = document.getElementById('load');
   try { R3.init(); const q = Skin.load(); await R3.load(p => { bar.style.width = (p * 100).toFixed(1) + '%'; }); await q; }
@@ -449,43 +385,3 @@ window.G = G;
 boot();
 
 /* ----- ambience: wind sway, cloud shadows, light shafts, colour grading ----- */
-const SWAY = 'ThPb"';
-const AMBIENCE = {
-  forest: { clouds: 1, rays: 'rgba(255,214,150,', grade: 'rgba(255,170,90,0.16)' },
-  town: { clouds: 1, grade: 'rgba(255,220,160,0.22)' },
-  pass: { clouds: 1, grade: 'rgba(120,170,230,0.30)', tint: 'rgba(200,220,240,0.04)' },
-  grove: { rays: 'rgba(170,190,255,', grade: 'rgba(90,110,255,0.30)' },
-  spring: { clouds: 1, rays: 'rgba(255,230,240,', grade: 'rgba(255,180,210,0.18)' },
-  village: { grade: 'rgba(255,80,30,0.22)' },
-  fortress: { grade: 'rgba(160,60,50,0.22)' },
-  castle: { grade: 'rgba(150,40,60,0.26)' },
-  cave: { grade: 'rgba(60,110,140,0.25)' },
-};
-function drawSway(img, x, y, phase, amp) {
-  const gust = 0.6 + 0.4 * Math.sin(G.time * 0.37 + phase * 0.1);
-  const off = Math.round(Math.sin(G.time * 1.7 + phase) * amp * gust * 1.2);
-  const w = img.width, h = img.height, top = Math.floor(h * 0.45), mid = Math.floor(h * 0.7);
-  ctx.drawImage(img, 0, 0, w, top, x + off, y, w, top);
-  ctx.drawImage(img, 0, top, w, mid - top, x + Math.round(off / 2), y + top, w, mid - top);
-  ctx.drawImage(img, 0, mid, w, h - mid, x, y + mid, w, h - mid);
-}
-function drawClouds(cx, cy, m) {
-  const W = m.w * 16, H = m.h * 16;
-  for (let i = 0; i < 6; i++) {
-    const r = 70 + (i * 37) % 60, x = ((i * 211 + G.time * (6 + i % 3 * 2)) % (W + 2 * r)) - r - cx, y = ((i * 149) % H) + Math.sin(G.time * 0.05 + i) * 20 - cy;
-    if (x < -r * 1.6 || x > VW + r * 1.6 || y < -r || y > VH + r) continue;
-    const gr = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
-    gr.addColorStop(0, 'rgba(10,20,40,0.2)'); gr.addColorStop(1, 'rgba(10,20,40,0)');
-    ctx.save(); ctx.translate(x, y); ctx.scale(1.6, 0.8); ctx.translate(-x, -y);
-    ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
-  }
-}
-function drawRays(col) {
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 4; i++) {
-    const x = ((i * 137 + G.time * 3) % (VW + 200)) - 100, w = 26 + (i % 2) * 18, a = 0.05 + 0.035 * Math.sin(G.time * 0.6 + i * 1.7);
-    const gr = ctx.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, col + a + ')'); gr.addColorStop(1, col + '0)');
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x, -10); ctx.lineTo(x + w, -10); ctx.lineTo(x + w - 130, VH); ctx.lineTo(x - 130, VH); ctx.fill();
-  }
-  ctx.globalCompositeOperation = 'source-over';
-}

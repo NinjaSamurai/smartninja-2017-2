@@ -8,7 +8,7 @@ export const U = {
   uShadow: { value: null }, uShM: { value: new THREE.Matrix4() }, uShP: { value: new THREE.Vector4(1 / 2048, .035, 1, 0) },
   uPL: { value: Array.from({ length: NPL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uPC: { value: Array.from({ length: NPL }, () => new THREE.Vector3()) }, uPN: { value: 0 },
   uCam: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uHeroS: { value: new THREE.Vector4(0, 0, .1, 0) }, uRes: { value: new THREE.Vector2(1, 1) }, uNoise: { value: null }, uWet: { value: 0 },
-  uBend: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uExpo: { value: 1 }, uFlash: { value: 0 },
+  uBend: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uExpo: { value: 1 }, uFlash: { value: 0 }, uNear: { value: 0 },
 };
 export const HEAD_V = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix; uniform float uTime; uniform vec4 uWind; uniform vec3 uCam; uniform sampler2D uNoise; uniform vec4 uBend[6];
@@ -56,7 +56,11 @@ vec3 fog(vec3 c,vec3 p){ vec3 d=p-uCam; float L=length(d); d/=L; float hf=uFog.y
   od+=uFog.x*2.2*max(0.,length(p.xz-uHero.xz)-9.)*exp(-hf*max(p.y,-1.)); float n=textureLod(uNoise,p.xz*.012-uWind.xy*uTime*.004,0.).r; od*=.55+.9*n; float f=1.-exp(-max(od,0.)); float s=pow(sat(dot(d,uSunDir)*.5+.5),6.)*uFog.w; return mix(c,uFogCol*(1.+0.*s)+uSunCol*s*.06,f); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 // see-through: geometry between the camera and the hero dissolves in a soft disc
-void seeThrough(vec3 p,float amt){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); float r=length(q*vec2(1.,.8))/uHeroS.z; if(r<1.&&uHeroS.w>0.){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz); if(dc<dh-.9 && p.y>uHero.y+.7){ float k=smoothstep(1.,.45,r)*amt*uHeroS.w; if(ign(gl_FragCoord.xy)<k) discard; } } }
+// (foliage thins out leaf by leaf, everything else fades with a fine pattern; in dialogue uNear also clears what stands right before the lens)
+uniform float uNear;
+bool seen(vec3 p,float amt,float n){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+1.8,uNear,dc); if(uHeroS.w>0.&&dc<dh-.9&&p.y>uHero.y+.7){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); float r=length(q*vec2(1.,.8))/uHeroS.z; k=max(k,smoothstep(1.,.5,r)*amt*uHeroS.w); } return k>0.&&n<k; }
+void seeThrough(vec3 p,float amt){ if(seen(p,amt,ign(gl_FragCoord.xy))) discard; }
+void seeLeaf(vec3 p,float amt,float h){ if(seen(p,amt,mix(h,ign(gl_FragCoord.xy),.22))) discard; }
 vec3 nmap(vec3 n,vec3 p,vec2 uv,vec2 t){ vec3 q0=dFdx(p),q1=dFdy(p); vec2 s0=dFdx(uv),s1=dFdy(uv); vec3 a=cross(q1,n),b=cross(n,q0); vec3 T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); return normalize(n*sqrt(max(1.-dot(t,t),.05))+(T*t.x+B*t.y)*m); }
 `;
 export function mat(o) {

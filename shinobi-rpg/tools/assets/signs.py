@@ -19,6 +19,7 @@ def cell(i, im, wear=6, seed=0, s=1.2):
 new = lambda c, w=S, h=S: Image.new('RGB', (w, h), c)
 for i, ch in enumerate('酒宿茶薬'):        # noren cloth: dyed indigo / rust with resist-white brush characters
     im = new([(28, 40, 74), (96, 34, 26), (52, 66, 40), (34, 42, 60)][i]); glyph(im, ch, 128, 128, 170, (226, 218, 200)); cell(i, im, 5, i)
+im = new((224, 216, 198)); [glyph(im, c, 128, 70 + 112 * i, 108, (26, 24, 28)) for i, c in enumerate('奉行')]; cell(0, im, 5, 27)     # the magistrate's office
 im = new((92, 62, 38)); glyph(im, '鍛', 128, 72, 104, (22, 16, 12)); glyph(im, '冶', 128, 184, 104, (22, 16, 12)); cell(4, im, 5, 9)
 im = new((214, 198, 166)); d = ImageDraw.Draw(im); [d.line([(0, y), (256, y)], fill=(176, 154, 116), width=2) for y in range(8, 256, 13)]; glyph(im, '米', 128, 128, 150, (30, 24, 20)); cell(5, im, 6, 11)
 def crow(d, cx, cy, s, col):

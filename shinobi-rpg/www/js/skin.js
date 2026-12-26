@@ -47,10 +47,6 @@ function text(s, x, y, o = {}) {
   ctx.fillStyle = o.color || BONE; ctx.fillText(s, x, by); if (ls) ctx.letterSpacing = '0px'; ctx.textAlign = 'left';
 }
 /* a bar pulled with one stroke of the brush */
-function inkBar(x, y, w, h, v, max, col, back) {
-  const k = clamp(v / Math.max(1, max), 0, 1); inkStroke('stroke2', x - 2, y - h * .5, w + 7, h * 2, back || '#0b0a0d', .82);
-  if (k > .002) { ctx.save(); ctx.beginPath(); const e = x + w * k; ctx.moveTo(x - 4, y - h); ctx.lineTo(e + .8, y - h); ctx.lineTo(e - .8, y + h * 2); ctx.lineTo(x - 4, y + h * 2); ctx.clip(); inkStroke('stroke2', x, y - h * .16, w + w * .10, h * 1.32, col); ctx.globalAlpha *= .22; ctx.fillStyle = '#fff4dc'; ctx.fillRect(x + 1, y + h * .18, w * k - 2, h * .16); ctx.restore(); }
-}
 function bar(x, y, w, h, v, max, col, bg) { ctx.fillStyle = bg || 'rgba(8,7,9,.7)'; ctx.fillRect(x - .5, y - .5, w + 1, h + 1); ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, w * clamp(v / max, 0, 1)), h); }
 /* small drawn marks (no font symbols, they differ from phone to phone) */
 function uiTri(cx, cy, r, dir, col) { ctx.fillStyle = col || GOLDT; ctx.save(); ctx.translate(cx, cy); ctx.rotate({ r: 0, d: Math.PI / 2, l: Math.PI, u: -Math.PI / 2 }[dir]); ctx.beginPath(); ctx.moveTo(r, 0); ctx.quadraticCurveTo(-r * .2, -r * .35, -r * .8, -r * .95); ctx.quadraticCurveTo(-r * .35, 0, -r * .8, r * .95); ctx.quadraticCurveTo(-r * .2, r * .35, r, 0); ctx.fill(); ctx.restore(); }
