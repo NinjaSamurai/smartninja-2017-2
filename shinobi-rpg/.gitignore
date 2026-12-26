@@ -2,3 +2,5 @@ android/build/
 android/*.keystore
 dist/*.idsig
 tools/node_modules/
+
+__pycache__/

@@ -1,0 +1,154 @@
+"""Bakes one tile map into a real landscape: heightfield, splat weights, vegetation, props, buildings, sky-visibility.
+usage: mapbake.py maps.json outDir id..."""
+import numpy as np, json, sys, math, os, time
+from scipy import ndimage as nd
+from scipy.spatial import cKDTree
+from pack import Pack
+T = 1.6; SUB = 8; M = 8; CELL = T / SUB            # metres per tile, samples per tile, margin tiles, splat cell (0.2 m)
+GL = {n: i for i, n in enumerate(('moss', 'dirt', 'litter', 'leaves', 'mud', 'gravel', 'burn', 'flag', 'river', 'rock', 'cobble', 'tan'))}
+# per-map theme: base ground mix, path layer, forest floor, species mix, undergrowth
+TH = {
+ 'forest': dict(base=('moss', 'litter', 'leaves'), path='dirt', wood=('litter', 'leaves'), trees=(('cedar', .34), ('momiji', .30), ('oak', .24), ('pine', .12)), grass=.75, seed=11),
+ 'grove': dict(base=('moss', 'litter', 'mud'), path='dirt', wood=('litter', 'moss'), trees=(('cedar', .86), ('momiji', .08), ('green', .06)), grass=.45, seed=5),
+ 'village': dict(base=('mud', 'moss', 'dirt'), path='dirt', wood=('litter', 'moss'), trees=(('cedar', .5), ('oak', .3), ('pine', .2)), grass=.5, seed=23),
+ 'town': dict(base=('moss', 'tan', 'mud'), path='tan', wood=('litter', 'moss'), trees=(('cedar', .3), ('pine', .34), ('momiji', .2), ('green', .16)), grass=.6, seed=31),
+ 'pass': dict(base=('moss', 'mud', 'gravel'), path='dirt', wood=('litter', 'moss'), trees=(('pine', .7), ('momiji', .2), ('cedar', .1)), grass=.6, seed=41),
+ 'fortress': dict(base=('moss', 'dirt', 'litter'), path='dirt', wood=('litter', 'moss'), trees=(('pine', .7), ('cedar', .3)), grass=.5, seed=53),
+ 'castle': dict(base=('moss', 'gravel', 'litter'), path='dirt', wood=('litter', 'moss'), trees=(('pine', 1.0),), grass=.4, seed=61),
+ 'cave': dict(base=('dirt', 'gravel', 'river'), path='gravel', wood=('litter',), trees=(), grass=0, seed=71),
+ 'spring': dict(base=('moss', 'mud', 'dirt'), path='dirt', wood=('litter', 'moss'), trees=(('cedar', .4), ('sakura', .28), ('green', .32)), grass=.95, seed=23),
+}
+NV = {'cedar': 4, 'pine': 3, 'momiji': 2, 'oak': 2, 'green': 1, 'sakura': 2, 'bamboo': 3, 'dead': 2}
+def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+class Baker:
+    def __init__(s, mid, rows):
+        s.id = mid; s.rows = rows; s.th = TH[mid]; s.r = np.random.RandomState(s.th['seed']); s.h, s.w = len(rows), len(rows[0]); s.W, s.H = (s.w + 2 * M) * SUB, (s.h + 2 * M) * SUB
+        s.t = np.array([[rows[min(max(y, 0), s.h - 1)][min(max(x, 0), s.w - 1)] for x in range(-M, s.w + M)] for y in range(-M, s.h + M)])
+        s.up = lambda m: np.kron(m, np.ones((SUB, SUB)))
+        s.inst = {}; s.props = []; s.lights = []; s.emit = []; s.occ = []   # occ: spheres approximating crowns for AO
+    def noise(s, scale, seed=0, oct=3):
+        """fbm in ~[-1,1]; scale in metres"""
+        o = np.zeros((s.H, s.W)); a = 1; r = np.random.RandomState(s.th['seed'] * 100 + seed); t = 0
+        for k in range(oct): sg = scale / CELL / 2 ** k / 2; n = nd.gaussian_filter(r.randn(s.H, s.W), sg, mode='wrap'); o += a * n / n.std(); t += a; a *= .5
+        return np.clip(o / t / 1.6, -1.5, 1.5)
+    def mask(s, chars): return np.isin(s.t, list(chars)).astype(float)
+    def warp(s, m, amp=.35, blur=.28, seed=1):
+        """organic edges: sample the tile mask through a noise-warped lookup, then soften (metres)"""
+        f = s.up(m); yy, xx = np.mgrid[0:s.H, 0:s.W].astype(float); dx = s.noise(1.7, seed) * amp / CELL; dy = s.noise(1.7, seed + 50) * amp / CELL; g = nd.map_coordinates(f, [yy + dy, xx + dx], order=0, mode='nearest'); return nd.gaussian_filter(g, blur / CELL)
+    def trail(s, chars, keep=.46, seed=1):
+        """paths: rounded, wandering, varying width"""
+        f = nd.gaussian_filter(s.up(s.mask(chars)), .52 / CELL); f = f + .17 * s.noise(2.6, seed) + .07 * s.noise(.7, seed + 3); return ss(keep - .13, keep + .13, f)
+    # ---------------------------------------------------------------- terrain
+    def terrain(s):
+        S = s; up = s.up; n1, n2, n3 = s.noise(6, 1), s.noise(1.6, 2), s.noise(.55, 3, 2); solid = s.mask('TPm'); wat = s.mask('~='); cl = s.mask('mW'); tr = s.mask('TPb')
+        walk = 1 - np.clip(solid + s.mask('cC#HR'), 0, 1)
+        h = .10 * n1 * (1 - up(s.mask('SFeqnc#HR'))) ; din = nd.distance_transform_edt(up(tr) > .5) * CELL; h += ss(0, 3.2, din + .4 * n2) * .75 + ss(2.5, 9, din) * .9
+        path_ = s.trail(',='); h -= .08 * path_
+        # visibility cap: things south of walkable ground may not rise above the camera ray
+        f = up(walk) > .5; dz = np.full((s.H, s.W), 1e3); cur = np.full(s.W, 1e3)
+        for y in range(s.H): cur = np.where(f[y], 0, cur + CELL); dz[y] = cur      # distance to walkable ground to the north
+        s.dz = dz; cap = .35 + dz * .62; cap = nd.gaussian_filter(np.minimum(cap, 60), 2)
+        if cl.any():
+            d = nd.distance_transform_edt(up(cl) > .5) * CELL + .45 * n2; k = .55 + .45 * ss(-1, 1, n1); wall = ss(0.05, 1.25, d) * 3.2 * (.8 + .35 * k) + ss(1.2, 3.0, d) * 1.7 * k + ss(3, 9, d) * 3.0; led = np.round((wall + .5 * n2) / 1.15) * 1.15; wall = wall * .62 + led * .38 * (wall > .3); h = np.where(up(cl) > .5, np.minimum(wall, cap) + .10 * n3 * ss(.2, 1, d), h)
+        h = np.minimum(h, np.maximum(cap, .5))
+        if wat.any():
+            ws = s.warp(wat, .30, .34, 7); dw = nd.distance_transform_edt(ws > .5) * CELL; bed = -.42 - .55 * ss(.1, 1.8, dw) - .12 * n2; b = ss(.12, .78, ws); h = h * (1 - b) + bed * b + .05 * n3 * b; s.ws = ws
+        else: s.ws = np.zeros((s.H, s.W))
+        if (s.t == 'p').any(): b = nd.gaussian_filter(up(s.mask('p')), .12 / CELL); s.pad = b; h = h * (1 - b) + (-.16 + .015 * n3) * b
+        fl = nd.gaussian_filter(up(s.mask('SFeqnDcG#')), 1.0); h = h * (1 - np.clip(fl * 1.4, 0, 1)); h += .012 * n3 * (1 - np.clip(fl * 2, 0, 1)); s.hgt = nd.gaussian_filter(h, .7) if not cl.any() else h
+    def splat(s):
+        th = s.th; up = s.up; W = {}; n1, n2, n3 = s.noise(4.5, 11), s.noise(1.3, 12), s.noise(9, 13); add = lambda n, w: W.__setitem__(n, W.get(n, 0) + np.clip(w, 0, None))
+        path_ = s.trail(',=') if s.id != 'cave' else s.up(s.mask('0')); burn = s.warp(s.mask('ax'), .8, .7, 3); grav = s.warp(s.mask('zIi'), .12, .10, 4); stone = up(s.mask('S')); rock = np.zeros_like(n1); wood = s.warp(s.mask('TPb'), .7, .8, 5); wet = ss(.02, .5, s.ws); pad = getattr(s, 'pad', 0)
+        gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); rock = ss(.75, 1.35, sl) * (up(s.mask('mW')) > 0) if (s.t == 'm').any() else 0 * n1; rock = nd.gaussian_filter(rock, 1.2)
+        cover = np.clip(path_ + burn + grav + stone + pad, 0, 1); base = (1 - cover) * (1 - wood); b0, b1, b2 = th['base']; a1 = ss(-.1, .75, n1 + .3 * n2); a2 = ss(.25, .9, n3 * .7 + .5 * n2) * (1 - a1 * .5); add(b0, base * (1 - np.clip(a1 + a2, 0, 1))); add(b1, base * a1 * (1 - a2 * .5)); add(b2, base * a2)
+        wl = th['wood']; k = ss(-.2, .8, n1 - .3 * n2); add(wl[0], wood * (1 - cover) * (1 - k * .75)); add(wl[-1], wood * (1 - cover) * k * .75)
+        edge = np.clip(1 - np.abs(path_ - .5) * 2, 0, 1); add(th['path'], path_ * (1 - .35 * edge) + edge * .25); 
+        if 'leaves' in W: add('leaves', path_ * ss(.35, 1.0, n1 + .4 * n2) * .8)
+        if burn.max() > 0: add('burn', burn)
+        if grav.max() > 0: add('gravel', grav)
+        if stone.max() > 0: add('flag', stone)
+        if np.max(pad) > 0: add('mud', pad)
+        if s.id == 'cave': add('dirt', up(s.mask(',')) * .4 * (1 + n1))
+        tot = sum(W.values()) + 1e-6; W = {k: v / tot * (1 - rock) for k, v in W.items()}
+        if np.max(rock) > 0: W['rock'] = rock
+        if wet.max() > 0: W = {k: v * (1 - wet) for k, v in W.items()}; W['river'] = wet
+        order = sorted(W, key=lambda k: -W[k].sum())[:8]; tot = sum(W[k] for k in order) + 1e-6; s.layers = order; s.wt = np.stack([W[k] / tot for k in order] + [np.zeros_like(n1)] * (8 - len(order)), -1); s.path_ = path_
+        # grass density: off paths, off stone, thinner under trees and near water edge
+        g = th['grass'] * (1 - ss(.10, .55, path_)) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up(s.mask('FeqncDG#HRSC')), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
+    # ---------------------------------------------------------------- vegetation
+    def hat(s, x, z): return float(nd.map_coordinates(s.hgt, [[(z / T + M) * SUB - .5], [(x / T + M) * SUB - .5]], order=1, mode='nearest')[0])
+    def smp(s, a, x, z): return a[min(max(int((z / T + M) * SUB), 0), s.H - 1), min(max(int((x / T + M) * SUB), 0), s.W - 1)]
+    def put(s, kind, x, z, y=None, rot=None, sc=1.0, tint=None, tilt=(0, 0)):
+        r = s.r; y = s.hat(x, z) if y is None else y; rot = r.uniform(0, math.tau) if rot is None else rot; tint = r.uniform(0, 1) if tint is None else tint; s.inst.setdefault(kind, []).append((x, y, z, rot, sc, tint, tilt[0], tilt[1]))
+    def poisson(s, chars, rad, k=14, inset=.0, allow=None):
+        """jittered blue-noise points inside tiles of `chars`"""
+        ys, xs = np.nonzero(np.isin(s.t, list(chars))); r = s.r; P = []; g = {}
+        cand = [(xs[i], ys[i]) for i in range(len(xs)) for _ in range(k)]; r.shuffle(cand)
+        for cx, cy in cand:
+            x, z = (cx - M + r.rand()) * T, (cy - M + r.rand()) * T; q = (int(x // rad), int(z // rad))
+            if any((x - a) ** 2 + (z - b) ** 2 < rad * rad for i in (-2, -1, 0, 1, 2) for j in (-2, -1, 0, 1, 2) for a, b in g.get((q[0] + i, q[1] + j), ())): continue
+            if allow and not allow(x, z): continue
+            g.setdefault(q, []).append((x, z)); P.append((x, z))
+        return P
+    def pick(s, mix): return mix[np.searchsorted(np.cumsum([m[1] for m in mix]) / sum(m[1] for m in mix), s.r.rand())][0]
+    def vegetation(s):
+        r = s.r; th = s.th; tn = lambda x, z: s.t[min(max(int(math.floor(z / T)) + M, 0), s.t.shape[0] - 1), min(max(int(math.floor(x / T)) + M, 0), s.t.shape[1] - 1)]
+        def southgap(x, z): return float(s.smp(s.dz, x, z))
+        def tree(kind, x, z, sc=1.0):
+            g = southgap(x, z); v = r.randint(NV[kind]); hmax = 3.3 + g * 1.25       # keep crowns south of the play area low
+            H = {'cedar': (10.5, 9.2, 12, 6.2), 'pine': (6.5, 5.4, 7.6), 'momiji': (5.6, 4.8), 'oak': (6.4, 5.4), 'green': (5.6,), 'sakura': (5.4, 4.8), 'bamboo': (7.5, 6.6, 8.2), 'dead': (5.2, 4.4)}[kind]
+            if kind == 'cedar' and hmax < 6.4: v = 3
+            k = min(sc * r.uniform(.82, 1.12), max(.5, hmax / H[v])); 
+            if k < .52 and kind != 'cedar': return s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.8, 1.3))
+            s.put(f'{kind}{v}', x, z, sc=k, tilt=(r.normal(0, .02), r.normal(0, .02))); R = {'cedar': 1.5, 'pine': 1.6}.get(kind, 1.9) * k; s.occ.append((x, s.hat(x, z) + H[v] * k * .62, z, R))
+        if th['trees']:
+            for x, z in s.poisson('T', 1.75): tree(s.pick(th['trees']), x, z)
+            for x, z in s.poisson('P', 1.9): tree('pine', x, z)
+        for x, z in s.poisson('b', .95): tree('bamboo', x, z)
+        for ch, kd in (('h', 'sakura'), ('v', 'dead')):
+            for y, x in zip(*np.nonzero(s.t == ch)):
+                X, Z = (x - M + .5) * T, (y - M + .5) * T; v = r.randint(NV[kd]); s.put(f'{kd}{v}', X, Z, sc=1.12); s.occ.append((X, 3.4, Z, 2.0 if ch == 'h' else .5))
+        # cliff tops: pines and shrubs clinging to ledges
+        if (s.t == 'm').any() and s.id not in ('cave',):
+            gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); s.sl = sl
+            for x, z in s.poisson('m', 1.7, 8, allow=lambda x, z: s.smp(sl, x, z) < .9 and s.hat(x, z) > 1.0): (tree('pine', x, z, .85) if r.rand() < .62 else tree('momiji', x, z, .8) if s.id == 'pass' and r.rand() < .5 else s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.9, 1.5)))
+        # undergrowth on the forest edge and inside
+        if th['grass'] > 0:
+            ed = np.clip(1 - np.abs(s.wood - .5) * 2, 0, 1)
+            for x, z in s.poisson('TPb.f"', .85, 10, allow=lambda x, z: r.rand() < .10 + .75 * s.smp(ed, x, z) and s.smp(s.path_, x, z) < .15 and s.smp(s.ws, x, z) < .1):
+                q = r.rand(); s.put('fern%d' % r.randint(2) if q < .5 else 'shrub%d' % r.randint(2) if q < .78 else 'rs%d' % r.randint(7), x, z, sc=r.uniform(.7, 1.25) * (.55 if q >= .78 else 1))
+            for x, z in s.poisson('TPb', 1.1, 8): s.put('fern%d' % r.randint(2), x, z, sc=r.uniform(.7, 1.3))
+        for x, z in s.poisson('"', .62, 24): s.put('susuki0', x, z, sc=r.uniform(.75, 1.15))
+        for x, z in s.poisson('f', .42, 40): s.put('lily0', x, z, sc=r.uniform(.8, 1.2))
+        if s.ws.max() > 0:       # stones in and along the water
+            e = np.clip(1 - np.abs(s.ws - .45) * 3.2, 0, 1)
+            for x, z in s.poisson('~.",f', .75, 26, allow=lambda x, z: tn(x, z) != '=' and s.smp(s.path_, x, z) < .2 and r.rand() < .9 * s.smp(e, x, z) + .05 * (s.smp(s.ws, x, z) > .6)): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .12, sc=r.uniform(.35, .95), tint=.2)
+        for y, x in zip(*np.nonzero(s.t == 'r')): X, Z = (x - M + .5) * T, (y - M + .5) * T; s.put('rk%d' % r.randint(6), X, Z, y=s.hat(X, Z) - .22, sc=r.uniform(.66, .8)); [s.put('rs%d' % r.randint(7), X + r.normal(0, .7), Z + r.normal(0, .5), sc=r.uniform(.25, .5)) for _ in range(2)]
+        if (s.t == 'm').any():   # scanned rock dressing at the foot and on the face of the cliffs
+            e = nd.distance_transform_edt(s.up(s.mask('mW')) > .5) * CELL; big = [f'rk{i}' for i in range(6)] + ['bo0']
+            for x, z in s.poisson('m', 1.25, 16, allow=lambda x, z: .15 < s.smp(e, x, z) < 1.6 and s.smp(s.dz, x, z) > .1): d = s.smp(e, x, z); s.put(str(r.choice(big)), x, z, y=s.hat(x, z) - .75, sc=r.uniform(.75, 1.25) * (1 if southgap(x, z) > 2.5 else .55), tilt=(r.normal(0, .25), r.normal(0, .25)))
+    # ---------------------------------------------------------------- sky visibility
+    def ao(s, extra=None, rays=48):
+        """embree hemisphere occlusion on a 0.4 m grid (terrain + crowns + buildings)"""
+        import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
+        st = 2; hg = s.hgt[::st, ::st]; ny, nx = hg.shape; gx, gz = np.meshgrid((np.arange(nx) * st + .5) * CELL - M * T, (np.arange(ny) * st + .5) * CELL - M * T); P = np.stack([gx, hg, gz], -1).reshape(-1, 3); idx = np.arange(nx * ny).reshape(ny, nx); a, b, c, d = idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(); F = np.r_[np.c_[a, c, b], np.c_[b, c, d]]; ms = [trimesh.Trimesh(P, F, process=False)]
+        ico = trimesh.creation.icosphere(1); crowns = [trimesh.Trimesh(ico.vertices * [R, R * .8, R] + [x, y, z], ico.faces, process=False) for x, y, z, R in s.occ]
+        if extra is not None and len(extra[1]): ms.append(trimesh.Trimesh(extra[0], extra[1], process=False))
+        hard = RayMeshIntersector(trimesh.util.concatenate(ms)); soft = RayMeshIntersector(trimesh.util.concatenate(crowns)) if crowns else None
+        r = np.random.RandomState(1); u = (np.arange(rays) + .5) / rays; ph = np.arange(rays) * 2.39996; el = np.arcsin(np.sqrt(u)); D = np.c_[np.cos(ph) * np.cos(el), np.sin(el), np.sin(ph) * np.cos(el)]; acc = np.zeros(len(P))
+        for k in range(rays): dd = np.tile(D[k], (len(P), 1)); hh = hard.intersects_any(P + [0, .06, 0], dd); v = 1.0 * ~hh; v = v * np.where(soft.intersects_any(P + [0, .06, 0], dd), .42, 1) if soft else v; acc += v
+        s.sky = nd.gaussian_filter((acc / rays).reshape(ny, nx), .6); s.hard = hard; return s.sky
+    def write(s, out):
+        pk = Pack(); e = pk.meta; ny, nx = s.hgt[::2, ::2].shape; e['map'] = dict(id=s.id, w=s.w, h=s.h, tile=T, margin=M, layers=[GL[n] for n in s.layers], grid=[nx, ny], fine=[s.W, s.H]); lo, hi = float(s.hgt.min()), float(s.hgt.max()); e['map']['hr'] = [lo, hi]
+        e['hgt'] = pk.arr(np.round((s.hgt[::2, ::2] - lo) / (hi - lo) * 65535), 'u2'); wt = np.round(s.wt * 255); e['w0'] = pk.arr(wt[..., :4], 'u1', 4); e['w1'] = pk.arr(wt[..., 4:], 'u1', 4)
+        sky = s.sky; misc = np.stack([np.clip(sky, 0, 1) * 255, s.gr[::2, ::2] * 255, np.clip(s.tall[::2, ::2], 0, 1) * 255, np.clip(s.ws[::2, ::2], 0, 1) * 255], -1); e['misc'] = pk.arr(np.round(misc), 'u1', 4)
+        e['inst'] = {k: [pk.arr(np.array(v, np.float32), 'f4', 8), len(v)] for k, v in s.inst.items()}; e['lights'] = s.lights; e['emit'] = s.emit; e['props'] = s.props
+        if getattr(s, 'static', None): s.static(pk)
+        os.makedirs(out, exist_ok=True); pk.write(f'{out}/{s.id}.kgp'); print(s.id, 'layers', s.layers, 'inst', {k: len(v) for k, v in s.inst.items()}, os.path.getsize(f'{out}/{s.id}.kgp') // 1024, 'KB')
+def bake(mid, rows, out):
+    t = time.time(); b = Baker(mid, rows); b.terrain(); b.splat(); b.vegetation(); ex = None
+    try: import arch; ex = arch.dress(b)
+    except ImportError: pass
+    b.ao(ex); b.write(out); print(round(time.time() - t, 1), 's'); return b
+if __name__ == '__main__':
+    M_ = json.load(open(sys.argv[1])); [bake(i, M_[i]['rows'], sys.argv[2]) for i in (sys.argv[3:] or TH)]
