@@ -24,7 +24,15 @@ class Baker:
     def __init__(s, mid, rows):
         s.id = mid; s.rows = rows; s.th = TH[mid]; s.r = np.random.RandomState(s.th['seed']); s.h, s.w = len(rows), len(rows[0]); s.W, s.H = (s.w + 2 * M) * SUB, (s.h + 2 * M) * SUB
         s.t = np.array([[rows[min(max(y, 0), s.h - 1)][min(max(x, 0), s.w - 1)] for x in range(-M, s.w + M)] for y in range(-M, s.h + M)])
+        # ground under objects: take the most common floor type around them
+        tg = s.t.copy(); fl = '.,aSFz"fe' if mid != 'cave' else ','
+        for _ in range(3):
+            for y, x in np.argwhere(~np.isin(tg, list(fl + '~=pxTPbmWcC#HRDGqn'.replace('C', '')))):
+                nb = [tg[b, a] for a in (x - 1, x, x + 1) for b in (y - 1, y, y + 1) if 0 <= b < tg.shape[0] and 0 <= a < tg.shape[1] and tg[b, a] in fl]
+                if nb: s_ = max(set(nb), key=nb.count); tg[y, x] = '.' if s_ in 'f"' else s_
+        s.tg = tg
         s.up = lambda m: np.kron(m, np.ones((SUB, SUB)))
+        s.lvl = (lambda y: 1.2 if y < 14 else 0. if y >= 16 else 1.2 * (16 - y) / 2) if mid == 'castle' else (lambda y: 0.)
         s.inst = {}; s.props = []; s.lights = []; s.emit = []; s.occ = []   # occ: spheres approximating crowns for AO
     def noise(s, scale, seed=0, oct=3):
         """fbm in ~[-1,1]; scale in metres"""
@@ -54,11 +62,19 @@ class Baker:
         if wat.any():
             ws = s.warp(wat, .30, .34, 7); dw = nd.distance_transform_edt(ws > .5) * CELL; bed = -.42 - .55 * ss(.1, 1.8, dw) - .12 * n2; b = ss(.12, .78, ws); h = h * (1 - b) + bed * b + .05 * n3 * b; s.ws = ws
         else: s.ws = np.zeros((s.H, s.W))
-        if (s.t == 'p').any(): b = nd.gaussian_filter(up(s.mask('p')), .12 / CELL); s.pad = b; h = h * (1 - b) + (-.16 + .015 * n3) * b
-        fl = nd.gaussian_filter(up(s.mask('SFeqnDcG#')), 1.0); h = h * (1 - np.clip(fl * 1.4, 0, 1)); h += .012 * n3 * (1 - np.clip(fl * 2, 0, 1)); s.hgt = nd.gaussian_filter(h, .7) if not cl.any() else h
+        if (s.t == 'p').any(): b = nd.gaussian_filter(up(s.mask('p')), .12 / CELL); s.pad = b; h = h * (1 - b) + (-.33 + .03 * n3) * b; h += .13 * np.clip(1 - np.abs(b - .5) * 2.4, 0, 1)
+        fl = nd.gaussian_filter(up(s.mask('SFeqnDcG#')), 1.0); h = h * (1 - np.clip(fl * 1.4, 0, 1)); h += .012 * n3 * (1 - np.clip(fl * 2, 0, 1)); 
+        lv = np.array([s.lvl((i + .5) / SUB - M) if 0 <= i / SUB - M < s.h else s.lvl(-1 if i / SUB < M else 99) for i in range(s.H)])[:, None]; inside = nd.gaussian_filter(up(s.mask('cFeqntUCKX')), 2) if s.id == 'castle' else 1; h = h + lv * inside; s.hgt = nd.gaussian_filter(h, .7) if not cl.any() else h; s.walkh()
+    def walkh(s):
+        w = s.hgt.copy(); xs = (np.arange(s.W) + .5) * CELL - M * T; zs = (np.arange(s.H) + .5) * CELL - M * T
+        import arch
+        for x0, y0, x1, y1 in arch.regions(np.array([list(q) for q in s.rows]), '=', 0, 0):
+            hor = s.rows[y0][x0 - 1] == ','; L = ((x1 - x0) if hor else (y1 - y0)) * T + 1.9; W = ((y1 - y0) if hor else (x1 - x0)) * T + .3; cx, cz = (x0 + x1) / 2 * T, (y0 + y1) / 2 * T; X, Z = np.meshgrid(xs - cx, zs - cz); a, c = (X, Z) if hor else (Z, X); f = .14 + .26 * (1 - (2 * a / L) ** 2); on = (np.abs(a) < L / 2) & (np.abs(c) < W / 2); w = np.where(on, np.maximum(w, f), w)
+        if s.id in ('castle', 'fortress'): w = np.where(s.up(np.isin(s.t, list('n'))) > .5, w + .18, w)
+        s.wlk = w
     def splat(s):
         th = s.th; up = s.up; W = {}; n1, n2, n3 = s.noise(4.5, 11), s.noise(1.3, 12), s.noise(9, 13); add = lambda n, w: W.__setitem__(n, W.get(n, 0) + np.clip(w, 0, None))
-        path_ = s.trail(',=') if s.id != 'cave' else s.up(s.mask('0')); burn = s.warp(s.mask('ax'), .8, .7, 3); grav = s.warp(s.mask('zIi'), .12, .10, 4); stone = up(s.mask('S')); rock = np.zeros_like(n1); wood = s.warp(s.mask('TPb'), .7, .8, 5); wet = ss(.02, .5, s.ws); pad = getattr(s, 'pad', 0)
+        path_ = s.trail(',=') if s.id != 'cave' else s.up(s.mask('0')); burn = s.warp((np.isin(s.tg, ['a']) | (s.t == 'x')) * 1., .8, .7, 3); grav = s.warp((np.isin(s.tg, ['z']) | np.isin(s.t, list('Ii'))) * 1., .16, .10, 4); stone = nd.gaussian_filter(up((np.isin(s.tg, ['S']) | (np.isin(s.t, list('cRHG')) & (s.id == 'fortress'))) * 1.), 1); rock = np.zeros_like(n1); wood = s.warp(s.mask('TPb'), .7, .8, 5); wet = ss(.02, .5, s.ws); pad = getattr(s, 'pad', 0)
         gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); rock = ss(.75, 1.35, sl) * (up(s.mask('mW')) > 0) if (s.t == 'm').any() else 0 * n1; rock = nd.gaussian_filter(rock, 1.2)
         cover = np.clip(path_ + burn + grav + stone + pad, 0, 1); base = (1 - cover) * (1 - wood); b0, b1, b2 = th['base']; a1 = ss(-.1, .75, n1 + .3 * n2); a2 = ss(.25, .9, n3 * .7 + .5 * n2) * (1 - a1 * .5); add(b0, base * (1 - np.clip(a1 + a2, 0, 1))); add(b1, base * a1 * (1 - a2 * .5)); add(b2, base * a2)
         wl = th['wood']; k = ss(-.2, .8, n1 - .3 * n2); add(wl[0], wood * (1 - cover) * (1 - k * .75)); add(wl[-1], wood * (1 - cover) * k * .75)
@@ -111,7 +127,8 @@ class Baker:
         # cliff tops: pines and shrubs clinging to ledges
         if (s.t == 'm').any() and s.id not in ('cave',):
             gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); s.sl = sl
-            for x, z in s.poisson('m', 1.7, 8, allow=lambda x, z: s.smp(sl, x, z) < .9 and s.hat(x, z) > 1.0): (tree('pine', x, z, .85) if r.rand() < .62 else tree('momiji', x, z, .8) if s.id == 'pass' and r.rand() < .5 else s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.9, 1.5)))
+            far = nd.distance_transform_edt(~np.isin(s.t, list('cFe'))) if s.id == 'castle' else np.full(s.t.shape, 99.); tf = lambda x, z: far[min(max(int(math.floor(z / T)) + M, 0), s.t.shape[0] - 1), min(max(int(math.floor(x / T)) + M, 0), s.t.shape[1] - 1)]
+            for x, z in s.poisson('m', 1.7, 8, allow=lambda x, z: s.smp(sl, x, z) < .9 and s.hat(x, z) > 1.0 and tf(x, z) > 2.5): (tree('pine', x, z, .85) if r.rand() < .62 else tree('momiji', x, z, .8) if s.id == 'pass' and r.rand() < .5 else s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.9, 1.5)))
         # undergrowth on the forest edge and inside
         if th['grass'] > 0:
             ed = np.clip(1 - np.abs(s.wood - .5) * 2, 0, 1)
@@ -140,15 +157,14 @@ class Baker:
         s.sky = nd.gaussian_filter((acc / rays).reshape(ny, nx), .6); s.hard = hard; return s.sky
     def write(s, out):
         pk = Pack(); e = pk.meta; ny, nx = s.hgt[::2, ::2].shape; e['map'] = dict(id=s.id, w=s.w, h=s.h, tile=T, margin=M, layers=[GL[n] for n in s.layers], grid=[nx, ny], fine=[s.W, s.H]); lo, hi = float(s.hgt.min()), float(s.hgt.max()); e['map']['hr'] = [lo, hi]
-        e['hgt'] = pk.arr(np.round((s.hgt[::2, ::2] - lo) / (hi - lo) * 65535), 'u2'); wt = np.round(s.wt * 255); e['w0'] = pk.arr(wt[..., :4], 'u1', 4); e['w1'] = pk.arr(wt[..., 4:], 'u1', 4)
-        sky = s.sky; misc = np.stack([np.clip(sky, 0, 1) * 255, s.gr[::2, ::2] * 255, np.clip(s.tall[::2, ::2], 0, 1) * 255, np.clip(s.ws[::2, ::2], 0, 1) * 255], -1); e['misc'] = pk.arr(np.round(misc), 'u1', 4)
+        lo2, hi2 = float(s.wlk.min()), float(s.wlk.max()) + 1e-3; e['map']['wr'] = [lo2, hi2]; e['wlk'] = pk.arr(np.round((s.wlk[::2, ::2] - lo2) / (hi2 - lo2) * 65535), 'u2'); e['hgt'] = pk.arr(np.round((s.hgt[::2, ::2] - lo) / (hi - lo) * 65535), 'u2'); wt = np.round(s.wt * 255); e['w0'] = pk.arr(wt[..., :4], 'u1', 4); e['w1'] = pk.arr(wt[..., 4:], 'u1', 4)
+        sky = s.sky; misc = np.stack([np.clip(sky, 0, 1) * 255, s.gr[::2, ::2] * 255, np.clip(s.tall[::2, ::2], 0, 1) * 255, np.clip(np.maximum(s.ws, np.clip(getattr(s, 'pad', 0 * s.ws) * 1.4, 0, 1))[::2, ::2], 0, 1) * 255], -1); e['misc'] = pk.arr(np.round(misc), 'u1', 4)
         e['inst'] = {k: [pk.arr(np.array(v, np.float32), 'f4', 8), len(v)] for k, v in s.inst.items()}; e['lights'] = s.lights; e['emit'] = s.emit; e['props'] = s.props
         if getattr(s, 'static', None): s.static(pk)
         os.makedirs(out, exist_ok=True); pk.write(f'{out}/{s.id}.kgp'); print(s.id, 'layers', s.layers, 'inst', {k: len(v) for k, v in s.inst.items()}, os.path.getsize(f'{out}/{s.id}.kgp') // 1024, 'KB')
 def bake(mid, rows, out):
     t = time.time(); b = Baker(mid, rows); b.terrain(); b.splat(); b.vegetation(); ex = None
-    try: import arch; ex = arch.dress(b)
-    except ImportError: pass
+    import arch; ex = arch.dress(b)
     b.ao(ex); b.write(out); print(round(time.time() - t, 1), 's'); return b
 if __name__ == '__main__':
     M_ = json.load(open(sys.argv[1])); [bake(i, M_[i]['rows'], sys.argv[2]) for i in (sys.argv[3:] or TH)]

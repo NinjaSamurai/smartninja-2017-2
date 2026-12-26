@@ -1,0 +1,289 @@
+"""Dresses a tile map with buildings, walls, floors, bridges and props. dress(b) returns (V,F) occluders for the ground AO."""
+import numpy as np, math
+from build3 import B3, bake_ao, nz, SPAN
+T = 1.6
+WARM = (1.0, .55, .22)
+def regions(t, chars, x0, y0):
+    """connected rectangles of tiles (axis-aligned bounding boxes)"""
+    m = np.isin(t, list(chars)); seen = np.zeros_like(m); out = []
+    for y in range(m.shape[0]):
+        for x in range(m.shape[1]):
+            if m[y, x] and not seen[y, x]:
+                st = [(y, x)]; seen[y, x] = 1; pts = []
+                while st:
+                    a, b = st.pop(); pts.append((a, b))
+                    for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                        if 0 <= c < m.shape[0] and 0 <= d < m.shape[1] and m[c, d] and not seen[c, d]: seen[c, d] = 1; st.append((c, d))
+                ys, xs = zip(*pts); out.append((min(xs) + x0, min(ys) + y0, max(xs) + x0 + 1, max(ys) + y0 + 1))
+    return out
+class Dress:
+    def __init__(s, b): s.b = b; s.g = B3(b.th['seed']); s.r = np.random.RandomState(b.th['seed'] + 5); s.rows = b.rows; s.id = b.id; s.light = b.lights; s.t = np.array([list(q) for q in b.rows])
+    def at(s, x, y): return s.rows[y][x] if 0 <= y < len(s.rows) and 0 <= x < len(s.rows[0]) else None
+    def lamp(s, x, y, z, R=7, c=WARM, k=5., fl=1): s.light.append([round(x, 2), round(y, 2), round(z, 2), R, *[round(q * k, 3) for q in c], fl])
+    # ------------------------------------------------ houses
+    def house(s, x0, y0, x1, yH, kind, door):
+        """tiles x0..x1, roof rows y0.., wall row yH (front faces south)"""
+        g, r = s.g, s.r; w = (x1 - x0) * T; X0, X1 = x0 * T, x1 * T; zb, zf = y0 * T + .25, (yH + 1) * T - .12; d = zf - zb; cx, cz = (X0 + X1) / 2, (zb + zf) / 2; tall = {'hut': 2.1, 'shrine': 2.9, 'barrack': 2.6}.get(kind, 2.85); wd = (1.05, .98, .92) if kind != 'shrine' else (1.15, .95, .8); wt = {'shop': 'plaster', 'inn': 'plaster', 'house': 'plaster', 'shrine': 'plaster', 'hut': 'plaster', 'barrack': 'plankdark', 'smith': 'plankdark'}[kind]; pt = {'hut': (.95, .82, .62), 'house': (1.0, .92, .78), 'inn': (1.05, 1.0, .92)}.get(kind, (1.1, 1.07, 1.0)); fl = .34 if kind in ('shrine', 'inn', 'house') else .16
+        ins = .12; L_, R_ = X0 + ins, X1 - ins
+        # plinth: dressed stones along the front and sides
+        for a, b_, q in ((L_ - .1, R_ + .1, 'f'),):
+            x = a
+            while x < b_: l = min(r.uniform(.5, .95), b_ - x); g.box((x + l / 2, fl / 2 - .06, zf + .02), (l - .02, fl + .10, .34), 'rock', .03, tint=(.95, .95, .92), grain=0); x += l
+        for X in (L_, R_):
+            z = zb
+            while z < zf: l = min(r.uniform(.5, .95), zf - z + .01); g.box((X, fl / 2 - .06, z + l / 2), (.34, fl + .10, l - .02), 'rock', .03, tint=(.92, .93, .9), grain=2); z += l
+        n = x1 - x0; H = fl + tall
+        # side and back walls
+        for X, sg in ((L_, -1), (R_, 1)):
+            f = (lambda a, b_, y, yy: ((X, y, b_), (X, y, a), (X, yy, a), (X, yy, b_))) if sg < 0 else (lambda a, b_, y, yy: ((X, y, a), (X, y, b_), (X, yy, b_), (X, yy, a))); f2 = (lambda a, b_, y, yy: f(a, b_, y, yy)[1::-1] + f(a, b_, y, yy)[:1:-1]); q = f2(zb, zf, fl, H + .1); g.quad(q[0], q[1], q[2], q[3], wt, sub=.6, tint=pt if wt == 'plaster' else (1.1, 1.05, 1))
+            m = max(2, int(round(d / T)))
+            for i in range(m + 1): z = zb + d * i / m; g.box((X, (fl + H) / 2, z), (.15, tall + .1, .15), 'cedar', tint=wd)
+            for y in (fl + .05, fl + 1.05, H - .05): g.box((X, y, cz), (.13, .11, d), 'cedar', tint=wd, grain=2)
+            if wt == 'plaster': g.box((X, fl + .55, cz), (.07, .95, d - .05), 'boards', tint=(1.6, 1.4, 1.25), grain=1)
+        g.quad((R_, fl, zb), (L_, fl, zb), (L_, H, zb), (R_, H, zb), wt, tint=pt)
+        # front bays
+        for i in range(n):
+            a, c = L_ + (R_ - L_) * i / n, L_ + (R_ - L_) * (i + 1) / n; m = (a + c) / 2; wdt = c - a; isd = (x0 + i) == door; g.box((a, (fl + H) / 2 - .14, zf - .02), (.16, tall - .18, .16), 'cedar', tint=wd)
+            z = zf - .06; top = fl + 1.95
+            def panel(y0_, y1_, lay, **k): g.quad((a, y0_, z), (c, y0_, z), (c, y1_, z), (a, y1_, z), lay, sub=.6, **k)
+            def lattice(xa, xb, ya, yb, sp=.085, back=None, lit=0):
+                g.quad((xa, ya, z - .10), (xb, ya, z - .10), (xb, yb, z - .10), (xa, yb, z - .10), 'flat', tint=(1.55, 1.25, .8) if lit else (.10, .08, .07), rough=.95, flag=lit)
+                for k in range(int((xb - xa) / sp)): g.box((xa + (k + .5) * sp, (ya + yb) / 2, z), (.034, yb - ya, .04), 'cedar', .004, tint=(.85, .8, .75), skip='z-')
+                [g.box(((xa + xb) / 2, y, z + .01), (xb - xa, .07, .07), 'cedar', tint=wd) for y in (ya, (ya + yb) / 2, yb)]
+            panel(top, H - .15, 'plaster', tint=pt)
+            if isd:
+                g.quad((a, fl - .1, z - .35), (c, fl - .1, z - .35), (c, top, z - .35), (a, top, z - .35), 'flat', tint=(.07, .055, .05), rough=.95); hw = wdt / 2
+                def door_(xa, xb, zz):
+                    g.box(((xa + xb) / 2, fl + .92, zz), (xb - xa, 1.80, .04), 'boards' if kind in ('hut', 'barrack', 'smith') else 'cedar', tint=(1.5, 1.35, 1.2), grain=1); [g.box(((xa + xb) / 2, fl + y, zz + .01), (xb - xa, .06, .055), 'cedar', tint=wd) for y in (.05, .62, 1.2, 1.78)]
+                door_(a + .05, a + wdt * .56, z - .05)
+                if kind in ('shop', 'inn', 'smith'): cell = s.nor.pop(0) if s.nor else 14; g.cyl((a - .05, top - .02, z + .16), (c + .05, top - .02, z + .16), .022, n=6, lay='bamboo'); g.cloth(a + .02, c - .02, top - .04, top - .82, z + .16, cell, splits=2 if cell in (0, 1, 2, 3) else 3); s.cells = cell
+                g.box((m, fl * .45 - .05, zf + .42), (wdt * .8, fl * .9, .42), 'rock', .04, tint=(1, 1, .96), grain=0)
+            elif kind == 'shrine':
+                g.quad((a, fl, z), (c, fl, z), (c, top, z), (a, top, z), 'flat', tint=(1.3, 1.2, 1.0), rough=.95, flag=205); [g.box((a + wdt * k / 6, (fl + top) / 2, z + .03), (.03, top - fl, .04), 'cedar', .004, tint=wd) for k in range(1, 6)]; [g.box((m, fl + .02 + 1.93 * k / 7, z + .03), (wdt, .03, .04), 'cedar', .004, tint=wd) for k in range(8)]; g.box((m, fl + .28, z + .035), (wdt - .1, .5, .03), 'cedar', tint=(1.2, 1.05, .9))
+            elif kind == 'barrack': panel(fl, top, 'plankdark', tint=(1.05, 1, .95)); (i % 2 == 1) and lattice(a + .35, c - .35, fl + 1.05, fl + 1.6, .11, lit=215)
+            elif kind == 'shop' and (i % 2 == 0): lattice(a + .08, c - .08, fl + .55, top - .05, .075, lit=0); panel(fl, fl + .55, 'boards', tint=(1.6, 1.45, 1.3))
+            elif kind == 'inn' and i % 3 != 2: lattice(a + .08, c - .08, fl + .1, top - .05, .06, lit=208)
+            elif kind == 'house' and i in (1, 3): panel(fl, fl + .9, 'boards', tint=(1.6, 1.45, 1.3)); lattice(a + .25, c - .25, fl + .95, top - .1, .09, lit=0)
+            else: panel(fl, fl + .95, 'boards', tint=(1.6, 1.4, 1.25)); panel(fl + .95, top, 'plaster', tint=pt); g.box((m, fl + .97, z + .03), (wdt, .07, .06), 'cedar', tint=wd, grain=0)
+        g.box((R_, (fl + H) / 2 - .14, zf - .02), (.16, tall - .18, .16), 'cedar', tint=wd)
+        for y in (fl + .04, fl + 1.98, H - .30): g.box((cx, y, zf), (w - .1, .13, .13), 'cedar', tint=wd, grain=0)
+        # roof
+        ov = .55; rd = d + 2 * ov; rw = w + (1.1 if kind != 'hut' else .5); ye = H - .28; ris = {'hut': 2.7, 'shrine': 2.5, 'barrack': 1.05, 'smith': 1.15}.get(kind, 1.75); g.push(cx, 0, cz)
+        if kind == 'hut': g.thatch(rw + .4, rd + .1, ye + .55, ye + ris + .35)
+        elif kind in ('barrack', 'smith'): g.boardroof(rw - .3, rd, ye, ye + ris, tint=(.95, .92, .9)); g.gable(rw - .3, rd - .3, ye, ye + ris, 'plankdark', curve=0, tint=(1, .95, .9))
+        elif kind == 'shrine':
+            n_ = 10
+            for sg in (-1, 1):
+                F = g.slope(rw, rd / 2, ye, ye + ris, sg, .55, .30); g.grid(lambda u, v: F(u * 2 - 1, v), 16, 14, 'bark', flip=sg > 0, tint=lambda u, v: np.array([.62, .50, .40]) * (.85 + .2 * np.sin(v * 60)[..., None] ** 2) * (1 - .5 * np.clip(np.sin(u * 9) * np.sin(v * 7 + u * 4), 0, 1)[..., None]) + np.array([.20, .27, .10]) * (.5 * np.clip(np.sin(u * 9) * np.sin(v * 7 + u * 4), 0, 1)[..., None]), uv=lambda u, v: (v * rd * .3, u * rw * .5))
+                for k in range(4): g.grid(lambda u, v, k=k: F(u * 2 - 1, np.ones_like(u) * (1 - k * .008)) - np.stack([0 * u, .055 * k + .05 * v, 0 * u], -1), 16, 1, 'cedar', flip=sg > 0, tint=np.array((.85, .7, .55)) * (1 - .08 * k))
+                for sx in (-1, 1): g.grid(lambda u, v: F(np.full_like(u, sx), u) + np.stack([0 * u + sx * .02, -.26 * v, 0 * u], -1), 10, 1, 'cedar', flip=(sx * sg) < 0, tint=(.8, .65, .5))
+            yr = ye + ris; g.box((0, yr + .10, 0), (rw + .2, .22, .44), 'cedar', tint=(.8, .7, .6), grain=0); g.box((0, yr + .24, 0), (rw + .5, .07, .56), 'flat', tint=(.20, .30, .26), rough=.5, grain=0)
+            for i in range(5): X = (-.5 + (i + .5) / 5) * rw * .82; g.cyl((X, yr + .40, -.42), (X, yr + .40, .42), .12, .10, 10, 'cedar', tint=(1, .85, .7)); [g.cyl((X, yr + .40, m * .42), (X, yr + .40, m * .455), .105, n=10, lay='flat', tint=(1.1, .72, .22), rough=.3, metal=.9) for m in (-1, 1)]
+            for sx in (-1, 1): [g.beam((sx * (rw / 2 - .05), yr - .3, -m * .5), (sx * (rw / 2 + .12), yr + 1.05, m * .62), .16, .09, 'cedar', tint=(.95, .8, .65)) for m in (-1, 1)]
+            g.gable(rw, rd, ye, ye + ris, 'plaster', curve=.55)
+        else: g.tileroof(rw, rd, ye, ye + ris, tint={'inn': (.085, .10, .13), 'house': (.125, .125, .13)}.get(kind, (.10, .112, .135)), moss={'house': .5}.get(kind, .22)); g.gable(rw, rd, ye, ye + ris, 'plaster', tint=pt)
+        g.pop(); s.b.occ.append((cx, H + .3, cz, min(w, d) * .3))
+        # life around the walls
+        if kind in ('shop', 'inn', 'smith') and door is not None:
+            dx = (door + .5) * T; cell = getattr(s, 'cells', 0); g.sign(dx + 1.3, H - .62, zf + .74, .66, .66, {0: 0, 1: 1, 2: 2, 3: 3, 4: 4}.get(cell, 5), ry=.0); g.beam((dx + 1.3, H - .24, zf - .1), (dx + 1.3, H - .24, zf + .95), .07, .07); [g.cyl((dx + 1.3 + m * .25, H - .26, zf + .74), (dx + 1.3 + m * .25, H - .3, zf + .74), .012, n=5) for m in (-1, 1)]
+            if kind == 'inn': [(g.lantern(dx + m * 1.0, fl + 1.75, zf + .62, .19, .5, lit=240), s.lamp(dx + m * 1.05, fl + 1.6, zf + .8, 4.5, k=2.2)) for m in (-1, 1)]
+        return fl, H, zf
+    def life(s, x0, x1, zf, door, kind):
+        g, r = s.g, s.r; dx = (door + .5) * T if door is not None else -99; X = x0 * T + .5; k = 0
+        while X < x1 * T - .4:
+            if abs(X - dx) > 1.15 and r.rand() < .75:
+                q = r.randint(6) if kind != 'smith' else r.choice([0, 2, 5]); z = zf + .42
+                if q == 0: g.barrel(X, z, r.uniform(.25, .3), r.uniform(.5, .62))
+                elif q == 1 and kind in ('shop', 'inn'): g.barrel(X, z, .3, .6, straw=True)
+                elif q == 2: g.firewood(X + .25, zf + .30, 1.1, r.uniform(.5, .85)); X += .7
+                elif q == 3: g.basket(X, z, fill=[(.75, .30, .08), (.55, .10, .06), (.35, .45, .12)][r.randint(3)])
+                elif q == 4: g.pot(X, z, r.uniform(.42, .6), r.uniform(.2, .26), [(.42, .26, .18), (.30, .22, .18), (.24, .28, .26)][r.randint(3)])
+                else: g.box((X, .2, z), (.55, .40, .40), 'cedar', ry=r.normal(0, .12), tint=(1.25, 1.1, 1)); g.box((X, .41, z), (.60, .03, .45), 'cedar', ry=.02, tint=(1.1, 1, .9))
+            X += r.uniform(.85, 1.5)
+    # ------------------------------------------------ walls
+    def coping(s, a, b, y, w=.62, ax='x', z=0., tint=(.10, .112, .135)):
+        """tiled wall top along x or z"""
+        g = s.g; Ln = b - a; c = (a + b) / 2; g.push(c if ax == 'x' else z, 0, z if ax == 'x' else c, 0 if ax == 'x' else math.pi / 2); g.tileroof(Ln, w * 2, y, y + .34, tint, .27, .25, True, curve=.1, up=0, ends=True); g.pop()
+    def walls_interior(s):
+        """castle/fortress rooms: timber frame + plaster, cut away where they would hide the floor to the north"""
+        g, r = s.g, s.r; t = s.t; H_, W_ = t.shape; walk = ~np.isin(t, list('cm#THRP')); lv = s.b.lvl; gold = s.id == 'castle'
+        for y in range(H_):
+            for x in range(W_):
+                if t[y, x] != 'c' or s.outer(x, y): continue
+                N = y > 0 and walk[y - 1, x]; S = y < H_ - 1 and walk[y + 1, x]; E = x < W_ - 1 and walk[y, x + 1]; We = x > 0 and walk[y, x - 1]; base = lv(y); n2 = y > 1 and walk[y - 2, x]; h = .85 if N else (2.0 if n2 else 3.5)
+                near = any(0 <= y + b < H_ and 0 <= x + a < W_ and walk[y + b, x + a] for a in (-1, 0, 1) for b in (-1, 0, 1))
+                X, Z = x * T, y * T; tp = base + h
+                if not near: continue
+                dk = (.80, .68, .62); g.box((X + T / 2, tp - .05, Z + T / 2), (T, .12, T), 'cedar', .01, tint=(.42, .36, .34), grain=0)
+                if S:      # face towards the camera
+                    z = Z + T - .10; g.quad((X, base, z), (X + T, base, z), (X + T, tp - .1, z), (X, tp - .1, z), 'plaster' if not gold or h < 1 else 'plaster', sub=.55, tint=(1.0, .97, .90) if not gold else (.95, .82, .62)); g.box((X, base + h / 2, z + .02), (.17, h, .17), 'cedar', tint=dk); (not (x < W_ - 1 and t[y, x + 1] == 'c')) and g.box((X + T, base + h / 2, z + .02), (.17, h, .17), 'cedar', tint=dk)
+                    for yy, hh in ((.08, .16), (h - .16, .16)) + (((1.0, .10), (2.35, .14)) if h > 3 else ((1.0, .1),) if h > 1.5 else ()): g.box((X + T / 2, base + yy, z + .03), (T, hh, .11), 'cedar', tint=dk, grain=0)
+                    if h > 1.4: g.quad((X + .08, base + .16, z + .02), (X + T - .08, base + .16, z + .02), (X + T - .08, base + .95, z + .02), (X + .08, base + .95, z + .02), 'boards', tint=(1.5, 1.2, 1.05))
+                    if h > 3 and gold and (x + y) % 3 != 0: g.quad((X + .1, base + 1.08, z + .02), (X + T - .1, base + 1.08, z + .02), (X + T - .1, base + 2.26, z + .02), (X + .1, base + 2.26, z + .02), 'sign', uv=((x % 6) / 6 + .004, .51, (x % 6 + 1) / 6 - .004, .74), rough=.42, metal=.35)
+                    elif h > 3 and x % 4 == 1: g.quad((X + .2, base + 1.15, z + .02), (X + T - .2, base + 1.15, z + .02), (X + T - .2, base + 2.2, z + .02), (X + .2, base + 2.2, z + .02), 'flat', tint=(1.2, 1.05, .8), rough=.95, flag=206); [g.box((X + .2 + 1.2 * k / 5, base + 1.68, z + .04), (.03, 1.05, .04), 'cedar', .004) for k in range(6)]; [g.box((X + T / 2, base + 1.15 + 1.05 * k / 4, z + .04), (1.2, .03, .04), 'cedar', .004) for k in range(5)]
+                for ok, xx, sg in ((E, X + T - .10, 1), (We, X + .10, -1)):
+                    if ok: q = [(xx, base, Z + T), (xx, base, Z), (xx, tp - .1, Z), (xx, tp - .1, Z + T)]; q = q if sg > 0 else [q[1], q[0], q[3], q[2]]; g.quad(*q, 'plaster', sub=.55, tint=(1.0, .97, .90) if not gold else (.95, .82, .62)); g.box((xx, base + h / 2, Z + .0), (.17, h, .17), 'cedar', tint=dk); [g.box((xx, base + yy, Z + T / 2), (.11, .14, T), 'cedar', tint=dk, grain=2) for yy in ((.08, 1.0, h - .16) if h > 1.4 else (.08, h - .16))]
+                if N: z = Z + .1; g.quad((X + T, base, z), (X, base, z), (X, tp - .1, z), (X + T, tp - .1, z), 'plaster', tint=(.95, .85, .7))
+    def outer(s, x, y):
+        """castle-wall tiles that stand outdoors (white plaster on stone)"""
+        if s.id == 'fortress': return y >= 14
+        return False
+    def walls_outer(s):
+        g = s.g; t = s.t; H_, W_ = t.shape; done = set(); isw = lambda x, y: 0 <= y < H_ and 0 <= x < W_ and ((t[y, x] == 'c' and s.outer(x, y)) or t[y, x] == '#')
+        def seg(a, b, y, ax):
+            h = 2.15 if s.id != 'town' else 2.5; c = (a + b) / 2; Ln = b - a; bx = lambda yy, hh, th, lay, ti, **k: g.box(((c, yy, y) if ax == 'x' else (y, yy, c)), ((Ln, hh, th) if ax == 'x' else (th, hh, Ln)), lay, .02, tint=ti, grain=1, sub=.7, **k)
+            bx(.42, 1.0, 1.02, 'castle', (1.35, 1.32, 1.25)); bx(1.35, h - .95, .70, 'plaster', (1.12, 1.10, 1.05)); bx(h + .03, .12, .86, 'cedar', (.7, .66, .62)); s.coping(a - .1, b + .1, h + .08, .62, ax, y)
+        for y in range(H_):
+            x = 0
+            while x < W_:
+                if isw(x, y) and not (isw(x, y - 1) and not isw(x + 1, y)) :
+                    e = x
+                    while isw(e, y): e += 1
+                    if e - x >= 2 or not (isw(x, y - 1) or isw(x, y + 1)): seg(x * T + (.3 if not isw(x - 1, y) and (isw(x, y - 1) or isw(x, y + 1)) else 0), e * T - (.3 if (isw(e - 1, y - 1) or isw(e - 1, y + 1)) else 0), (y + .5) * T, 'x')
+                    x = e
+                x += 1
+        for x in range(W_):
+            y = 0
+            while y < H_:
+                if isw(x, y):
+                    e = y
+                    while isw(x, e): e += 1
+                    if e - y >= 2: seg(y * T + (.8 if (isw(x - 1, y) or isw(x + 1, y)) else 0), e * T - (.8 if (isw(x - 1, e - 1) or isw(x + 1, e - 1)) else 0), (x + .5) * T, 'z')
+                    y = e
+                y += 1
+    def gate(s, x0, x1, y, big=1, inner=0):
+        g = s.g; a, b = x0 * T, x1 * T; z = (y + .5) * T; h = 3.1 if big else 2.6; base = s.b.lvl(y); ti = (.72, .60, .54); mt = (.10, .10, .11); g.push(0, base, 0)
+        for x in (a - .05, b + .05): g.box((x, h / 2, z), (.42, h, .38), 'cedar', .03, tint=ti, grain=1); [g.box((x, yy, z), (.46, .10, .42), 'flat', .01, tint=mt, rough=.45, metal=.7) for yy in (.25, 1.3, h - .45)]
+        g.box(((a + b) / 2, h - .10, z), (b - a + 1.4, .38, .36), 'cedar', .03, tint=ti, grain=0); g.box(((a + b) / 2, h - .62, z), (b - a + .1, .16, .2), 'cedar', tint=ti, grain=0)
+        for x, m in ((a + .1, 1), (b - .1, -1)):    # leaves swung open to the north
+            w = (b - a) / 2 - .15; g.push(x + m * .08, 0, z - .15, m * 1.45); g.box((m * w / 2, 1.18, 0), (w, 2.25, .10), 'boards', tint=(1.7, 1.4, 1.2), grain=1); [g.box((m * w / 2, yy, .06), (w, .10, .03), 'flat', .004, tint=mt, rough=.4, metal=.8) for yy in (.3, 1.2, 2.1)]; [g.lathe([(.05, 0), (.045, .03), (0, .045)], (0, 0, 0), 6) for _ in ()]; g.pop()
+        if not inner: g.push((a + b) / 2, 0, z); g.tileroof(b - a + 2.3, 2.7, h + .05, h + 1.0, (.10, .112, .135), .28, .2, curve=.2, up=.1); g.pop(); g.sign((a + b) / 2, h - .10, z + .22, .5, .5, 6, fr=False)
+        g.pop()
+    # ------------------------------------------------ map scale things
+    def floor(s):
+        g, r = s.g, s.r; t = s.t; H_, W_ = t.shape; lv = s.b.lvl; inn = np.isin(t, list('FentUCkKX')) | ((t == 't') & True)
+        if s.id == 'fortress': inn &= (np.arange(H_)[:, None] < 14)
+        if s.id in ('forest', 'cave', 'village', 'town', 'pass', 'grove', 'spring'): return
+        for y in range(H_):
+            x = 0
+            while x < W_:
+                if not inn[y, x]: x += 1; continue
+                e = x
+                while e < W_ and inn[y, e]: e += 1
+                y0 = lv(y) + .02; a, b = x * T, e * T; n = 8
+                for k in range(n):     # individual boards, staggered joints
+                    z = (y + (k + .5) / n) * T; X = a + r.uniform(-1.5, 0) * (1 if r.rand() < .7 else 0)
+                    while X < b: l = r.uniform(2.2, 3.8); p, q = max(X, a), min(X + l, b); X += l; k0 = SPAN['cedar'][r.randint(14)]; v = r.rand(); br = r.uniform(.80, 1.12) * (1.0 if s.id == 'castle' else .92); P = [(p + .006, y0, z + .096), (q - .006, y0, z + .096), (q - .006, y0, z - .096), (p + .006, y0, z - .096)]; nn = max(1, int((q - p) / .8)); (q - p > .05) and g.grid(lambda u, w_: np.stack([p + .006 + (q - p - .012) * u, y0 + 0 * u, z + .097 - .194 * w_], -1), nn, 1, 'cedar', uv=lambda u, w_: (k0[0] + .003 + (k0[1] - k0[0] - .006) * w_, v + (q - p) * u * .55), tint=np.array((.98, .80, .68) if s.id == 'castle' else (1.0, .92, .85)) * br, rough=.62 if s.id == 'castle' else .8)
+                x = e
+            for x in range(W_):
+                if t[y, x] == 'n':
+                    y0 = lv(y); g.box(((x + .5) * T, y0 + .09, (y + .5) * T), (T, .18, T), 'cedar', tint=(.5, .4, .36)); g.quad((x * T, y0 + .185, (y + 1) * T), ((x + 1) * T, y0 + .185, (y + 1) * T), ((x + 1) * T, y0 + .185, y * T), (x * T, y0 + .185, y * T), 'tatami', uv=(0, 0, 1, 1), tint=(.95, .95, .8))
+        # carpet runner: crimson with gold borders
+        ce = np.argwhere(t == 'e')
+        if len(ce):
+            for x0, y0, x1, y1 in regions(t, 'e', 0, 0):
+                z0, z1, a, b = y0 * T, y1 * T, x0 * T + .12, x1 * T - .12; yy = lambda z: lv(z / T)
+                for (p, q, ti, dy) in ((a, b, (.42, .035, .045), .04), (a + .09, a + .19, (1.0, .66, .20), .046), (b - .19, b - .09, (1.0, .66, .20), .046)): g.grid(lambda u, v: np.stack([p + (q - p) * u, np.full_like(u, lv(y0) + dy) + .006 * np.sin(v * (z1 - z0) * 2.2 + u * 5) * (dy < .045), z1 + (z0 - z1) * v], -1), 6, max(2, int((z1 - z0) / .8)), 'linen', tint=ti, rough=1.0)
+    def stairs(s):
+        for x0, y0, x1, y1 in regions(s.t, 'q', 0, 0):
+            g = s.g; n = 8; hi, lo = s.b.lvl(y0 - 1), s.b.lvl(y1); d = (y1 - y0) * T / n
+            for k in range(n): y = lo + (hi - lo) * (k + 1) / n; z = y1 * T - (k + .5) * d; g.box(((x0 + x1) / 2 * T, y / 2 - .0 + .01, z), ((x1 - x0) * T, y + .02, d + .02), 'cedar', .015, tint=np.array((.85, .68, .58)) * (.95 + .1 * (k % 2)), grain=0); g.box(((x0 + x1) / 2 * T, y + .022, z), (2 * T - .24, .02, d + .015), 'linen', .004, tint=(.42, .035, .045), grain=0)
+            for x in (x0 * T + .1, x1 * T - .1): g.beam((x, lo + .62, y1 * T), (x, hi + .62, y0 * T), .10, .10, tint=(.6, .2, .12)); [g.box((x, (lo + (hi - lo) * q) + .38, y1 * T - q * (y1 - y0) * T), (.11, .78, .11), 'cedar', tint=(.6, .2, .12)) for q in (0, .33, .66, 1)]
+    def bridge(s):
+        for x0, y0, x1, y1 in regions(s.t, '=', 0, 0):
+            g, r = s.g, s.r; hor = s.at(x0 - 1, y0) == ','; L_ = ((x1 - x0) if hor else (y1 - y0)) * T + 1.9; W_ = ((y1 - y0) if hor else (x1 - x0)) * T + .15; g.push((x0 + x1) / 2 * T, 0, (y0 + y1) / 2 * T, 0 if hor else math.pi / 2); f = lambda x: .10 + .26 * (1 - (2 * x / L_) ** 2); n = int(L_ / .21)
+            for i in range(n): x = -L_ / 2 + (i + .5) * L_ / n; a = -math.atan(.26 * 8 * x / L_ ** 2); g.pushm(np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.]]), (x, f(x), r.normal(0, .02))); g.box((0, 0, 0), (L_ / n * .94, .07, W_ + r.uniform(-.04, .06)), 'cedar', .008, tint=np.array((1.35, 1.22, 1.08)) * r.uniform(.72, 1.12), grain=2); g.pop()
+            for m in (-1, 1):
+                for i in range(8): xa, xb = -L_ / 2 + L_ * i / 8, -L_ / 2 + L_ * (i + 1) / 8; g.beam((xa, f(xa) - .16, m * W_ * .40), (xb, f(xb) - .16, m * W_ * .40), .2, .24, ch=.004, tint=(1, .95, .9)); g.beam((xa, f(xa) + .62, m * (W_ / 2 - .04)), (xb, f(xb) + .62, m * (W_ / 2 - .04)), .085, .085, ch=.004, tint=(.95, .85, .78)); g.beam((xa, f(xa) + .34, m * (W_ / 2 - .04)), (xb, f(xb) + .34, m * (W_ / 2 - .04)), .05, .07, ch=.004, tint=(.95, .85, .78))
+                for i in range(5): x = -L_ / 2 + L_ * i / 4; g.box((x, f(x) + .28, m * (W_ / 2 - .04)), (.12, .95, .12), 'cedar', tint=(.95, .85, .78)); (i in (0, 4)) and g.lathe([(.075, 0), (.08, .05), (.05, .07), (.085, .14), (.06, .20), (0, .27)], (x, f(x) + .75, m * (W_ / 2 - .04)), 10, 'flat', tint=(.24, .30, .26), rough=.45, metal=.6); (0 < i < 4) and g.cyl((x, -1.1, m * W_ * .40), (x, f(x) - .1, m * W_ * .40), .10, n=8, lay='bark', tint=(.8, .75, .7))
+            g.pop()
+    def ruin(s, x0, y0, x1, y1):
+        g, r = s.g, s.r; ch = (.16, .14, .13); w, d = (x1 - x0) * T, (y1 - y0) * T; X, Z = x0 * T, y0 * T
+        per = [(X + .2 + (w - .4) * i / max(1, int(w / 1.4)), zz) for i in range(max(1, int(w / 1.4)) + 1) for zz in (Z + .2, Z + d - .2)] + [(xx, Z + .2 + (d - .4) * i / max(1, int(d / 1.4))) for i in range(1, max(1, int(d / 1.4))) for xx in (X + .2, X + w - .2)]
+        for x, z in per:
+            g.stone((x, .04, z), .24, (.7, .68, .66)); h = r.choice([.35, .8, 1.5, 2.3], p=[.3, .3, .25, .15]) * r.uniform(.8, 1.15) * (1 if z < Z + d - .5 else .6); q = (x + r.normal(0, .05) * h, h, z + r.normal(0, .05) * h); g.cyl((x, 0, z), q, .10, .085, 7, 'cedar', tint=ch); g.cyl(q, (q[0] + .02, h + r.uniform(.1, .28), q[2]), .085, .01, 6, 'cedar', tint=np.array(ch) * .7)
+        for i in range(int(w * d / 1.7)):
+            x, z = X + r.uniform(.3, w - .3), Z + r.uniform(.3, d - .3); a = r.rand() * 3.14; l = r.uniform(.8, min(2.6, w * .8)); y = r.uniform(.05, .3); up = r.uniform(0, .8) if r.rand() < .35 else r.uniform(0, .15); g.beam((x - math.cos(a) * l / 2, y, z - math.sin(a) * l / 2), (x + math.cos(a) * l / 2, y + up, z + math.sin(a) * l / 2), r.uniform(.09, .17), None, 'cedar', roll=r.rand(), tint=np.array(ch) * r.uniform(.7, 1.7))
+        for i in range(int(w * d * 1.6)): x, z = X + r.uniform(0, w), Z + r.uniform(0, d); g.stone((x, .03, z), r.uniform(.05, .16), r.choice([.18, .3, .55]) * np.ones(3), 'rock' if r.rand() < .5 else 'cedar', .6, 6, 4)
+        for i in range(max(2, int(w * d / 5))): x, z = X + r.uniform(.3, w - .3), Z + r.uniform(.3, d - .3); g.stone((x, .05, z), r.uniform(.05, .11), (1.0, .22, .03), 'flat', .5, 6, 4) if False else g.lathe([(.12, 0), (.10, .05), (0, .07)], (x, .02, z), 7, 'flat', wob=.2, tint=(1.2, .25, .04), rough=.9, flag=200 + r.randint(16)); (i == 0) and s.lamp(x, .5, z, 5, (1, .32, .08), 1.8)
+        # a leaning broken roof section
+        if w > 4: cx, cz = X + w * .62, Z + d * .4; [g.beam((cx + k * .42, .15, cz + 1.3), (cx + k * .42 + r.normal(0, .1), 1.7 + r.uniform(-.3, .3), cz - .9), .09, None, 'cedar', tint=ch) for k in range(-3, 4)]; [g.beam((cx - 1.5, .35 + .42 * k, cz + 1.05 - .62 * k), (cx + 1.5, .42 + .42 * k, cz + 1.0 - .62 * k), .06, None, 'cedar', tint=np.array(ch) * 1.3) for k in range(4)]
+        s.b.emit.append([X + w / 2, .4, Z + d / 2, 'smoke', round(min(w, d) / 3, 2)]); s.b.emit.append([X + w / 2, .2, Z + d / 2, 'ember', round(max(w, d) / 2, 2)])
+    def small(s):
+        g, r = s.g, s.r; H_, W_ = s.t.shape; lv = s.b.lvl
+        for y in range(H_):
+            for x in range(W_):
+                c = s.t[y, x]; X, Z = (x + .5) * T, (y + .5) * T; h0 = s.b.hat(X, Z) if s.id not in ('castle', 'fortress') else lv(y); g.push(0, h0, 0)
+                if c == 'g':
+                    big = s.id == 'grove'; k = 1.35 if big else 1.
+                    for i, (ww, hh) in enumerate(((.95, .16), (.72, .16), (.52, .18))): g.box((X, (.08 + .16 * i) * k, Z), (ww * k, hh * k, ww * .85 * k), 'rock', .025, tint=(1, 1.02, .95), ry=r.normal(0, .01))
+                    g.box((X, .92 * k, Z), (.34 * k, .84 * k, .28 * k), 'rock', .035, tint=(1.05, 1.05, 1), grain=1); g.quad((X - .15 * k, .55 * k, Z + .145 * k), (X + .15 * k, .55 * k, Z + .145 * k), (X + .15 * k, 1.3 * k, Z + .145 * k), (X - .15 * k, 1.3 * k, Z + .145 * k), 'sign', uv=(.004, .754, .121, .996), tint=(1.1, 1.1, 1.05), rough=.9)
+                    [g.lathe([(.04, 0), (.05, .1), (.035, .18), (0, .18)], (X + m * .32, .16, Z + .36), 8, 'bamboo') for m in (-1, 1)]; [[g.beam((X + m * .32, .3, Z + .36), (X + m * .32 + r.normal(0, .08), .62 + r.uniform(0, .1), Z + .36 + r.normal(0, .06)), .012, None, 'flat', tint=(.2, .34, .1), rough=.8, ch=.002) for _ in range(4)] for m in (-1, 1)]
+                    for m in (-1, 1): [g.stone((X + m * .32 + r.normal(0, .06), .62 + r.uniform(-.04, .08), Z + .36 + r.normal(0, .05)), .035, [(1.2, 1.15, 1.0), (.8, .1, .08)][r.randint(2)], 'flat', .7, 6, 4) for _ in range(5)]
+                    if not big: g.cyl((X + .3, .1, Z - .3), (X + .33, 1.75, Z - .32), .025, .02, 5, 'cedar', tint=(1.3, 1.2, 1.05))
+                    if big: [g.stone((X + math.cos(a) * 1.0, .05, Z + math.sin(a) * .9), .16, (.95, 1, .9)) for a in np.linspace(0, 6.28, 11)[:-1]]
+                elif c == 'j':
+                    g.box((X, .10, Z), (.72, .2, .62), 'rock', .04); st = dict(lay='rock', tint=(1.05, 1.05, 1.0)); g.lathe([(.26, 0), (.27, .1), (.24, .3), (.22, .52), (.24, .62), (.15, .72), (.08, .76), (.075, .79)], (X, .2, Z), 14, **st); g.lathe([(.05, 0), (.135, .05), (.16, .15), (.15, .25), (.09, .33), (0, .35)], (X, .97, Z), 14, **st)
+                    g.grid(lambda u, v: np.stack([X + np.sin((u - .5) * 2.6) * (.18 + .10 * v), 1.0 - .34 * v, Z + np.cos((u - .5) * 2.6) * (.18 + .10 * v)], -1), 8, 3, 'linen', flip=True, tint=(.72, .06, .04), rough=1); g.lathe([(.18, .0), (.17, .07), (.11, .14), (0, .165)], (X, 1.17, Z), 12, 'linen', tint=(.75, .07, .05))
+                    g.lathe([(.05, 0), (.08, .05), (.07, .05)], (X + .24, .2, Z + .22), 8, 'flat', tint=(.5, .45, .4)); g.beam((X + .19, .2, Z), (X + .19, 1.25, Z + .06), .022, None, 'flat', tint=(.3, .28, .2), rough=.4, metal=.6)
+                elif c == 'l': g.toro(X, Z, 1.0, 238 if s.id in ('castle', 'grove') else 0); (s.id in ('castle', 'grove')) and s.lamp(X, 1.5, Z + .3, 6.5, k=3.)
+                elif c == 'u':
+                    for k in range(3): [g.box((X, .13 + k * .22, Z + m * .52), (1.3, .20, .13), 'cedar', tint=(1.1, 1.05, .95), grain=0) for m in (-1, 1)]; [g.box((X + m * .52, .13 + k * .22, Z), (.13, .20, 1.3), 'cedar', tint=(1.05, 1, .9), grain=2) for m in (-1, 1)]
+                    g.quad((X - .5, .2, Z + .5), (X + .5, .2, Z + .5), (X + .5, .2, Z - .5), (X - .5, .2, Z - .5), 'flat', tint=(.01, .015, .02), rough=.1); [g.box((X + m * .62, 1.05, Z), (.12, 2.1, .12), 'cedar') for m in (-1, 1)]; g.box((X, 2.05, Z), (1.7, .13, .13), 'cedar', grain=0); g.lathe([(.12, -.05), (.17, -.05), (.12, 0), (.17, .05), (.12, .05)], (0, 0, 0), 10, 'cedar') if False else None; g.cyl((X, 1.98, Z), (X, .95, Z), .014, n=5, lay='thatch', tint=(1, .9, .6)); g.lathe([(.12, 0), (.15, .24), (.16, .24), (.13, .02)], (X, .72, Z), 10, 'cedar', tint=(1.3, 1.2, 1)); g.push(X, 2.12, Z); g.boardroof(1.9, 1.5, .02, .42); g.pop()
+                    [g.stone((X + math.cos(a) * 1.0, .02, Z + math.sin(a) * .95), .2, (1, 1, .97)) for a in np.linspace(0, 6.28, 13)[:-1]]
+                elif c == 'k':
+                    g.cyl((X, 0, Z), (X + .06, 2.7, Z - .05), .03, .024, 7, 'cedar', tint=(.9, .85, .8)); g.lathe([(.03, 0), (.035, .06), (.02, .28), (0, .42)], (X + .06, 2.68, Z - .05), 6, 'flat', tint=(.5, .5, .52), rough=.3, metal=.9); g.cyl((X - .02, 2.45, Z), (X + .72, 2.47, Z), .018, n=5, lay='bamboo')
+                    g.cloth(X + .06, X + .68, 2.44, .95, Z, 6, sway=120, wave=.05)
+                elif c == 'r' and s.id == 'town': g.stone((X, .25, Z), .6)
+                g.pop()
+        # torii
+        for y in range(H_):
+            I = [x for x in range(W_) if s.t[y, x] == 'I']; (len(I) == 2) and g.torii((I[0] + .5) * T, (I[1] + .5) * T, (y + .5) * T)
+    def lanterns_town(s):
+        g = s.g; t = s.t
+        for y in (7, 12, 19):    # posts with paper lanterns along the avenue
+            for x in (18.6, 23.4): X, Z = x * T, (y + .4) * T; g.box((X, 1.25, Z), (.10, 2.5, .10), 'cedar'); g.beam((X, 2.4, Z), (X + (.5 if x < 20 else -.5), 2.4, Z), .06, .06); g.lantern(X + (.42 if x < 20 else -.42), 2.02, Z, .17, .52, lit=222); g.stone((X, .02, Z), .18)
+        # market stalls
+        for X, Z, cell in ((14.6 * T, 12.1 * T, 15), (26.5 * T, 19.2 * T, 14)):
+            w = 2.6; [g.cyl((X + a * w / 2, 0, Z + b * .7), (X + a * w / 2, 2.1 + (.35 if b < 0 else 0), Z + b * .7), .045, n=7, lay='bamboo') for a in (-1, 1) for b in (-1, 1)]; cx, cy = cell % 4 * .25, cell // 4 * .25
+            for sd in (1, -1): g.grid(lambda u, v: np.stack([X + (u - .5) * (w + .5), 2.45 - .42 * v - .10 * np.sin(np.pi * v) - .05 * np.sin(np.pi * u) + sd * .004, Z - .85 + 1.9 * v], -1), 8, 6, 'sign', flip=sd > 0 and False or sd < 0, uv=lambda u, v: (cx + .004 + .242 * u, cy + .004 + .242 * v), rough=.95, flag=lambda u, v: 26 * np.sin(np.pi * v))
+            g.box((X, .72, Z + .1), (w - .2, .06, 1.0), 'cedar', tint=(1.3, 1.2, 1.1), grain=0); [g.box((X + a * (w / 2 - .2), .36, Z + .1), (.08, .7, .9), 'cedar') for a in (-1, 1)]
+            for i in range(5): xx = X - w / 2 + .45 + i * .43; g.basket(xx, Z + .1 + .12 * (i % 2), .17, .13, .75, fill=[(.75, .30, .08), (.5, .10, .06), (.36, .46, .12), (.85, .8, .62), (.45, .28, .16)][i])
+    def waterfall(s): pass
+    def run(s):
+        g, r = s.g, s.r; id_ = s.id; t = s.t; H_, W_ = t.shape
+        s.nor = {'town': [0, 1, 3, 4, 2, 5]}.get(id_, [])[:]
+        kinds = {'town': ['shop', 'inn', 'house', 'house', 'smith', 'shop', 'shop', 'house', 'hut', 'shrine']}
+        rg = regions(t, 'RHD', 0, 0); s.reg = rg
+        for i, (x0, y0, x1, y1) in enumerate(rg):
+            yH = y1 - 1; door = [x for x in range(x0, x1) if t[yH, x] == 'D']; door = door[0] if door else None
+            if id_ == 'grove': k = 'shrine'
+            elif id_ in ('village', 'spring'): k = 'hut'
+            elif id_ == 'fortress': k = 'barrack'
+            else: k = TOWN.get((x0, y0), 'house')
+            fl, H, zf = s.house(x0, y0, x1, yH, k, door); (k != 'shrine') and s.life(x0, x1, zf, door, k)
+        for x0, y0, x1, y1 in regions(t, 'x', 0, 0): s.ruin(x0, y0, x1, y1)
+        if id_ in ('fortress', 'castle'): s.walls_interior(); s.floor(); s.stairs()
+        s.walls_outer() if id_ in ('fortress', 'town') else None
+        for x0, y0, x1, y1 in regions(t, 'G', 0, 0): s.gate(x0, x1, y0, 1, inner=id_ == 'fortress' and y0 == 0)
+        s.bridge(); s.small()
+        if id_ == 'town': s.lanterns_town()
+        if id_ == 'grove':
+            g.torii(11.1 * T, 15.9 * T, 15.4 * T, 4.2); 
+        if id_ == 'castle':     # banners and candle glow in the great halls
+            for y, xs in ((16, (6, 9, 20, 23)), (2, (8.5, 11, 18, 20.5))): [(g.cloth(x * T - .45, x * T + .45, s.b.lvl(y) + 2.9, s.b.lvl(y) + .9, y * T + .10, 6, sway=14)) for x in xs]
+        for x, y in np.argwhere(t.T == 'o'): X, Z = x * T, (y + .5) * T; g.fence(X, X + T, Z)
+        # soften the cut: finish
+        return g
+TOWN = {(3, 2): 'shop', (12, 2): 'inn', (26, 2): 'house', (3, 8): 'smith', (26, 8): 'shop', (3, 15): 'house', (11, 15): 'shop', (26, 15): 'inn', (33, 15): 'hut', (3, 24): 'shrine'}
+def dress(b):
+    s = Dress(b); g = s.run()
+    if not g.V: b.static = None; return None
+    V, F = g.data(); import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
+    st = 4; hg = b.hgt[::st, ::st]; ny, nx = hg.shape; M = 8; C = .2; gx, gz = np.meshgrid((np.arange(nx) * st + .5) * C - M * T, (np.arange(ny) * st + .5) * C - M * T); P = np.stack([gx, hg - .03, gz], -1).reshape(-1, 3); q = np.arange(nx * ny).reshape(ny, nx); a, c, d, e = q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, :-1].ravel(), q[1:, 1:].ravel(); GF = np.r_[np.c_[a, d, c], np.c_[c, d, e]]
+    isx = RayMeshIntersector(trimesh.Trimesh(np.r_[V[:, :3], P], np.r_[F, GF + len(V)], process=False)); em = V[:, 15] >= 200; ao = bake_ao(V, isx, 40); V[:, 11] = np.where(em, 1, np.clip(.16 + .98 * ao, 0, 1))
+    def static(pk):
+        cen = V[F].mean(1)[:, [0, 2]]; key = np.floor(cen / 14.4).astype(int); u, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1); pk.meta['static'] = []
+        for k in range(len(u)): f = F[inv == k]; ids, fi = np.unique(f, return_inverse=True); v = V[ids]; pk.mesh(f's{k}', v[:, :3], fi.reshape(-1, 3), v[:, 3:6], v[:, 6:8], v[:, 8:12], M=np.round(v[:, 12:16])); pk.meta['static'].append(f's{k}')
+        print('static', len(V), 'verts', len(F), 'tris', len(u), 'chunks', len(b.lights), 'lights')
+    b.static = static; return V[:, :3], F

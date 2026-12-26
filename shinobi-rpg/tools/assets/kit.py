@@ -34,10 +34,13 @@ class Kit(Char):
         _, _, F, _, G = mh.base()
         for q in 'lr':
             fs = [f for f, g in zip(F, G) if g == f'helper-{q}-eye']; u = sorted({i for f in fs for i in f}); m = {a: k for k, a in enumerate(u)}; V = s.B.Vall[u]; c = (V.max(0) + V.min(0)) / 2; r = (V[:, 0].max() - V[:, 0].min()) / 2
-            V, F2 = subdivide(V, [tuple(m[i] for i in f) for f in fs], 1)
+            V, F2 = subdivide(V, [tuple(m[i] for i in f) for f in fs], 1); V = c + (V - c) * 1.035 + V3(0, 0, .0016)
             def tint(P, N, c=c, r=r):
                 d = np.hypot(P[:, 0] - c[0], P[:, 1] - c[1]) / r; o = np.tile([1.5, 1.45, 1.4], (len(P), 1)); f = P[:, 2] > c[2]; o[f & (d < .62)] = np.array(iris) * 1.6; o[f & (d < .28)] = .02; return o
-            s.add(V, F2, 'eye', 0, 'Head', tint=tint, name='eye')
+            s.add(V, F2, 'eye', 0, 'Head', tint=tint, name='eye'); sg = 1 if c[0] > 0 else -1       # lash line on the upper lid
+            pts = []
+            for a in np.linspace(-1.05, 1.12, 9): x = c[0] + sg * math.sin(a) * r * 1.04; h = s.body_bvh.ray_cast(Vector((x, c[1] + r * (.40 * math.cos(a * 1.25) + .02 + .05 * a), .4)), Vector((0, 0, -1)), .6); pts.append(np.array(h[0]) + V3(0, 0, .0008) if h[0] is not None else c + V3(x - c[0], r * .4, r))
+            LV, LF = sweep(pts, [.0004, .0011, .0016, .0018, .0019, .0019, .0018, .0014, .0005], 5, up=[0, 0, 1], flat=.6); s.add(LV, LF, 'eye', 10, 'Head', tint=(.10, .08, .08), name='lash')
     def brows(s, slot, w=0.0065, angle=0.15, y=0.605, thick=1.0, length=.034):
         B = s.B; ch = B.H - 0.232 * B.H / 1.74
         for q in (1, -1):
