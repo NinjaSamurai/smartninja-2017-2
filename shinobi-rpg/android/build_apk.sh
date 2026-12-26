@@ -42,3 +42,4 @@ apksigner sign --ks "$KS" --ks-pass pass:kagenuma --key-pass pass:kagenuma --ks-
   --out "$DIST"/Kagenuma3D.apk "$OUT"/app.aligned.apk
 apksigner verify --verbose "$DIST"/Kagenuma3D.apk 2>&1 | grep -E "Verified|Verifies" || true
 ls -l "$DIST"/Kagenuma3D.apk
+rm -f "$DIST"/*.idsig  # only needed for incremental installs over adb

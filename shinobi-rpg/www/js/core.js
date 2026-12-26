@@ -135,7 +135,7 @@ function applyTouchOpt() {
   const up = e => { if (e.pointerId === pid) { pid = null; setDir(null); Input.analog = false; Input.ax = Input.ay = 0; knob.style.transform = ''; dpad.classList.remove('live'); goHome(); } };
   dpad.addEventListener('pointerup', up); dpad.addEventListener('pointercancel', up);
   // menus and dialogs get their taps back while open
-  setInterval(() => { const top = typeof UI !== 'undefined' && !G.inFight && UI.stack.length ? UI.stack[UI.stack.length - 1] : null; t.classList.toggle('menu', !!top || G.mode !== 'map'); if (zone) zone.style.pointerEvents = (typeof UI !== 'undefined' && UI.stack.length && !G.inFight) || G.mode !== 'map' ? 'none' : 'auto'; }, 120);
+  setInterval(() => { const top = typeof UI !== 'undefined' && UI.stack.length ? UI.stack[UI.stack.length - 1] : null; t.classList.toggle('menu', !!top || G.mode !== 'map'); if (zone) zone.style.pointerEvents = (typeof UI !== 'undefined' && UI.stack.length) || G.mode !== 'map' ? 'none' : 'auto'; }, 120);
   applyTouchOpt();
   for (const [id, a] of [['btnA', 'ok'], ['btnB', 'cancel'], ['btnS', 'shuriken'], ['btnT', 'tech'], ['btnW', 'wheel'], ['btnN', 'sneak'], ['btnM', 'menu']]) {
     const b = document.getElementById(id); if (!b) continue;
