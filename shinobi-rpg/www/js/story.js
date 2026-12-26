@@ -651,7 +651,7 @@ async function epilogue() {
   setF('ch', 6);
   await narrate(['They bury Kuroda Gensai under a nameless stone at Karasu-jō. Without him, the Yatagarasu scatter like crows before a storm.', "They bury the boy from Kuroiwa's gate too, with prayers. No one ever learns his name, so Sota gives him one.", 'Spring comes late to the valley of Kagenuma that year.']);
   await chapter('Epilogue', 'A Camellia Falls Whole');
-  loadMap('spring', 5, 4, 'up');
+  await loadMap('spring', 5, 4, 'up');
   G.busy = true;
   await fadeIn(1.5);
   await say('Gonbei', 'Isshin-sama... Chiyo-sama... They came home. All three of them.');
@@ -706,7 +706,7 @@ async function prologue() {
   ]);
   await chapter('Chapter I', 'What the Fire Left');
   setF('ch', 1);
-  loadMap('village', 13, 21, 'up');
+  await loadMap('village', 13, 21, 'up');
   G.busy = true;
   await fadeIn(1.2);
   await say('Ren', '...No.');

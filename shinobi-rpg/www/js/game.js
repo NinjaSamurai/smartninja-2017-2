@@ -25,7 +25,6 @@ function parseMap(id) {
 }
 function loadMap(id, tx, ty, dir, px, py) {
   const m = parseMap(id);
-  if (!m.canvas) m.canvas = buildMapCanvas(m);
   G.mapId = id; G.map = m; G.flags['seen_' + id] = 1;
   G.pl = mkPlayer(px != null ? px : tx * 16 + 8, py != null ? py : ty * 16 + 13, dir || G.dir);
   for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; }
@@ -40,12 +39,13 @@ function loadMap(id, tx, ty, dir, px, py) {
   G.banner = { s: m.name, t: 0 };
   G.lastTileKey = Math.floor(G.pl.x / 16) + ',' + Math.floor((G.pl.y - 2) / 16);
   snapCamera();
+  return R3.prepare(id);   // builds the 3D scene; await it while the screen is black
 }
 async function warp(id, x, y, dir) {
   Snd.sfx('door');
   await fadeOut(0.3);
-  loadMap(id, x, y, dir);
-  await fadeIn(0.3);
+  await loadMap(id, x, y, dir);
+  await fadeIn(0.35);
   if (G.map.onEnter) await G.map.onEnter();
 }
 async function run(fn) {
@@ -113,14 +113,14 @@ function boxFree(x, y, hw, top, bot, pl, self) {
 }
 
 /* ----- NPCs ----- */
-function faceTo(n) { n.dir = dirOf(G.pl.x - n.px, G.pl.y - n.py); }
+function faceTo(n) { face(n, G.pl.x - n.px, G.pl.y - n.py); }
 function updateNpcs(dt) {
   for (const n of G.map.npcs) {
     if (!visibleNpc(n)) continue;
     if (n.mv) {
       const dx = n.mv.x - n.px, dy = n.mv.y - n.py, d = Math.hypot(dx, dy), s = (n.mv.speed || 40) * dt;
       n.af += s / 6;
-      if (d <= s) { n.px = n.mv.x; n.py = n.mv.y; const r = n.mv.res; n.mv = null; if (r) r(); } else { n.px += dx / d * s; n.py += dy / d * s; n.dir = dirOf(dx, dy); }
+      if (d <= s) { n.px = n.mv.x; n.py = n.mv.y; const r = n.mv.res; n.mv = null; if (r) r(); } else { n.px += dx / d * s; n.py += dy / d * s; face(n, dx, dy); }
       continue;
     }
     if (n.wander && !G.busy && !UI.stack.length) {
@@ -173,10 +173,7 @@ function snapCamera() { const [x, y] = camTarget(); G.cam.x = x; G.cam.y = y; }
 function updateCamera(dt) { const [x, y] = camTarget(); const k = 1 - Math.pow(0.0001, dt); G.cam.x += (x - G.cam.x) * k; G.cam.y += (y - G.cam.y) * k; }
 
 /* ----- drawing ----- */
-function drawMap() {
-  if (R3.active) { R3.drawOverlay(); } else drawMap2D();
-  drawMapUI();
-}
+function drawMap() { R3.drawOverlay(); drawMapUI(); }
 function drawMap2D() {
   const m = G.map;
   const [sx, sy] = Shake.off();
@@ -314,12 +311,12 @@ function saveGame() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { toast('Could not save!', '#f08080'); }
 }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
-function loadGame() {
+async function loadGame() {
   let d; try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
   if (!d) return false;
   newPlayer(); Object.assign(P, d.P);
   G.inv = d.inv || {}; G.gold = d.gold || 0; G.flags = d.flags || {}; G.playtime = d.playtime || 0;
-  loadMap(d.mapId, 0, 0, d.dir, d.x, d.y);
+  await loadMap(d.mapId, 0, 0, d.dir, d.x, d.y);
   return true;
 }
 function newGame() { newPlayer(); G.inv = { onigiri: 3 }; G.gold = 30; G.flags = {}; G.playtime = 0; }
@@ -421,8 +418,10 @@ class PressStart extends Widget {
   update() { if (Input.take('ok') || Input.take('menu') || Input.take('cancel')) { Snd.unlock(); this.finish(); } }
   draw() { if (Math.floor(G.time * 1.5) % 2 === 0) text('Press A  /  Enter', VW / 2, 200, { size: 12, align: 'center', color: '#e8d8a8' }); }
 }
+// a live scene behind the title: Ren alone on the snowless pass at dusk
+async function titleScene() { if (!P.eq) newPlayer(); await loadMap('pass', 14, 12, 'up'); G.ents = []; G.party = []; G.titleScene = 1; for (const n of G.map.npcs) n.hidden = true; G.mode = 'title'; R3.titleCam(); }
 async function titleScreen() {
-  G.mode = 'title'; Parts.set('petals'); Fade.a = 1; Fade.to(0, 1.2);
+  G.mode = 'title'; Fade.a = 1; Fade.to(0, 1.6);
   await UI.push(new PressStart());
   Music.play('title');
   while (true) {
@@ -435,7 +434,7 @@ async function titleScreen() {
       await fadeOut(1.0); Music.stop(); newGame(); setDiff(dl); G.mode = 'black';
       await run(prologue); return;
     }
-    if (i === 1) { await fadeOut(0.6); if (loadGame()) { await fadeIn(0.6); toast('Welcome back.'); return; } }
+    if (i === 1) { await fadeOut(0.6); if (await loadGame()) { await fadeIn(0.6); toast('Welcome back.'); return; } }
     if (i === 2) { setDiff(diffLv() + 1); Snd.sfx('cursor'); toast(DIFF_TIPS[diffLv()]); }
     if (i === 3) Snd.setOn(!Snd.on);
     if (i === 4) await howToPlay();
@@ -464,18 +463,19 @@ function update(dt) {
 let lastDraw = performance.now();
 function draw() {
   const now = performance.now(), rdt = Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
-  const r3 = R3.active && G.mode === 'map' && G.map;
-  if (r3) { try { R3.render(rdt * (G.hitstop > 0 ? 0.15 : 1)); } catch (e) { console.error(e); R3.active = false; } }
+  const r3 = (G.mode === 'map' || G.mode === 'title') && G.map;
+  if (r3 && Fade.a < 1) { try { R3.render(rdt * (G.hitstop > 0 ? 0.12 : 1)); } catch (e) { if (!R3.err) { R3.err = e; console.error(e); } } }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (r3) ctx.clearRect(0, 0, cv.width, cv.height);
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (Fade.a > 0) { ctx.globalAlpha = Fade.a; ctx.fillStyle = Fade.col; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
   ctx.setTransform(SCALE, 0, 0, SCALE, OX, OY);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
   if (G.mode === 'map') drawMap();
   else if (G.mode === 'title') drawTitle();
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); }
-  Flash.draw(); Fade.draw();
+  Flash.draw(); if (Fade.a > 0) { ctx.globalAlpha = Fade.a; ctx.fillStyle = Fade.col; ctx.fillRect(-1, -1, VW + 2, VH + 2); ctx.globalAlpha = 1; }
   for (const w of UI.stack) w.draw();
   Toasts.draw();
   ctx.restore();
@@ -483,25 +483,34 @@ function draw() {
 let lastT = performance.now();
 let simAcc = 0;
 const STEP = 1 / 60;
+// previous positions, so the renderer can interpolate between fixed simulation steps
+function keepPrev() {
+  if (!G.map || !G.pl) return; const k = a => { a._ox = a.x; a._oy = a.y; };
+  k(G.pl); for (const e of G.ents) k(e); for (const c of G.party || []) k(c); for (const q of G.proj) k(q); for (const q of G.picks) k(q); for (const n of G.map.npcs) { n._ox = n.px; n._oy = n.py; }
+}
 function frame(now) {
   const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
   simAcc += dt; let steps = 0;
   try {
-    while (simAcc >= STEP && steps < 6) { Input.update(STEP); update(STEP); Input.clear(); simAcc -= STEP; steps++; }
-    if (steps >= 6) simAcc = 0;
+    while (simAcc >= STEP && steps < 6) { Input.update(STEP); keepPrev(); update(STEP); Input.clear(); simAcc -= STEP; steps++; }
+    if (steps >= 6) simAcc = 0; G.alpha = simAcc / STEP;
     draw();
   } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
 }
-function boot() {
+const Load = { p: 0, on: true, el: null };
+async function boot() {
   buildSprites();
-  try { if (R3.T && R3.init()) R3.active = R3.want3d; } catch (e) { console.error(e); R3.active = false; }
-  document.getElementById('world').style.display = R3.active ? 'block' : 'none';
+  const bar = document.getElementById('ldbar'), box = document.getElementById('load');
+  try { R3.init(); await R3.load(p => { bar.style.width = (p * 100).toFixed(1) + '%'; }); }
+  catch (e) { console.error(e); document.getElementById('ldmsg').textContent = 'This device could not start the 3D view (WebGL 2 is needed). ' + (e && e.message || e); return; }
   try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.flags) { if (d.flags.diff != null) setDiff(d.flags.diff); else if (d.flags.easy) setDiff(1); } } catch (e) {}
-  requestAnimationFrame(frame);
+  lastT = lastDraw = performance.now(); requestAnimationFrame(frame);
   let auto = false; try { auto = sessionStorage.getItem('kagenuma_autoload') === '1'; sessionStorage.removeItem('kagenuma_autoload'); } catch (e) {}
-  if (auto && loadGame()) { Fade.a = 1; Fade.to(0, 0.8); toast('Your journey continues.'); return; }
-  titleScreen();
+  const hide = () => { box.classList.add('off'); setTimeout(() => box.remove(), 900); };
+  Fade.a = 1; Fade.target = 1;
+  if (auto && await loadGame()) { hide(); Fade.to(0, 0.8); toast('Your journey continues.'); return; }
+  await titleScene(); hide(); titleScreen();
 }
 window.G = G;
 boot();

@@ -1,8 +1,12 @@
 // standalone viewer for look development: window.shot({map,x,z,...})
 import * as THREE from 'three';
-import { Engine } from './engine.js'; import { loadPack } from './pack.js'; import { ENV, applyEnv } from './env.js'; import { U } from './glsl.js';
-window.KG_DEV = 1; let e;
-window.boot = async (w, h, q) => { const c = document.createElement('canvas'); document.body.appendChild(c); e = window.eng = new Engine(c, q); await e.load(); e.resize(w, h, 1); return e.r.getContext().getParameter(e.r.getContext().VERSION); };
+import { Engine } from './engine.js'; import { loadPack } from './pack.js'; import { ENV, applyEnv } from './env.js'; import { U } from './glsl.js'; import { Stage, LOOK, CUT } from './actors.js';
+window.KG_DEV = 1; let e, st;
+window.boot = async (w, h, q) => { const c = document.createElement('canvas'); document.body.appendChild(c); e = window.eng = new Engine(c, q); await e.load(); e.resize(w, h, 1); if (e.chars) st = window.stage = new Stage(e); return e.r.getContext().getParameter(e.r.getContext().VERSION); };
 window.map = async id => { e.world.uFlow = e.world.uFlow || { value: new THREE.Vector4(0, 1, .35, 1) }; applyEnv(ENV[id], e); e.world.build(await loadPack(e.base + 'maps/' + id + '.kgp')); applyEnv(ENV[id], e); };
+// cast: list of {k,tx,tz,yaw,st,sp,act,...}; run = seconds of warm-up simulated at 60 fps
+window.cast = (list, run = 1) => { const n = Math.round(run * 60); for (let i = 0; i <= n; i++) { U.uTime.value += 1 / 60; list.forEach((a, k) => { const t = i / 60, back = (n - i) / 60; const sp = a.sp || 0, yaw = (a.yaw || 0) * Math.PI / 180; const x = a.tx * 1.6 - Math.sin(yaw) * sp * back, z = a.tz * 1.6 - Math.cos(yaw) * sp * back; const s = Object.assign({}, a, { x, z, y: e.world.hAt(x, z), yaw }); if (a.cut) { const u = Math.max(0, a.u - back * (a.rate || 6)); s.act = u > 0 ? { k: a.cut, cut: a.cut, keys: a.keys, u, fade: .08 } : null; } if (a.clip) s.act = { k: a.clip, c: a.clip, t: a.t == null ? t : a.t }; if (a.up) s.act = { k: a.up, c: a.up, t: a.t || 0, upper: 1 }; st.get('a' + k, a.k).update(1 / 60, s); }); st.sweep(); } };
 window.shot = (o) => { const x = o.tx * 1.6, z = o.tz * 1.6, f = new THREE.Vector3(x, e.world.hAt(x, z) + (o.fy || .9), z); e.setCam(f, o.d || 25, o.p || 50, o.y || 0, o.fov || 28); if (o.t != null) U.uTime.value = o.t; U.uHero.value.set(x, f.y - .9, z, 1); U.uHeroS.value.set(.5, .5, .16, o.st == null ? 0 : o.st); e.world.cull(e.fr, e.focus, true); const t = performance.now(); e.render(o.dt || 0); const g = e.r.getContext(); const b = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); return { ms: Math.round(performance.now() - t), calls: e.r.info.render.calls, tris: e.r.info.render.triangles }; };
-window.ready = 1;
+window.LOOK = LOOK; window.ready = 1;
+import { Props, Lights } from './props.js'; import { Parts3 } from './fx.js';
+window.prow = (names, tx, tz, gap = 1.4) => { const p = window.PR = window.PR || new Props(e); p.begin(); names.forEach((n, i) => { const x = tx * 1.6 + i * gap, z = tz * 1.6; p.add(n, x, e.world.hAt(x, z) + (/^(p_|kunai|arrow|shard|spl)/.test(n) ? .5 : 0), z, { s: /^(p_|kunai|arrow|shard|spl)/.test(n) ? 2.5 : 1 }); }); p.end(); };

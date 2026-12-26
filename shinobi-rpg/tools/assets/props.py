@@ -66,4 +66,19 @@ g = G(108); [g.stone((g.r.normal(0, .1), .03, g.r.normal(0, .08)), g.r.uniform(.
 # debris shards for breakables
 g = G(110); P = np.array([[0, .10, 0], [.09, -.05, .02], [-.08, -.06, .03], [.01, 0, -.03]]); g.add(P, nz_ if False else [[0, .3, 1], [.5, -.2, 1], [-.5, -.2, 1], [0, 0, -1]], P[:, :2], [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)], 'flat', tint=(1, 1, 1), rough=.6); out('shard', g, False)
 g = G(111); g.box((0, 0, 0), (.09, .025, .42), 'cedar', tint=(1.2, 1.05, .9)); out('splinter', g, False)
+# push boulder: a weathered river stone with rope burn and a mossy crown
+g = G(120); rr = np.random.RandomState(12); ph = rr.rand(12) * 6
+def BF(u, v): a, e = u * math.tau, (v - .5) * math.pi; q = .70 * (1 + .05 * np.sin(2 * a + ph[0]) * np.cos(e) + .045 * np.sin(3 * a + ph[1]) * np.cos(2 * e + ph[2]) + .03 * np.sin(5 * a + 3 * e + ph[3]) + .018 * np.sin(9 * a + ph[4]) * np.cos(7 * e + ph[5]) + .012 * np.sin(15 * a + 6 * e + ph[6])); ce = np.sign(np.cos(e)) * np.abs(np.cos(e)) ** .82; return np.stack([np.cos(a) * ce * q * 1.02, .60 + np.sin(e) * q * .90, np.sin(a) * ce * q], -1)
+g.grid(BF, 40, 26, 'rock', flip=True, tint=(1.12, 1.08, 1.02), uv=lambda u, v: (u * 3.2, v * 1.7)); out('boulder', g)
+g = G(121)     # caltrop: four forged spikes
+for d in ((0, 1, 0), (.94, -.33, 0), (-.47, -.33, .82), (-.47, -.33, -.82)): g.cyl((0, .03, 0), (d[0] * .075, .03 + d[1] * .075, d[2] * .075), .012, .001, 6, 'flat', tint=(.10, .10, .115), rough=.35, metal=1)
+out('caltrop', g, False)
+g = G(122)     # four-pointed shuriken
+def pt(a, r_, y): return [math.cos(a) * r_, y, math.sin(a) * r_]
+for m in (1, -1):
+    for k in range(4): a = k * math.pi / 2; P = np.array([[0, .006 * m, 0], pt(a - math.pi / 4, .035, .004 * m), pt(a, .105, 0), pt(a + math.pi / 4, .035, .004 * m)]); N = np.array([[0, m, 0], pt(a - .7, .5, m * .8), pt(a, .3, m * .9), pt(a + .7, .5, m * .8)]); I = [(0, 2, 1), (0, 3, 2)]; g.add(P, N, P[:, [0, 2]], I if m > 0 else [i[::-1] for i in I], 'flat', tint=(.16, .17, .19), rough=.25, metal=1)
+out('star', g, False)
+g = G(123)     # rice seedling clump (instanced over paddies)
+for k in range(9): a = k * 2.4 + g.r.rand() * .5; l = g.r.uniform(.24, .40); b = g.r.uniform(.05, .13); p0 = np.array([math.cos(a) * .015, 0, math.sin(a) * .015]); d = np.array([math.cos(a), 0, math.sin(a)]); s_ = np.array([-d[2], 0, d[0]]) * .008; p1 = p0 + d * b * .45 + [0, l * .65, 0]; p2 = p0 + d * b * 1.25 + [0, l, 0]; P = np.array([p0 - s_, p0 + s_, p1 - s_ * .9, p1 + s_ * .9, p2]); n = np.array([d[0] * -.4, .9, d[2] * -.4]); g.add(P, np.tile(n, (5, 1)), np.zeros((5, 2)), [(0, 1, 2), (1, 3, 2), (2, 3, 4)], 'flat', tint=np.array((.11, .20, .035)) * g.r.uniform(.8, 1.25), rough=.6)
+out('rice', g, False)
 pk.write(f'{O}/props.kgp'); print('\n', os.path.getsize(f'{O}/props.kgp') // 1024, 'KB')

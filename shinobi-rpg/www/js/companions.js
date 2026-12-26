@@ -2,15 +2,15 @@
 /* ===== Companions: Kuro (the family's Kai-ken dog) and Tsubaki (the masked kunoichi — secretly Yuki) ===== */
 function mkCompanion(kind, x, y) {
   const c = { kind, x, y, vx: 0, vy: 0, r: kind === 'kuro' ? 4 : 5, mass: 0.6, dir: 'down', anim: 'idle', af: 0, state: 'follow', t: 0, cool: 0, flash: 0, inv: 0, down: false, starCD: 1, healCD: 6 };
-  if (kind === 'kuro') Object.assign(c, { spr: 'kuro', name: 'Kuro', maxhp: Math.round(maxHP() * 0.55), mul: 0.55, speed: 140, lag: 7, reach: 14 });
-  else Object.assign(c, { spr: F('yukiRevealed') ? 'yuki' : 'yuki_mask', name: F('yukiRevealed') ? 'Yuki' : 'Tsubaki', maxhp: Math.round(maxHP() * 0.8), mul: 0.8, speed: 122, lag: 15, reach: 20 });
+  if (kind === 'kuro') Object.assign(c, { spr: 'kuro', name: 'Kuro', maxhp: Math.round(maxHP() * 0.55), mul: 0.55, speed: 96, lag: 7, reach: 14 });
+  else Object.assign(c, { spr: F('yukiRevealed') ? 'yuki' : 'yuki_mask', name: F('yukiRevealed') ? 'Yuki' : 'Tsubaki', maxhp: Math.round(maxHP() * 0.8), mul: 0.8, speed: 90, lag: 13, reach: 18 });
   c.hp = c.maxhp;
   return c;
 }
 function buildParty() {
   G.party = [];
   if (G.map.noFollower) return;
-  const p = G.pl, bx = p.x - DV[p.dir][0] * 24, by = p.y - DV[p.dir][1] * 24;
+  const p = G.pl, bx = p.x - fv(p)[0] * 24, by = p.y - fv(p)[1] * 24;
   if (F('kuroJoined')) G.party.push(mkCompanion('kuro', bx + 10, by));
   if (F('tsubakiJoined') || F('yukiJoined')) G.party.push(mkCompanion('yuki', bx - 10, by + 4));
   for (const c of G.party) if (!boxFreeCircle(c.x, c.y, c.r)) { c.x = p.x; c.y = p.y; }
@@ -20,7 +20,7 @@ function hurtCompanion(c, e, mult) {
   const def = Math.round(pDef() * (c.kind === 'kuro' ? 0.6 : 0.8));
   const dmg = Math.max(1, Math.round(Math.max(1 + e.atk * 0.15, e.atk * 2 * mult - def) * R.f(0.9, 1.1) * 0.8));
   c.hp -= dmg; c.inv = 0.8; c.flash = 0.8; num(c.x, c.y - 26, dmg, '#f0a0a0'); Snd.sfx(c.kind === 'kuro' ? 'whimper' : 'grunt', { x: c.x, y: c.y });
-  const dx = c.x - e.x, dy = c.y - e.y, d = Math.hypot(dx, dy) || 1; c.vx = dx / d * 150; c.vy = dy / d * 150;
+  const dx = c.x - e.x, dy = c.y - e.y, d = Math.hypot(dx, dy) || 1; c.vx = dx / d * 95; c.vy = dy / d * 95;
   if (c.hp <= 0) { c.hp = 0; c.down = true; c.t = 0; banner(c.name + ' is down!', '#f09aaa'); }
   return true;
 }
@@ -50,11 +50,11 @@ function updateCompanions(dt) {
       const danger = foe.state === 'wind' && fd < 36 && Math.random() < 0.9;
       if (danger) { const dx = c.x - foe.x, dy = c.y - foe.y, d = Math.hypot(dx, dy) || 1; dvx = dx / d * c.speed * 0.8; dvy = dy / d * c.speed * 0.8; }
       else if (fd > c.reach) { const v = steerVec(c, foe.x + (c.kind === 'kuro' ? 6 : -6), foe.y, false); dvx = v[0] * c.speed * 0.8; dvy = v[1] * c.speed * 0.8; }
-      c.dir = dirOf(foe.x - c.x, foe.y - c.y);
+      face(c, foe.x - c.x, foe.y - c.y);
       if (!danger && fd < c.reach + 8 && c.cool <= 0) {
         c.cool = c.kind === 'kuro' ? 1.1 : 0.85; c.atkT = 0.25;
         if (c.kind === 'kuro') { Snd.sfx('growl', { x: c.x, y: c.y }); c.vx += (foe.x - c.x) * 6; c.vy += (foe.y - c.y) * 6; if (!foe.boss && Math.random() < 0.4) { foe.st.stun = Math.max(foe.st.stun || 0, 0.5); num(foe.x, foe.y - 30, 'Pinned', '#e0d090'); } }
-        else { Snd.sfx('swing', { x: c.x, y: c.y }); fxAdd('slash', { x: c.x, y: c.y - 9, dir: c.dir, life: 0.18 }); }
+        else { Snd.sfx('swing', { x: c.x, y: c.y }); }
         damageEnemy(foe, 1, { atk: Math.round(pAtk() * c.mul) + 2, yuki: true, fromX: c.x, fromY: c.y, posture: 0.8 });
       } else if (c.kind === 'yuki' && fd > 40 && fd < 130 && c.starCD <= 0 && losClear(c, foe)) {
         c.starCD = 2.4; Snd.sfx('throw', { x: c.x, y: c.y }); const a = Math.atan2(foe.y - c.y, foe.x - c.x);
@@ -62,7 +62,7 @@ function updateCompanions(dt) {
       }
     } else {
       c.state = 'follow';
-      if (Math.hypot(p.x - c.x, p.y - c.y) > 220) { c.x = p.x; c.y = p.y; G.trail = []; }
+      if (Math.hypot(p.x - c.x, p.y - c.y) > 220) { c.x = p.x; c.y = p.y; c._ox = null; G.trail = []; }
       // Kuro: sniff out buried things, warn of unaware enemies
       let goal = null;
       if (c.kind === 'kuro') {
@@ -71,13 +71,13 @@ function updateCompanions(dt) {
       }
       if (goal) {
         const d = Math.hypot(goal.x - c.x, goal.y - c.y);
-        if (d > 4) { const v = steerVec(c, goal.x, goal.y, false); dvx = v[0] * c.speed * 0.7; dvy = v[1] * c.speed * 0.7; }
+        if (d > 4) { const v = steerVec(c, goal.x, goal.y, false); dvx = v[0] * c.speed * 0.7; dvy = v[1] * c.speed * 0.7; face(c, v[0], v[1]); }
         else { G.digFound = goal.dig; c.dir = 'down'; if (!c.barked || c.barked !== goal.dig) { c.barked = goal.dig; Snd.sfx('bark', { x: c.x, y: c.y }); banner('Kuro has found something! (Stand where he is digging and press A)', '#d8c890'); } }
       } else {
         const tr = G.trail, tgt = tr.length > c.lag ? tr[tr.length - c.lag] : null;
         const pd = Math.hypot(p.x - c.x, p.y - c.y);
-        if (pd < 20) { const ax = c.x - p.x + (c.kind === 'kuro' ? 6 : -6), ay = c.y - p.y + 0.1, al = Math.hypot(ax, ay) || 1; dvx = ax / al * 40; dvy = ay / al * 40; c.dir = dirOf(p.x - c.x, p.y - c.y); }
-        else if (tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > 14) { const dx = tgt.x - c.x, dy = tgt.y - c.y, d = Math.hypot(dx, dy); if (d > 3) { const sp = Math.min(c.speed, d * 7); dvx = dx / d * sp; dvy = dy / d * sp; c.dir = dirOf(dx, dy); } }
+        if (pd < 20) { const ax = c.x - p.x + (c.kind === 'kuro' ? 6 : -6), ay = c.y - p.y + 0.1, al = Math.hypot(ax, ay) || 1; if (pd < 15) { dvx = ax / al * 26; dvy = ay / al * 26; } face(c, p.x - c.x, p.y - c.y); }
+        else if (tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > 14) { const dx = tgt.x - c.x, dy = tgt.y - c.y, d = Math.hypot(dx, dy); if (d > 3) { const sp = Math.min(c.speed, d * 7); dvx = dx / d * sp; dvy = dy / d * sp; face(c, dx, dy); } }
       }
     }
     c.vx = approach(c.vx, dvx, 10, dt); c.vy = approach(c.vy, dvy, 10, dt);

@@ -24,9 +24,15 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #btnN{left:5vmin;bottom:calc(44vmin*var(--ts))}
 #btnM{right:4vmin;top:4vmin;width:calc(11vmin*var(--ts));height:calc(11vmin*var(--ts));font-size:calc(4.5vmin*var(--ts))}
 #dpad.live{background:rgba(255,255,255,.1)}
+#load{position:fixed;inset:0;z-index:5;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#c9b890;font:italic 15px Georgia,serif;transition:opacity .8s}
+#load.off{opacity:0;pointer-events:none}
+#load b{font:400 64px 'Yuji Syuku',serif;color:#b3322a;letter-spacing:.2em;margin:0 0 26px .2em}
+#ldtrack{width:min(300px,50vw);height:2px;background:#26221c}#ldbar{height:100%;width:0;background:#c9a45c;transition:width .2s}
+#ldmsg{margin-top:16px;opacity:.7;max-width:70vw;text-align:center}
 </style>
 </head>
 <body>
+<div id="load"><b>影沼</b><div id="ldtrack"><div id="ldbar"></div></div><div id="ldmsg">Lighting the lanterns…</div></div>
 <canvas id="world"></canvas>
 <canvas id="game"></canvas>
 <div id="touch">
@@ -40,7 +46,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
   <div class="btn sm" id="btnN">&#24525;</div>
   <div class="btn" id="btnM">&#9776;</div>
 </div>
-<script src="vendor/three.bundle.js"></script>
+<script src="js/r3d.js"></script>
 <script src="js/core.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/gfx.js"></script>
@@ -53,9 +59,6 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 <script src="js/ai.js"></script>
 <script src="js/companions.js"></script>
 <script src="js/combat.js"></script>
-<script src="js/r3core.js"></script>
-<script src="js/r3world.js"></script>
-<script src="js/r3dyn.js"></script>
 <script src="js/story.js"></script>
 <script src="js/game.js"></script>
 </body>

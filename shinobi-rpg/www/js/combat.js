@@ -2,6 +2,12 @@
 /* ===== Real-time action combat: player controller, enemies, projectiles, companion ===== */
 const DV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+/* every actor has a free facing angle `ang`; the 4-way `dir` stays for story scripts. Setting only
+   `dir` (cutscenes, level data) wins over a stale angle. */
+const DA = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+function angOf(a) { const b = DA[a.dir] || 0; if (a.ang == null || Math.cos(a.ang - b) < 0.47) a.ang = b; return a.ang; }
+const fv = a => { const r = angOf(a); return [Math.cos(r), Math.sin(r)]; };
+function face(a, dx, dy) { if (!dx && !dy) return; a.ang = Math.atan2(dy, dx); a.dir = dirOf(dx, dy); }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /* ---------- small helpers ---------- */
@@ -59,7 +65,7 @@ function useTech(p) {
   const sk = SKILLS[id];
   if (P.ki < sk.ki) { Snd.sfx('buzz'); num(p.x, p.y - 30, 'Not enough Ki', '#8ab0e0'); return; }
   P.ki -= sk.ki;
-  const [dx, dy] = DV[p.dir];
+  const [dx, dy] = fv(p);
   switch (id) {
     case 'breath': p.state = 'cast'; p.t = 0; break;
     case 'smoke':
@@ -68,7 +74,7 @@ function useTech(p) {
       banner('You vanish into the smoke.'); break;
     case 'blind':
       Snd.sfx('smoke'); for (let i = 0; i < 14; i++) { const a = Math.atan2(dy, dx) + R.f(-0.6, 0.6), sp = R.f(40, 110); G.fx.push({ type: 'puff', x: p.x, y: p.y - 9, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: R.f(2, 4), col: '#c8b490', t: 0, life: 0.6 }); }
-      for (const e of G.ents) if (!e.dead && inArc(p.x, p.y - 9, p.dir, e.x, e.y - 8, 60 + e.rad, 0.7)) { e.st.blind = e.boss ? 2.5 : 5; e.state = 'blind'; e.t = 0; e.move = null; e.token = false; num(e.x, e.y - 30, 'Blinded', '#e0d090'); }
+      for (const e of G.ents) if (!e.dead && inArc(p.x, p.y - 9, [dx, dy], e.x, e.y - 8, 60 + e.rad, 0.7)) { e.st.blind = e.boss ? 2.5 : 5; e.state = 'blind'; e.t = 0; e.move = null; e.token = false; num(e.x, e.y - 30, 'Blinded', '#e0d090'); }
       break;
     case 'iai': p.state = 'dash'; p.t = 0; p.inv = 0.3; p.hits = new Set(); Snd.sfx('slash'); Flash.go('#ffffff', 0.25); break;
     case 'needle': Snd.sfx('throw'); G.proj.push({ x: p.x + dx * 6, y: p.y - 9, vx: dx * 340, vy: dy * 340, owner: 'player', kind: 'needle', mult: 0.6, poison: true, life: 0.8, t: 0 }); break;
@@ -317,7 +323,7 @@ function populateMap(m) {
 }
 function canStandId(x, y) { return boxFreeCircle(x, y, 5); }
 function spawnSpot(i, n) {
-  const p = G.pl, [dx, dy] = DV[p.dir];
+  const p = G.pl, [dx, dy] = fv(p);
   const px = -dy, py = dx;
   for (let r = 56; r > 16; r -= 8) {
     const x = p.x + dx * r + px * (i - (n - 1) / 2) * 28, y = p.y + dy * r + py * (i - (n - 1) / 2) * 28;
@@ -331,7 +337,7 @@ async function battle(ids, o = {}) {
   const list = ids.map((id, i) => {
     const s = spots[i] || spawnSpot(i, ids.length);
     const e = spawnEnemy(id, s[0], s[1], { fight: true });
-    e.dir = dirOf(G.pl.x - e.x, G.pl.y - e.y); e.state = 'alert'; e.aware = 1; e.t = 0.1; e.cool = 0.6 + i * 0.4;
+    face(e, G.pl.x - e.x, G.pl.y - e.y); e.state = 'alert'; e.aware = 1; e.t = 0.1; e.cool = 0.6 + i * 0.4;
     return e;
   });
   const prevMusic = Music.cur;
@@ -407,7 +413,7 @@ function tryPush(tx, ty, dx, dy) {
 }
 function useTool(p, id) {
   if (count(id) < 1) { Snd.sfx('buzz'); num(p.x, p.y - 30, 'None left', '#e0b080'); return; }
-  const [dx, dy] = DV[p.dir];
+  const [dx, dy] = fv(p);
   if (id === 'horoku') { takeItem(id); G.bombs.push({ x: p.x + dx * 12, y: p.y + dy * 10 + 2, t: 0 }); Snd.sfx('throw'); }
   else if (id === 'makibishi') { takeItem(id); G.hazards.push({ x: p.x + dx * 20, y: p.y + dy * 18, t: 0, life: 10, hits: 0, hit: new Set() }); Snd.sfx('throw'); }
   else if (id === 'smokeball') { takeItem(id); P.ki += SKILLS.smoke.ki; P.active = 'smoke'; useTech(p); P.active = 'smokeball'; }
