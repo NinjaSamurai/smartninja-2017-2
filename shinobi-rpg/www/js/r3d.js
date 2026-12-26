@@ -28445,7 +28445,7 @@ float shadowAt(vec3 p, vec3 n){
   s=texture(uShadow,c);
   #endif
   return mix(1.,s,fade*uShP.z); }
-float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(c,vec2(12.98,78.2)),dot(c,vec2(39.3,11.1)),dot(c,vec2(73.1,52.2))))*43758.545); float r=(.4+1.5*h.z)*step(.54,h.z); vec2 o=(c+.28+.44*h.xy)*uCloud.x; float d=length((p-o)*vec2(1.,1.25))+(textureLod(uNoise,p*.05,4.5).r-.5)*2.2+(textureLod(uNoise,p*.13,4.5).g-.5)*.7; return smoothstep(r+.45,r-.75,d)*step(.01,r); }
+float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(c,vec2(12.98,78.2)),dot(c,vec2(39.3,11.1)),dot(c,vec2(73.1,52.2))))*43758.545); float r=(.4+1.5*h.z)*step(.54,h.z); vec2 o=(c+.28+.44*h.xy)*uCloud.x; float d=length((p-o)*vec2(1.,1.25))+(textureLod(uNoise,p*.05,4.5).r-.5)*2.2+(textureLod(uNoise,p*.13,4.5).g-.5)*.7; float k=smoothstep(r+1.25,r-1.15,d); return k*k*(.62+.76*smoothstep(.30,.72,textureLod(uNoise,p*.21,1.5).b))*step(.01,r); }
 float cloudAt(vec2 p){ if(uCloud.w>0.) return holesAt(p); float n=textureLod(uNoise,p*uCloud.x*.12-uWind.xy*uTime*.006,0.).r; return 1.-uCloud.y*smoothstep(.42,.62,n); }
 vec3 envCol(vec3 d,float r){ float h=d.y; vec3 c=mix(uHor,uSky,smoothstep(-.1*r,.55+.4*r,h)); c=mix(c,uGnd,smoothstep(.06+.5*r,-.25-.4*r,h)); return c; }
 vec3 ambient(vec3 n){ return mix(uGnd,mix(uHor,uSky,sat(n.y*.7+.3)),sat(n.y*.5+.5)); }
@@ -29307,7 +29307,7 @@ void main(){ seeThrough(vP,1.02); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); 
       this.mUp = fsm(`uniform sampler2D t; uniform vec2 px; uniform float k; void main(){ vec3 c=texture(t,vU).rgb*4.; c+=(texture(t,vU+px*vec2(-1.,0.)).rgb+texture(t,vU+px*vec2(1.,0.)).rgb+texture(t,vU+px*vec2(0.,1.)).rgb+texture(t,vU+px*vec2(0.,-1.)).rgb)*2.; c+=texture(t,vU+px*vec2(-1.,-1.)).rgb+texture(t,vU+px*vec2(1.,-1.)).rgb+texture(t,vU+px*vec2(-1.,1.)).rgb+texture(t,vU+px).rgb; oCol=vec4(c/16.*k,1.); }`, { t: tx, px: { value: new Vector2() }, k: { value: 1 } }, { blending: AdditiveBlending, transparent: true });
       const inv = { value: new Matrix4() };
       this.mShaft = fsm(`uniform sampler2D d; uniform highp sampler2DShadow uShadow; uniform mat4 inv,uShM; uniform vec3 uCam,uSunDir; uniform float uTime; uniform vec4 uWind,uCloud; uniform sampler2D uNoise; uniform float n0; uniform vec2 yr; float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
-float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(c,vec2(12.98,78.2)),dot(c,vec2(39.3,11.1)),dot(c,vec2(73.1,52.2))))*43758.545); float r=(.4+1.5*h.z)*step(.54,h.z); vec2 o=(c+.28+.44*h.xy)*uCloud.x; float d=length((p-o)*vec2(1.,1.25))+(textureLod(uNoise,p*.05,4.5).r-.5)*2.2+(textureLod(uNoise,p*.13,4.5).g-.5)*.7; return smoothstep(r+.45,r-.75,d)*step(.01,r); }
+float holesAt(vec2 p){ vec2 q=p/uCloud.x, c=floor(q); vec3 h=fract(sin(vec3(dot(c,vec2(12.98,78.2)),dot(c,vec2(39.3,11.1)),dot(c,vec2(73.1,52.2))))*43758.545); float r=(.4+1.5*h.z)*step(.54,h.z); vec2 o=(c+.28+.44*h.xy)*uCloud.x; float d=length((p-o)*vec2(1.,1.25))+(textureLod(uNoise,p*.05,4.5).r-.5)*2.2+(textureLod(uNoise,p*.13,4.5).g-.5)*.7; float k=smoothstep(r+1.25,r-1.15,d); return k*k*(.62+.76*smoothstep(.30,.72,textureLod(uNoise,p*.21,1.5).b))*step(.01,r); }
       void main(){ float z=texture(d,vU).r; vec4 q=inv*vec4(vU*2.-1.,z*2.-1.,1.); vec3 e=q.xyz/q.w; vec3 dir=e-uCam; float L=length(dir); dir/=L; float t0=max(0.,(yr.y-uCam.y)/min(dir.y,-1e-3)); float t1=min(L,(yr.x-uCam.y)/min(dir.y,-1e-3)); float a=0.; float w=0.; float j=ign(gl_FragCoord.xy); if(t1>t0){ for(float i=0.;i<n0;i++){ float t=mix(t0,t1,(i+j)/n0); vec3 p=uCam+dir*t; vec3 c=(uShM*vec4(p,1.)).xyz; float s=(c.z<1.&&all(greaterThan(c.xy,vec2(0.)))&&all(lessThan(c.xy,vec2(1.))))?texture(uShadow,c):1.; vec2 cp=p.xz-uSunDir.xz*(p.y/uSunDir.y); s*=uCloud.w>0.?holesAt(cp)*1.5:1.; float dn=.35+1.3*texture(uNoise,p.xz*.045+vec2(p.y*.06,0.)-uWind.xy*uTime*.012).g; float hf=exp(-max(p.y,0.)*.10); a+=s*dn*hf; w+=1.; } a=a/w*(t1-t0); } oCol=vec4(a*.1); }`, { d, inv, uShadow: U.uShadow, uShM: U.uShM, uCam: U.uCam, uSunDir: U.uSunDir, uTime: U.uTime, uWind: U.uWind, uCloud: U.uCloud, uNoise: U.uNoise, n0: { value: this.Q.rays }, yr: { value: new Vector2(0, 9) } });
       this.mBlur = fsm(`uniform sampler2D t; uniform vec2 px; void main(){ vec4 c=texture(t,vU)*.204; c+=(texture(t,vU+px*1.407)+texture(t,vU-px*1.407))*.304; c+=(texture(t,vU+px*3.294)+texture(t,vU-px*3.294))*.094; oCol=c; }`, { t: tx, px: { value: new Vector2() } });
       this.mAO = fsm(`uniform sampler2D d; uniform mat4 inv,vp; uniform vec3 uCam; uniform vec2 px; float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); } vec3 wp(vec2 u){ vec4 q=inv*vec4(u*2.-1.,texture(d,u).r*2.-1.,1.); return q.xyz/q.w; }
@@ -31399,7 +31399,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
   var sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   var add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   var len = (a) => hypot4(a[0], a[1], a[2]);
-  var TUNE = { wolf: { curl: -0.25, tail: 0.15 }, dog: { curl: 0.5, tail: 0.3 }, kuro: { curl: 1.05, tail: 0.55 }, boar: { curl: 0, tail: 0.2, stiff: 1 } };
+  var TUNE = { wolf: { curl: -0.25, tail: 0.15 }, dog: { curl: 0.5, tail: 0.3 }, kuro: { curl: 1.42, tail: 0.4, base: 1 }, boar: { curl: 0, tail: 0.2, stiff: 1 } };
   var Beast = class {
     constructor(S4, key) {
       this.S = S4;
@@ -31528,7 +31528,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       for (let i = 0; i < 4; i++) {
         const k = b["ta" + i];
         if (k == null) break;
-        const a = T2.curl * (i === 0 ? 0.75 : 1) * alive + (mv * 0.15 - crouch * 0.2) * (i ? 0.3 : 1);
+        const a = (i === 0 ? T2.base || T2.curl * 0.75 : T2.curl) * alive + (mv * 0.15 - crouch * 0.2) * (i ? 0.3 : 1);
         this.child(k, mulq(qaxis(0, 1, 0, (sin4(t2 * (wag ? 13 : 1.7) - i * 0.7) * (T2.tail * (wag ? 1.1 : 0.35)) + this.wv * 0.05) * alive), qaxis(1, 0, 0, a + sin4(t2 * 1.3 - i) * 0.03)));
       }
       const F = [sin4(this.yaw), cos4(this.yaw)], cy = cos4(this.yaw), sy = sin4(this.yaw);
@@ -31890,11 +31890,17 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       this.pk = pk;
       this.resetMap(id);
     },
+    dropBeasts() {
+      if (this.beasts) {
+        for (const b of this.beasts.values()) b.dispose();
+        this.beasts.clear();
+      }
+    },
     resetMap(id) {
       this.ps.clear();
       this.lt.reset();
       this.blots = [];
-      this.beasts && this.beasts.clear();
+      this.dropBeasts();
       this.env = ENV[id];
       this.applyLens();
       this.cells = null;
@@ -31911,7 +31917,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       const e = this.e;
       this.pr.dispose();
       this.st.clear();
-      this.beasts && this.beasts.clear();
+      this.dropBeasts();
       e.scale = 1;
       e.setQ(this.q);
       for (const k of ["Q", "D"]) e.fxs.remove(this.ps[k].o);
@@ -33041,7 +33047,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
         if (!a.silh) return;
         if (id[0] === "e") {
           const e2 = this.eById && this.eById.get(id), on2 = e2 && !e2.dead && e2.state !== "dead";
-          a.silh(0.5, 0.1, 0.07, on2 ? q * (inCombat(e2) ? 1 : 0.7) : 0);
+          a.silh(0.5, 0.1, 0.07, on2 ? q * (inCombat(e2) ? 0.85 : 0.42) : 0);
         } else if (id === "ren") a.silh(0.2, 0.3, 0.52, q * 0.8);
         else if (id[0] === "p" || id === "kuro") a.silh(0.42, 0.34, 0.2, q * 0.8);
         else a.silh(0.34, 0.32, 0.28, q * 0.55);
