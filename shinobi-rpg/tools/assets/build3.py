@@ -52,7 +52,7 @@ class B3:
                     for b in (-1, 1):
                         q = []
                         for z in (-1, 1): p = np.zeros(3); p[ax] = z * (h[ax] - ch); p[u] = a * h[u]; p[v] = b * (h[v] - ch); q.append(p); p = p.copy(); p[u] = a * (h[u] - ch); p[v] = b * h[v]; q.append(p)
-                        no = np.zeros(3); no[u] = a * .707; no[v] = b * .707; P += q; N += [no] * 4; U += [[0.06, p[ax] * sc] for p in q]; f = np.dot(np.cross(q[1] - q[0], q[2] - q[0]), no) > 0; t = (0, 1, 2, 1, 3, 2); I += [n + t[i] for i in (range(6) if f else (0, 2, 1, 3, 5, 4))]; n += 4
+                        no = np.zeros(3); no[u] = a * .707; no[v] = b * .707; P += q; N += [no] * 4; ea = .22 if lay in ('rock', 'castle', 'mosswall', 'plaster') else 1; U += [[0.06 + .05 * (i % 2) * (ea < 1), p[ax] * sc * ea] for i, p in enumerate(q)]; f = np.dot(np.cross(q[1] - q[0], q[2] - q[0]), no) > 0; t = (0, 1, 2, 1, 3, 2); I += [n + t[i] for i in (range(6) if f else (0, 2, 1, 3, 5, 4))]; n += 4
         s.add(np.array(P) @ Rm.T + c, np.array(N) @ Rm.T, np.array(U), I, lay, **kw)
     def beam(s, p, q, w=.14, h=None, lay='cedar', roll=0, ch=.012, **kw):
         p, q = np.asarray(p, float), np.asarray(q, float); d = q - p; Ln = np.linalg.norm(d); d /= Ln; up = np.array([0, 1., 0]) if abs(d[1]) < .95 else np.array([0, 0, 1.]); x = nz(np.cross(up, d)); y = np.cross(d, x); c, sn = math.cos(roll), math.sin(roll); x, y = x * c + y * sn, y * c - x * sn; s.box((p + q) / 2, (w, h or w, Ln), lay, ch, R=np.stack([x, y, d], 1), grain=2, **kw)
@@ -133,10 +133,19 @@ class B3:
                 a, b = F(np.array(-1.), np.array(t)), F(np.array(1.), np.array(t)); s.beam(a + [0, .06, 0], b + [0, .06, 0], .06, .05, 'cedar')
                 for i in range(int(w / .7)): p = F(np.array(r.uniform(-.95, .95)), np.array(t)); s.stone(p + [0, .11, .04 * sg], r.uniform(.07, .13))
         s.beam((-w / 2 - .05, yr + .05, 0), (w / 2 + .05, yr + .05, 0), .22, .06, 'cedar', tint=(.8, .75, .7))
+    def rock(s, c, R, sub=3, seed=None, tint=(1, 1, 1), lay='rock', rough=.16, cuts=9, ry=None, uvs=1., tintf=None):
+        """a natural stone: icosphere, layered noise, then planes that shear the surface into worn facets; box-projected uv. R = scalar or 3 half-axes"""
+        import trimesh
+        r = np.random.RandomState(s.r.randint(1 << 30) if seed is None else seed); m = trimesh.creation.icosphere(subdivisions=sub); D = np.array(m.vertices); F = np.array(m.faces); q = np.ones(len(D))
+        for o, (am, fr) in enumerate(((1, 1.4), (.55, 2.7), (.30, 5.2), (.14, 9.5))[:sub + 1]):
+            for _ in range(4): k = nz(r.normal(0, 1, 3)) * fr; q += rough * am * .5 * np.sin(D @ k * 2 + r.rand() * 6.28)
+        P = D * q[:, None]
+        for _ in range(cuts): n = nz(r.normal(0, 1, 3)); h = r.uniform(.74, .95); e = P @ n - h; P -= np.clip(e, 0, None)[:, None] * n * .86
+        P *= np.broadcast_to(np.asarray(R, float), 3); a = r.rand() * 6.28 if ry is None else ry; P = P @ rotY(a).T; N = np.array(trimesh.Trimesh(P, F, process=False).vertex_normals); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); ax = np.abs(fn).argmax(1); sc = SC.get(lay, 1) * uvs; off = r.rand(2)
+        V = P[F].reshape(-1, 3); ns = N[F].reshape(-1, 3); ax = np.repeat(ax, 3); uv = np.where((ax == 0)[:, None], V[:, [2, 1]], np.where((ax == 1)[:, None], V[:, [0, 2]], V[:, [0, 1]])) * sc + off
+        key = np.c_[F.reshape(-1), ax]; _, i0, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); V, ns, uv = V[i0], ns[i0], uv[i0]; t = np.tile(np.asarray(tint, float), (len(V), 1)) if tintf is None else tintf(V, ns); s.add(V + np.asarray(c, float), ns, uv, inv.reshape(-1, 3), lay, tint=t)
     def stone(s, c, R, tint=(1, 1, 1), lay='rock', fl=.65, n=9, m=5, seed=None):
-        r = s.r; ph = r.rand(6) * 9; sx, sz = r.uniform(.8, 1.25, 2); c = np.asarray(c, float); a0 = r.rand() * 6
-        def F(u, v): a, e = u * math.tau, (v - .5) * math.pi; q = R * (1 + .16 * np.sin(3 * a + ph[0]) * np.cos(2 * e + ph[1]) + .09 * np.sin(5 * a + 4 * e + ph[2])); x, z = np.cos(a) * np.cos(e) * q * sx, np.sin(a) * np.cos(e) * q * sz; return np.stack([c[0] + x * math.cos(a0) - z * math.sin(a0), c[1] + np.sin(e) * q * fl, c[2] + x * math.sin(a0) + z * math.cos(a0)], -1)
-        s.grid(F, n, m, lay, flip=True, tint=np.array(tint) * r.uniform(.75, 1.2), uv=lambda u, v: (u * max(.5, R * 3) + ph[3], v * R * 1.6))
+        r = s.r; s.rock(c, (R * r.uniform(.85, 1.25), R * fl, R * r.uniform(.85, 1.25)), 2 if R > .16 else 1, seed, np.array(tint) * r.uniform(.75, 1.2), lay, cuts=7)
     # ------------------------------------------------------------ parts
     def cloth(s, x0, x1, y1, y0, z, cell, splits=1, uv=None, sway=90, nz_=1, wave=.03):
         """hanging cloth (noren, banner): faces +z, sways more towards the bottom"""

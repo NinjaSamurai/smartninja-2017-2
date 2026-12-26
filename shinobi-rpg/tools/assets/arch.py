@@ -231,14 +231,27 @@ class Dress:
                     for k in range(3): [g.box((X, .13 + k * .22, Z + m * .52), (1.3, .20, .13), 'cedar', tint=(1.1, 1.05, .95), grain=0) for m in (-1, 1)]; [g.box((X + m * .52, .13 + k * .22, Z), (.13, .20, 1.3), 'cedar', tint=(1.05, 1, .9), grain=2) for m in (-1, 1)]
                     g.quad((X - .5, .2, Z + .5), (X + .5, .2, Z + .5), (X + .5, .2, Z - .5), (X - .5, .2, Z - .5), 'flat', tint=(.01, .015, .02), rough=.1); [g.box((X + m * .62, 1.05, Z), (.12, 2.1, .12), 'cedar') for m in (-1, 1)]; g.box((X, 2.05, Z), (1.7, .13, .13), 'cedar', grain=0); g.lathe([(.12, -.05), (.17, -.05), (.12, 0), (.17, .05), (.12, .05)], (0, 0, 0), 10, 'cedar') if False else None; g.cyl((X, 1.98, Z), (X, .95, Z), .014, n=5, lay='thatch', tint=(1, .9, .6)); g.lathe([(.12, 0), (.15, .24), (.16, .24), (.13, .02)], (X, .72, Z), 10, 'cedar', tint=(1.3, 1.2, 1)); g.push(X, 2.12, Z); g.boardroof(1.9, 1.5, .02, .42); g.pop()
                     [g.stone((X + math.cos(a) * 1.0, .02, Z + math.sin(a) * .95), .2, (1, 1, .97)) for a in np.linspace(0, 6.28, 13)[:-1]]
-                elif c == 'k':
-                    g.cyl((X, 0, Z), (X + .06, 2.7, Z - .05), .03, .024, 7, 'cedar', tint=(.9, .85, .8)); g.lathe([(.03, 0), (.035, .06), (.02, .28), (0, .42)], (X + .06, 2.68, Z - .05), 6, 'flat', tint=(.5, .5, .52), rough=.3, metal=.9); g.cyl((X - .02, 2.45, Z), (X + .72, 2.47, Z), .018, n=5, lay='bamboo')
-                    g.cloth(X + .06, X + .68, 2.44, .95, Z, 6, sway=120, wave=.05)
-                elif c == 'p':      # ripe rice in rows
-                    for i in range(4):
-                        for j in range(4):
-                            a, b = X + (i - 1.5) * .40 + r.normal(0, .03), Z + (j - 1.5) * .40 + r.normal(0, .03); q = r.uniform(.8, 1.15); ti = np.array([(.34, .33, .08), (.22, .30, .07), (.42, .33, .10)][r.randint(3)]) * r.uniform(.75, 1.15)
-                            for k in range(9): an = r.uniform(0, math.tau); L = .13 + .16 * r.rand(); hh = r.uniform(.42, .62) * q; d = np.array((math.cos(an), 0, math.sin(an))); sd = np.array((-d[2], 0, d[0])) * r.uniform(.006, .010); p0 = np.array((a, -.28, b)); p1 = p0 + d * L * .35 + (0, .28 + hh * .72, 0); p2 = p0 + d * L * 1.25 + (0, .28 + hh * (.98 - .5 * L), 0); up = (0, 1, 0); g.add([p0 - sd, p0 + sd, p1 - sd * 1.3, p1 + sd * 1.3, p2 - sd * .15, p2 + sd * .15], [np.array(up) * .8 + d * .3] * 6, np.zeros((6, 2)), [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4], 'flat', tint=np.array([ti * .35, ti * .35, ti * .8, ti * .8, ti * 1.35, ti * 1.35]), rough=.75, flag=[0.01, .01, 10, 10, 26, 26])
+                elif c == 'k':      # a head taken in war, wrapped for display, with its name tag
+                    small = x == 13; hh = 1.75 if small else 2.05; k = .82 if small else 1; g.cyl((X, 0, Z), (X + .03, hh, Z - .02), .032, .026, 7, 'cedar', tint=(.8, .72, .66))
+                    g.box((X + .03, hh, Z), (.34, .035, .20), 'cedar', tint=(1, .9, .8), grain=0); g.rock((X + .03, hh + .15 * k, Z), (.115 * k, .15 * k, .125 * k), 2, None, (.42, .34, .30), 'linen', rough=.10, cuts=3, uvs=2); g.lathe([(.10 * k, 0), (.108 * k, .02), (.09 * k, .045)], (X + .03, hh + .02, Z), 10, 'thatch', tint=(.8, .62, .4)); g.rock((X + .02, hh + .30 * k, Z - .03), (.035, .05, .035), 1, None, (.05, .045, .045), 'linen', cuts=0)
+                    g.quad((X - .02, hh - .42, Z + .105), (X + .08, hh - .42, Z + .105), (X + .08, hh - .02, Z + .105), (X - .02, hh - .02, Z + .105), 'flat', tint=(1.5, 1.38, 1.12), rough=.9, flag=[70, 70, 1, 1])
+                elif c == 'p':      # ripe rice in dense rows, heads bowed by the grain
+                    lean = np.array((.6, 0, .25))
+                    for i in range(6):
+                        for j in range(6):
+                            a, b = X + (i - 2.5) * .267 + r.normal(0, .025), Z + (j - 2.5) * .267 + r.normal(0, .025); q = r.uniform(.88, 1.12); ti = np.array([(.30, .27, .07), (.26, .27, .07), (.36, .28, .08)][r.randint(3)]) * r.uniform(.8, 1.1)
+                            for k in range(7):
+                                an = r.uniform(0, math.tau); L = .10 + .12 * r.rand(); hh = r.uniform(.58, .78) * q; d = np.array((math.cos(an), 0, math.sin(an))) + lean * .5; sd = np.array((-math.sin(an), 0, math.cos(an))) * r.uniform(.008, .013); p0 = np.array((a, -.30, b)) + d * .02; p1 = p0 + d * L * .45 + (0, hh * .72, 0); p2 = p0 + d * L * 1.1 + (0, hh, 0); gr = k % 3 != 0; p3 = p2 + d * (.10 if gr else .07) + (0, -.13 if gr else -.01, 0); up = np.array((0, 1, 0)) * .8 + d * .35; ws = .9 if gr else .2
+                                g.add([p0 - sd, p0 + sd, p1 - sd * 1.2, p1 + sd * 1.2, p2 - sd, p2 + sd, p3 - sd * ws, p3 + sd * ws], [up] * 8, np.zeros((8, 2)), [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6, 5, 7, 6], 'flat', tint=np.array([ti * .22, ti * .22, ti * .75, ti * .75, ti * 1.25, ti * 1.25] + [np.array((.50, .31, .07) if gr else ti * 1.2) * r.uniform(.85, 1.15)] * 2), rough=.75, flag=[.01, .01, 12, 12, 26, 26, 30, 30])
+                elif c == 'f':      # red spider lilies: bare stems, a whorl of curled petals and long stamens
+                    for _ in range(7):
+                        a, b = X + r.uniform(-.75, .75), Z + r.uniform(-.75, .75); hh = r.uniform(.34, .52); tp = np.array((a + r.normal(0, .05), hh, b + r.normal(0, .05))); g.cyl((a, 0, b), tuple(tp), .008, .007, 4, 'flat', tint=(.10, .17, .05), rough=.7, caps=False, flag=14); red = np.array((.62, .035, .03)) * r.uniform(.8, 1.2)
+                        for f in range(6):
+                            a0 = f / 6 * math.tau + r.rand() * .4; fd = np.array((math.cos(a0), .35, math.sin(a0))); fc = tp + fd * .035
+                            for e in range(3):
+                                a1 = a0 + (e - 1) * .75; o = np.array((math.cos(a1), 0, math.sin(a1))); sd = np.array((-o[2], 0, o[0])) * .009; q0, q1, q2, q3 = fc, fc + o * .05 + (0, .035, 0), fc + o * .10 + (0, .03, 0), fc + o * .105 + (0, -.02, 0); n = np.array((0, 1, 0)) * .8 + o * .4
+                                g.add([q0 - sd * .5, q0 + sd * .5, q1 - sd, q1 + sd, q2 - sd * .9, q2 + sd * .9, q3], [n] * 7, np.zeros((7, 2)), [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6], 'flat', tint=np.array([red * .7, red * .7, red, red, red * 1.25, red * 1.25, red * 1.4]), rough=.55, flag=20)
+                            st = fc + fd * (.17, .30, .17); sd = np.array((-fd[2], 0, fd[0])) * .0022; g.add([fc - sd, fc + sd, st - sd, st + sd], [(0, 1, 0)] * 4, np.zeros((4, 2)), [0, 1, 2, 1, 3, 2], 'flat', tint=red * 1.3, rough=.6, flag=22)
                 elif c == 'Q':      # cave mouth under a boulder lintel
                     w = T; z0 = Z - T / 2; g.quad((X - 1.1, -.2, z0 + .1), (X + 1.1, -.2, z0 + .1), (X + 1.1, 3.0, z0 + .1), (X - 1.1, 3.0, z0 + .1), 'flat', tint=(.004, .005, .006), rough=1.); g.quad((X - 1.0, .02, z0 + .95), (X + 1.0, .02, z0 + .95), (X + 1.0, .025, z0 + .05), (X - 1.0, .025, z0 + .05), 'flat', tint=(.006, .007, .008), rough=1.)
                     g.box((X, 2.55, z0 + .55), (2.6, .5, 1.2), 'rock', .12, tint=(.55, .58, .56)); [g.stone((X + dx, yy, z0 + zz), rr, (.80, .85, .80), n=12, m=7) for dx, yy, zz, rr in ((-1.42, .55, .85, 1.02), (-1.45, 1.75, .55, 1.05), (.05, 2.95, .55, 1.25), (-1.0, 2.9, .3, 1.0), (1.35, 1.7, .55, .98), (1.38, .45, .9, .92), (1.2, 2.9, .2, 1.1))]
@@ -380,6 +393,8 @@ class Dress:
         if id_ == 'town': s.lanterns_town()
         if id_ == 'grove':
             g.torii(11.1 * T, 15.9 * T, 15.4 * T, 4.2); 
+        if id_ == 'fortress':
+            for x in (14.2, 19.9): X, Z = x * T, 23.6 * T; g.cyl((X, 0, Z), (X + .05, 3.3, Z - .04), .035, .026, 7, 'bamboo'); g.cyl((X - .02, 3.12, Z), (X + .74, 3.14, Z), .018, n=5, lay='bamboo'); g.cloth(X + .06, X + .70, 3.1, 1.3, Z, 6, sway=120, wave=.05)
         if id_ == 'castle':     # banners and candle glow in the great halls
             for y, xs in ((16, (6, 9, 20, 23)), (2, (8.5, 11, 18, 20.5))): [(g.cloth(x * T - .45, x * T + .45, s.b.lvl(y) + 2.9, s.b.lvl(y) + .9, y * T + .10, 6, sway=14)) for x in xs]
         s.furnish()

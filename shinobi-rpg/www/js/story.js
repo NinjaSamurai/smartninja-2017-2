@@ -93,6 +93,8 @@ Object.assign(MAPS.village, {
   touchTiles: { x: () => say(R.pick(['Charred beams, still warm at the heart. The smoke has soaked into everything, even the stones.', 'A rice pot split by the heat. Someone was cooking dinner when they came.', "Ash and broken roof tiles. A child's wooden top lies in the cinders, painted red and blackened."])),
     u: () => say('The village well. They threw a dead dog down it so no one could come back and live here. The crows are thorough.') },
 });
+// framed camera shot for a story beat: focus on tile (x, y); shot() hands the camera back
+function shot(x, y, o) { if (typeof R3 === 'undefined' || !R3.ok) return; R3.camO = x == null ? null : { x: x * 1.6, z: y * 1.6, d: 9, p: 40, fy: .8, k: 1.6, ...o }; if (o && o.cut) R3.snap = true; }
 async function lootersScene() {
   if (F('looters')) return;
   await say('Looter', 'Iga families sew their silver into the floorboards. Keep prying.');
@@ -234,7 +236,7 @@ Object.assign(MAPS.town, {
     { id: 'merchant', x: 15, y: 13, spr: 'merchant', dir: 'down', talk: async () => { await say('Merchant', 'Crows? A week back — black-clad men with a covered cart, through the north gate before it even opened.'); await say('Merchant', 'The guards looked at their sandals. That tells you who pays them.'); } },
     { id: 'oldwoman', x: 7, y: 17, spr: 'oldwoman', dir: 'down', talk: () => kotaQuest() },
     { id: 'kota', x: 9, y: 17, spr: 'child', dir: 'left', cond: () => F('kota'), talk: () => say('Kota', 'Grandma says you found my charm in the bamboo! Were there tanuki? There were definitely tanuki.') },
-    { id: 'priest', x: 6, y: 23, spr: 'priest', dir: 'down', talk: () => priestTalk() },
+    { id: 'priest', x: 6, y: 21, spr: 'priest', dir: 'down', talk: () => priestTalk() },
     { id: 'patrol', x: 27, y: 18, spr: 'ashigaru', dir: 'left', wander: true, talk: () => say('Ashigaru', R.pick(['Move along.', 'Iga or not, keep your blade sheathed inside the walls.', 'They say Lord Nobunaga will send forty thousand men into Iga before the leaves fall. I say they say a lot.'])) },
     { id: 'woman2', x: 31, y: 12, spr: 'woman2', dir: 'down', talk: () => say('Townswoman', "The teahouse? North side of the main street. Sakichi practically lives there. He'll tell you anything — for a price, and then he'll tell someone else what you asked.") },
   ],
@@ -475,15 +477,20 @@ Object.assign(MAPS.fortress, {
 async function headsScene() {
   if (F('heads')) return;
   Music.stop();
+  shot(14, 26.6, { d: 10.5, p: 24, fy: 1.2, y: -.18, dof: .3 });
   await say("Four pikes stand before Kuroiwa's gate. Four heads, blackened by sun and smoke. Crows lift lazily into the air as you come closer, then settle again, unhurried.");
+  shot(13.5, 25.7, { d: 4.6, p: 9, fy: 1.35, y: -.25, dof: .6, k: .9 });
   await say('The smallest is a boy\'s. A paper tag flutters beneath it: "KAGENUMA SOTA — TRAITOR TO THE REALM."');
+  shot();
   await say('Ren', '...Sota.');
   await say('Your knees stop working. The ground comes up to meet you.');
   await wait(0.8);
   await think("Look at him. You owe him that much. Look.");
   await say('...Something is wrong. You make yourself look again. Closer. At the left ear.');
   await think('He was seven. A fishhook at the pond. I stitched it by lamplight while he cried, and Yuki held the lamp, and we swore never to tell Father.');
+  shot(13.5, 25.7, { d: 3.6, p: 7, fy: 1.75, y: -.6, dof: .7, cut: 1 });
   await say('This ear is whole. Unmarked. Unstitched.');
+  shot();
   Music.play('dungeon');
   await say('Ren', "It's not him. ...It's not him.");
   await think('The note on the camellia was right. Whoever you are — thank you.');

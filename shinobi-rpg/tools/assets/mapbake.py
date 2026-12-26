@@ -53,11 +53,11 @@ class Baker:
         h = .10 * n1 * (1 - up(s.mask('SFeqnc#HR'))) ; din = nd.distance_transform_edt(up(tr) > .5) * CELL; h += ss(0, 3.2, din + .4 * n2) * .75 + ss(2.5, 9, din) * .9
         path_ = s.trail(',='); h -= .08 * path_
         # visibility cap: things south of walkable ground may not rise above the camera ray
-        f = up(walk) > .5; dz = np.full((s.H, s.W), 1e3); cur = np.full(s.W, 1e3)
+        th_ = np.isin(s.t, list('mWK')); th_[:, 1:-1] &= ~th_[:, :-2] & ~th_[:, 2:]; th_[:, [0, -1]] = 0; f = up(np.maximum(walk, th_)) > .5; dz = np.full((s.H, s.W), 1e3); cur = np.full(s.W, 1e3)
         for y in range(s.H): cur = np.where(f[y], 0, cur + CELL); dz[y] = cur      # distance to walkable ground to the north
         s.dz = dz; cap = .35 + dz * .62; cap = nd.gaussian_filter(np.minimum(cap, 60), 2)
         if cl.any():
-            d = nd.distance_transform_edt(up(cl) > .5) * CELL + .45 * n2; k = .55 + .45 * ss(-1, 1, n1); wall = ss(0.05, 1.25, d) * 3.2 * (.8 + .35 * k) + ss(1.2, 3.0, d) * 1.7 * k + ss(3, 9, d) * 3.0; led = np.round((wall + .5 * n2) / 1.15) * 1.15; wall = wall * .62 + led * .38 * (wall > .3); h = np.where(up(cl) > .5, np.minimum(wall, cap) + .10 * n3 * ss(.2, 1, d), h)
+            d = nd.distance_transform_edt(up(cl) > .5) * CELL + .45 * n2; k = .55 + .45 * ss(-1, 1, n1); wall = ss(0.05, 1.25, d) * 3.2 * (.8 + .35 * k) + ss(1.2, 3.0, d) * 1.7 * k + ss(3, 9, d) * 3.0; led = np.round((wall + .5 * n2) / 1.15) * 1.15; wall = wall * .62 + led * .38 * (wall > .3); mt = np.isin(s.t, list('mWK')); lr = np.zeros_like(mt); lr[:, 1:-1] = mt[:, 1:-1] & ~mt[:, :-2] & ~mt[:, 2:]; ud = np.zeros_like(mt); ud[1:-1] = mt[1:-1] & ~mt[:-2] & ~mt[2:]; s.thint = lr | ud; thin = np.clip(nd.gaussian_filter(up(s.thint * 1.), 1.6) * 1.6, 0, 1); wall = wall * (1 - thin) + (ss(.0, .7, d) * .5 + .08 * n2) * thin; s.thin = thin; h = np.where(up(cl) > .5, np.minimum(wall, cap) + .10 * n3 * ss(.2, 1, d), h)
         h = np.minimum(h, np.maximum(cap, .5))
         if (s.t == 'W').any():      # a channel for the waterfall, in two steps
             ys, xs = np.nonzero(s.t == 'W'); x0, x1, z0, z1 = (xs.min() - M) * T, (xs.max() + 1 - M) * T, (ys.min() - M) * T, (ys.max() + 1 - M) * T; X, Z = np.meshgrid((np.arange(s.W) + .5) * CELL - M * T, (np.arange(s.H) + .5) * CELL - M * T); prof = np.interp(Z, [z0 - 9, z0 - 1.2, z0 - .5, z0 - .1, z0 + .9, z0 + 1.4, z1 - .35, z1 + .4], [6.2, 5.6, 5.3, 4.6, 2.75, 2.45, .2, -.9]); xc = (x0 + x1) / 2 + .35 * np.sin(Z * .9); hw = (x1 - x0) / 2 * (.72 + .10 * ss(z0, z1, Z)); k = ss(1.0, .0, np.abs(X - xc) - hw + .25 * n3) * ss(z0 - 9, z0 - 6, Z) * ss(z1 + .5, z1 - .2, Z); h = h * (1 - k) + (prof - .10 + .10 * n3) * k; bank = np.exp(-((np.abs(X - xc) - hw - 1.0) / .55) ** 2) * ss(z0 - 8, z0 - 5, Z) * ss(z1 + .4, z1 - .6, Z); h += bank * (np.maximum(prof + .55 - h, 0)); s.fallr = [round(float(q), 3) for q in (x0, z0, x1, z1)]
@@ -86,7 +86,7 @@ class Baker:
         if grav.max() > 0: add('gravel', grav)
         if stone.max() > 0 and s.id == 'fortress': v = ss(-.35, .7, n1 + .5 * n2); add('mud', stone * (1 - v)); add('dirt', stone * v * .8); add('gravel', stone * v * ss(-.1, .9, s.noise(.9, 31)) * .55)
         elif stone.max() > 0: add('cobble', stone)
-        if np.max(pad) > 0: add('mud', pad)
+        if np.max(pad) > 0: add('mud', pad * .3); add('litter', pad * .7)
         if s.id == 'cave': add('dirt', up(s.mask(',')) * .4 * (1 + n1))
         tot = sum(W.values()) + 1e-6; W = {k: v / tot * (1 - rock) for k, v in W.items()}
         if np.max(rock) > 0: W['rock'] = rock
@@ -141,7 +141,6 @@ class Baker:
         if s.id != 'cave':      # gravel and stones kicked to the side of the road
             for x, z in s.poisson(',.az', .42, 12, allow=lambda x, z: r.rand() < .55 * math.exp(-((s.smp(s.path_, x, z) - .45) / .22) ** 2) + .03): s.put('rs%d' % r.randint(7), x, z, sc=float(np.clip(r.lognormal(-2.3, .45), .05, .3)), tint=r.uniform(.2, .8))
         for x, z in s.poisson('"', .62, 24): s.put('susuki0', x, z, sc=r.uniform(.75, 1.15))
-        for x, z in s.poisson('f', .42, 40): s.put('lily0', x, z, sc=r.uniform(.8, 1.2))
         if s.ws.max() > 0:       # stones in and along the water
             e = np.clip(1 - np.abs(s.ws - .45) * 3.2, 0, 1)
             for x, z in s.poisson('~.",f', .75, 26, allow=lambda x, z: tn(x, z) != '=' and s.smp(s.path_, x, z) < .2 and r.rand() < .9 * s.smp(e, x, z) + .05 * (s.smp(s.ws, x, z) > .6)): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .12, sc=r.uniform(.35, .95), tint=.2)
@@ -149,6 +148,10 @@ class Baker:
         if (s.t == 'm').any():   # scanned rock dressing at the foot and on the face of the cliffs
             e = nd.distance_transform_edt(s.up(s.mask('mW')) > .5) * CELL; big = [f'rk{i}' for i in range(6)] + ['bo0']
             for x, z in s.poisson('m', 1.25, 16, allow=lambda x, z: .15 < s.smp(e, x, z) < 1.6 and s.smp(s.dz, x, z) > .1 and (s.id != 'castle' or tf(x, z) > 1.5) and tn(x, z) != 'W' and tn(x, z + 1.0) not in 'WQ'): d = s.smp(e, x, z); s.put(str(r.choice(big)), x, z, y=s.hat(x, z) - .75, sc=r.uniform(.75, 1.25) * (1 if southgap(x, z) > 2.5 else .55), tilt=(r.normal(0, .25), r.normal(0, .25)))
+            if s.id == 'cave':       # one-tile walls are piled boulders, not a terrain fold
+                for y, x in zip(*np.nonzero(s.thint & (s.t == 'm'))):
+                    X, Z = (x - M + .5) * T, (y - M + .5) * T
+                    [s.put('rk%d' % r.randint(6), X + r.normal(0, .12), Z + dz, y=s.hat(X, Z) - .45, sc=r.uniform(.72, .9), tilt=(r.normal(0, .15), r.normal(0, .15))) for dz in (-.4, .4)]; s.put('rs%d' % r.randint(7), X + r.choice((-.75, .75)), Z + r.uniform(-.6, .6), sc=r.uniform(.3, .55))
     # ---------------------------------------------------------------- sky visibility
     def ao(s, extra=None, rays=48):
         """embree hemisphere occlusion on a 0.4 m grid (terrain + crowns + buildings)"""
@@ -163,7 +166,7 @@ class Baker:
     def write(s, out):
         pk = Pack(); e = pk.meta; ny, nx = s.hgt[::2, ::2].shape; e['map'] = dict(id=s.id, w=s.w, h=s.h, tile=T, margin=M, layers=[GL[n] for n in s.layers], grid=[nx, ny], fine=[s.W, s.H]); lo, hi = float(s.hgt.min()), float(s.hgt.max()); e['map']['hr'] = [lo, hi]
         lo2, hi2 = float(s.wlk.min()), float(s.wlk.max()) + 1e-3; e['map']['wr'] = [lo2, hi2]; e['wlk'] = pk.arr(np.round((s.wlk[::2, ::2] - lo2) / (hi2 - lo2) * 65535), 'u2'); e['hgt'] = pk.arr(np.round((s.hgt[::2, ::2] - lo) / (hi - lo) * 65535), 'u2'); wt = np.round(s.wt * 255); e['w0'] = pk.arr(wt[..., :4], 'u1', 4); e['w1'] = pk.arr(wt[..., 4:], 'u1', 4)
-        sky = s.sky; misc = np.stack([np.clip(sky, 0, 1) * 255, s.gr[::2, ::2] * 255, np.clip(s.tall[::2, ::2], 0, 1) * 255, np.clip(np.maximum(s.ws, np.clip(getattr(s, 'pad', 0 * s.ws) * 1.4, 0, 1))[::2, ::2], 0, 1) * 255], -1); e['misc'] = pk.arr(np.round(misc), 'u1', 4)
+        sky = s.sky * (1 - .55 * np.clip(getattr(s, 'pad', 0 * s.ws)[::2, ::2], 0, 1)); misc = np.stack([np.clip(sky, 0, 1) * 255, s.gr[::2, ::2] * 255, np.clip(s.tall[::2, ::2], 0, 1) * 255, np.clip(s.ws[::2, ::2], 0, 1) * 255], -1); e['misc'] = pk.arr(np.round(misc), 'u1', 4)
         
         lf = np.zeros((s.H, s.W)); zz, xx = (np.arange(s.H) + .5) * CELL - M * T, (np.arange(s.W) + .5) * CELL - M * T
         for x, z, R in s.fall: lf += R / 1.9 * np.outer(np.exp(-((zz - z - .5) / (R * 1.15)) ** 2), np.exp(-((xx - x - .8) / (R * 1.35)) ** 2))

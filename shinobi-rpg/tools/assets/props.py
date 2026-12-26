@@ -38,7 +38,10 @@ for y in range(5):
 g.stone((0, 1.0, -.25), .85, (.25, .24, .24), fl=1.1); [g.stone((g.r.uniform(-.7, .7), .06, g.r.uniform(.4, .7)), g.r.uniform(.07, .15)) for _ in range(9)]
 for a in ([(-.1, 1.8), (.06, 1.45), (-.12, 1.15), (.1, .8), (-.02, .45), (.12, .15)],): [g.beam((*a[i], .40), (*a[i + 1], .42), .035, .05, 'flat', tint=(.01, .01, .01), rough=1, ch=.004) for i in range(5)]
 out('cracked', g)
-g = G(50); g.lathe([(.66, 0), (.66, .05), (.60, .075), (.5, .078), (.48, .06), (0, .06)], (0, 0, 0), 28, 'rock', tint=(1.15, 1.12, 1.05)); g.lathe([(.40, .06), (.40, .085), (.36, .10), (0, .10)], (0, 0, 0), 24, 'castle', tint=(1.3, 1.25, 1.15)); [g.box((math.cos(a) * .55, .08, math.sin(a) * .55), (.10, .02, .05), 'flat', .004, ry=-a, tint=(.5, .06, .04), rough=.7) for a in np.linspace(0, math.tau, 9)[:-1]]; out('plate', g)
+g = G(50)     # pressure plate: a stone frame let into the ground, the loose slab inside carved with the clan mark
+for a in range(4): g.push(0, 0, 0, a * math.pi / 2); g.box((.075, .035, .60), (1.17, .09, .15), 'castle', .022, tint=np.array((1.05, 1.02, .97)) * g.r.uniform(.85, 1.1), grain=0); g.pop()
+g.box((0, .045, 0), (1.02, .10, 1.02), 'rock', .035, tint=(1.35, 1.30, 1.18)); g.quad((-.36, .0965, .36), (.36, .0965, .36), (.36, .0965, -.36), (-.36, .0965, -.36), 'sign', uv=(.754, .254, .996, .496), tint=(.52, .47, .38), rough=.8)
+out('plate', g)
 g = G(60); g.toro(0, 0, 1.05); out('toro', g)
 g = G(61); [g.box((math.cos(a) * .001, 1.41, math.sin(a) * .001), (.235, .33, .235), 'flat', tint=(1.0, .60, .24), rough=.9, flag=250) for a in (0,)]; out('toroglow', g, False)
 g = G(70)     # kagaribi: iron fire basket on a tripod
@@ -69,9 +72,10 @@ g = G(108); [g.stone((g.r.normal(0, .1), .03, g.r.normal(0, .08)), g.r.uniform(.
 g = G(110); P = np.array([[0, .10, 0], [.09, -.05, .02], [-.08, -.06, .03], [.01, 0, -.03]]); g.add(P, nz_ if False else [[0, .3, 1], [.5, -.2, 1], [-.5, -.2, 1], [0, 0, -1]], P[:, :2], [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)], 'flat', tint=(1, 1, 1), rough=.6); out('shard', g, False)
 g = G(111); g.box((0, 0, 0), (.09, .025, .42), 'cedar', tint=(1.2, 1.05, .9)); out('splinter', g, False)
 # push boulder: a weathered river stone with rope burn and a mossy crown
-g = G(120); rr = np.random.RandomState(12); ph = rr.rand(12) * 6
-def BF(u, v): a, e = u * math.tau, (v - .5) * math.pi; q = .70 * (1 + .05 * np.sin(2 * a + ph[0]) * np.cos(e) + .045 * np.sin(3 * a + ph[1]) * np.cos(2 * e + ph[2]) + .03 * np.sin(5 * a + 3 * e + ph[3]) + .018 * np.sin(9 * a + ph[4]) * np.cos(7 * e + ph[5]) + .012 * np.sin(15 * a + 6 * e + ph[6])); ce = np.sign(np.cos(e)) * np.abs(np.cos(e)) ** .82; return np.stack([np.cos(a) * ce * q * 1.02, .60 + np.sin(e) * q * .90, np.sin(a) * ce * q], -1)
-g.grid(BF, 40, 26, 'rock', flip=True, tint=(1.12, 1.08, 1.02), uv=lambda u, v: (u * 3.2, v * 1.7)); out('boulder', g)
+moss = lambda P, N: np.where((np.clip((N[:, 1] - .45) * 2.2 + np.sin(P[:, 0] * 7 + 1) * np.sin(P[:, 2] * 6) * .35, 0, 1) > .5)[:, None], (.78, .92, .52), (1.10, 1.06, 1.0)) * (1 - .25 * np.clip(.35 - P[:, 1:2] * .5, 0, .6))
+g = G(120); g.rock((0, .60, 0), (.74, .66, .70), 4, 5, rough=.13, cuts=12, ry=0, tintf=lambda P, N: moss(P, N))
+for k in range(2): t = np.linspace(0, math.tau, 25); y = .52 + .06 * k     # straw rope, so that it reads as something you can move
+out('boulder', g)
 g = G(121)     # caltrop: four forged spikes
 for d in ((0, 1, 0), (.94, -.33, 0), (-.47, -.33, .82), (-.47, -.33, -.82)): g.cyl((0, .03, 0), (d[0] * .075, .03 + d[1] * .075, d[2] * .075), .012, .001, 6, 'flat', tint=(.10, .10, .115), rough=.35, metal=1)
 out('caltrop', g, False)

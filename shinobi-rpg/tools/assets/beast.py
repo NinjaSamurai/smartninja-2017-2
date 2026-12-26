@@ -1,7 +1,7 @@
 """beasts.kgp: wolf, war hound, Kuro (Kai-ken), boar, raven. Sources: CC0 meshes from OpenGameArt (3d-wolf, boar, raven),
 re-proportioned, re-coloured through palette slots, with added fur tufts. python -I beast.py <ogaDir> <out.kgp> [preview.npz dir]"""
 import sys, os, math, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy, trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector; from pack import Pack
+import bpy, trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector; from pack import Pack; from lod import lods
 OGA, OUT = sys.argv[1:3]; R = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float) if True else None
 def load(path, act=None):
     bpy.ops.wm.open_mainfile(filepath=path, use_scripts=False); me = next(o for o in bpy.data.objects if o.type == 'MESH'); arm = next((o for o in bpy.data.objects if o.type == 'ARMATURE'), None)
@@ -35,7 +35,7 @@ def top4(W):
     J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w /= w.sum(1, keepdims=True) + 1e-9; return w, J
 P = Pack(); P.meta['pal'] = {}
 def emit(name, V, F, N, W, bones, slot, mat, tint, pal, sway=None):
-    a = ao(V, F, N); w, J = top4(W); C = np.c_[np.clip(tint[:, None] * [.5, .5, .5], 0, 1), a]; M = np.c_[mat, slot, np.zeros(len(V)) if sway is None else sway * 255, np.zeros(len(V))]; P.mesh(name, V, F, N=N, C=C, W=w, J=J, M=M, extra={'rig': bones, 'height': float(V[:, 1].max())}); P.meta['pal'][name] = pal; print(name, len(V), len(F), V.min(0).round(2), V.max(0).round(2)); os.environ.get('KGPREV') and np.savez(os.environ['KGPREV'] + '/' + name + '.npz', V=V, F=F, N=N, slot=slot, ao=a, tint=tint, pal=np.array(pal))
+    a = ao(V, F, N); w, J = top4(W); C = np.c_[np.clip(tint[:, None] * [.5, .5, .5], 0, 1), a]; M = np.c_[mat, slot, np.zeros(len(V)) if sway is None else sway * 255, np.zeros(len(V))]; P.mesh(name, V, F, N=N, C=C, W=w, J=J, M=M, extra={'rig': bones, 'height': float(V[:, 1].max()), **lods(P, V, F, N, C, 6500, 1800)}); P.meta['pal'][name] = pal; print(name, len(V), len(F), V.min(0).round(2), V.max(0).round(2)); os.environ.get('KGPREV') and np.savez(os.environ['KGPREV'] + '/' + name + '.npz', V=V, F=F, N=N, slot=slot, ao=a, tint=tint, pal=np.array(pal))
 def rig(arm, order, V0, s, off):
     M = np.array(arm.matrix_world); out = []; idx = {}
     for role, bn, par in order:
