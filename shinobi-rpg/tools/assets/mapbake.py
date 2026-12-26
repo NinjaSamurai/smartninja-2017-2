@@ -84,7 +84,10 @@ class Baker:
         s.wlk = w
     def splat(s):
         th = s.th; up = s.up; W = {}; n1, n2, n3 = s.noise(4.5, 11), s.noise(1.3, 12), s.noise(9, 13); add = lambda n, w: W.__setitem__(n, W.get(n, 0) + np.clip(w, 0, None))
-        path_ = s.trail(',=') if s.id != 'cave' else s.up(s.mask('0')); burn = s.warp((np.isin(s.tg, ['a']) | (s.t == 'x')) * 1., .8, .7, 3); grav = s.warp((np.isin(s.tg, ['z']) | np.isin(s.t, list('Ii'))) * 1., .16, .10, 4); stone = nd.gaussian_filter(up((np.isin(s.tg, ['S']) | (np.isin(s.t, list('cRHG')) & (s.id == 'fortress'))) * 1.), 1); rock = np.zeros_like(n1); wood = s.warp(s.mask('TPb'), .7, .8, 5); wet = ss(.02, .5, s.ws); pad = getattr(s, 'pad', 0)
+        path_ = s.trail(',=') if s.id != 'cave' else s.up(s.mask('0')); burn = s.warp((np.isin(s.tg, ['a']) | (s.t == 'x')) * 1., .8, .7, 3); grav = s.warp((np.isin(s.tg, ['z']) | np.isin(s.t, list('Ii'))) * 1., .16, .10, 4)
+        if s.id == 'grove':      # raked gravel round the stele and before the shrine, everything else is moss
+            X, Z = np.meshgrid((np.arange(n1.shape[1]) + .5) * CELL - M * T, (np.arange(n1.shape[0]) + .5) * CELL - M * T); d = np.hypot((X - 13.5 * T) / 1.12, Z - 10.62 * T); yd = np.maximum(np.abs(X - 13.5 * T) - 4.9, np.abs(Z - 5.75 * T) - .8); grav = np.maximum(ss(2.35, 1.95, d + .22 * n2 + .10 * s.noise(.5, 77)), ss(.4, 0., yd + .3 * n2))
+        stone = nd.gaussian_filter(up((np.isin(s.tg, ['S']) | (np.isin(s.t, list('cRHG')) & (s.id == 'fortress'))) * 1.), 1); rock = np.zeros_like(n1); wood = s.warp(s.mask('TPb'), .7, .8, 5); wet = ss(.02, .5, s.ws); pad = getattr(s, 'pad', 0)
         gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); rock = ss(.75, 1.35, sl) * (up(s.mask('mW')) > 0) if (s.t == 'm').any() else 0 * n1; rock = nd.gaussian_filter(rock, 1.2)
         cover = np.clip(path_ + burn + grav + stone + pad, 0, 1); base = (1 - cover) * (1 - wood); b0, b1, b2 = th['base']; a1 = ss(-.1, .75, n1 + .3 * n2); a2 = ss(.25, .9, n3 * .7 + .5 * n2) * (1 - a1 * .5); add(b0, base * (1 - np.clip(a1 + a2, 0, 1))); add(b1, base * a1 * (1 - a2 * .5)); add(b2, base * a2)
         wl = th['wood']; k = ss(-.2, .8, n1 - .3 * n2); add(wl[0], wood * (1 - cover) * (1 - k * .75)); add(wl[-1], wood * (1 - cover) * k * .75)
@@ -136,9 +139,9 @@ class Baker:
             for x, z in s.poisson('T', 1.75): tree(s.pick(th['trees']), x, z)
             for x, z in s.poisson('P', 1.9): tree('pine', x, z)
         for x, z in s.poisson('b', .95): tree('bamboo', x, z)
-        for ch, kd in (('h', 'sakura'), ('v', 'dead')):
+        for ch, kd in (('h', 'sakura' if s.id == 'spring' else 'momiji'), ('v', 'dead')):
             for y, x in zip(*np.nonzero(s.t == ch)):
-                X, Z = (x - M + .5) * T, (y - M + .5) * T; v = r.randint(NV[kd]); s.put(f'{kd}{v}', X, Z, sc=1.12); kd == 'sakura' and s.fall.append((X, Z, 2.6)); s.occ.append((X, 3.4, Z, 2.0 if ch == 'h' else .5))
+                X, Z = (x - M + .5) * T, (y - M + .5) * T; v = r.randint(NV[kd]); s.put(f'{kd}{v}', X, Z, sc=1.32 if kd == 'momiji' else 1.12); kd == 'sakura' and s.fall.append((X, Z, 2.6)); s.occ.append((X, 3.4, Z, 2.0 if ch == 'h' else .5))
         # cliff tops: pines and shrubs clinging to ledges
         if (s.t == 'm').any() and s.id not in ('cave',):
             gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); s.sl = sl

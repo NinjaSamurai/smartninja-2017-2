@@ -492,7 +492,14 @@ class Dress:
         if id_ == 'town': s.lanterns_town()
         if id_ == 'village': s.wreck()
         if id_ == 'grove':
-            g.torii(11.1 * T, 15.9 * T, 15.4 * T, 4.2); 
+            r = np.random.RandomState(12)      # stepping stones wander over the moss: gate, stele, shrine, and out to each lantern
+            def steps(P, sz=.36):
+                P = np.array(P, float) * T; q = np.linspace(0, 1, 60); C = np.stack([(1 - a) ** 2 * P[0] + 2 * a * (1 - a) * P[1] + a * a * P[2] for a in q]); L = np.r_[0, np.cumsum(np.hypot(*np.diff(C, axis=0).T))]; a, k = .15, 0
+                while a < L[-1]:
+                    x, z = [np.interp(a, L, C[:, i]) for i in (0, 1)]; i = min(58, int(np.searchsorted(L, a))); d = C[i + 1] - C[i]; d /= np.hypot(*d) + 1e-6; o = (.10 if k % 2 else -.10) + r.normal(0, .04); x += -d[1] * o; z += d[0] * o; R = sz * r.uniform(.78, 1.22)
+                    g.rock((x, s.b.hat(x, z) + .005, z), (R * r.uniform(.95, 1.25), .075, R * r.uniform(.72, .95)), 2, None, np.array((.80, .86, .80)) * r.uniform(.72, 1.12), 'rock', cuts=9); a += R + r.uniform(.36, .50); k += 1
+            steps([(13.5, 14.9), (12.7, 13.4), (13.45, 12.1)], .40); steps([(13.3, 9.2), (14.2, 8.0), (13.4, 6.5)], .38); steps([(12.6, 20.4), (14.0, 18.0), (13.5, 15.6)], .40)
+            for x, y, cx, cy in ((9.9, 8.9, 11.0, 10.3), (9.9, 12.2, 10.6, 10.6), (17.1, 8.9, 16.0, 10.3), (17.1, 12.2, 16.5, 10.6)): steps([(x, y), (cx, cy), (12.15 if x < 13 else 14.85, 10.4 if y < 10 else 11.0)], .29)
         if id_ == 'fortress':
             for x in (14.2, 19.9): X, Z = x * T, 23.6 * T; g.cyl((X, 0, Z), (X + .05, 3.3, Z - .04), .035, .026, 7, 'bamboo'); g.cyl((X - .02, 3.12, Z), (X + .74, 3.14, Z), .018, n=5, lay='bamboo'); g.cloth(X + .06, X + .70, 3.1, 1.3, Z, 6, sway=120, wave=.05)
         if id_ == 'castle':     # banners and candle glow in the great halls
