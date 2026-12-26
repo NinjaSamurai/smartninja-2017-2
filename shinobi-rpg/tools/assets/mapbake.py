@@ -8,15 +8,15 @@ T = 1.6; SUB = 8; M = 8; CELL = T / SUB            # metres per tile, samples pe
 GL = {n: i for i, n in enumerate(('moss', 'dirt', 'litter', 'leaves', 'mud', 'gravel', 'burn', 'flag', 'river', 'rock', 'cobble', 'tan'))}
 # per-map theme: base ground mix, path layer, forest floor, species mix, undergrowth
 TH = {
- 'forest': dict(base=('moss', 'litter', 'leaves'), path='dirt', wood=('litter', 'leaves'), trees=(('cedar', .34), ('momiji', .30), ('oak', .24), ('pine', .12)), grass=.75, seed=11),
- 'grove': dict(base=('moss', 'litter', 'mud'), path='dirt', wood=('litter', 'moss'), trees=(('cedar', .86), ('momiji', .08), ('green', .06)), grass=.45, seed=5),
- 'village': dict(base=('mud', 'moss', 'dirt'), path='dirt', wood=('litter', 'moss'), trees=(('cedar', .5), ('oak', .3), ('pine', .2)), grass=.5, seed=23),
- 'town': dict(base=('moss', 'tan', 'mud'), path='tan', wood=('litter', 'moss'), trees=(('cedar', .3), ('pine', .34), ('momiji', .2), ('green', .16)), grass=.6, seed=31),
- 'pass': dict(base=('moss', 'mud', 'gravel'), path='dirt', wood=('litter', 'moss'), trees=(('pine', .7), ('momiji', .2), ('cedar', .1)), grass=.6, seed=41),
- 'fortress': dict(base=('moss', 'dirt', 'litter'), path='dirt', wood=('litter', 'moss'), trees=(('pine', .7), ('cedar', .3)), grass=.5, seed=53),
- 'castle': dict(base=('moss', 'gravel', 'litter'), path='dirt', wood=('litter', 'moss'), trees=(('pine', 1.0),), grass=.4, seed=61),
+ 'forest': dict(base=('moss', 'litter', 'leaves'), path='dirt', path2='leaves', wood=('litter', 'leaves'), trees=(('cedar', .34), ('momiji', .30), ('oak', .24), ('pine', .12)), grass=.75, seed=11),
+ 'grove': dict(base=('moss', 'litter', 'mud'), path='dirt', path2='litter', wood=('litter', 'moss'), trees=(('cedar', .86), ('momiji', .08), ('green', .06)), grass=.45, seed=5),
+ 'village': dict(base=('mud', 'moss', 'dirt'), path='dirt', path2='burn', wood=('litter', 'moss'), trees=(('cedar', .5), ('oak', .3), ('pine', .2)), grass=.5, seed=23),
+ 'town': dict(base=('moss', 'mud', 'litter'), path='dirt', path2='tan', wood=('litter', 'moss'), trees=(('cedar', .3), ('pine', .34), ('momiji', .2), ('green', .16)), grass=.6, seed=31),
+ 'pass': dict(base=('moss', 'mud', 'gravel'), path='dirt', path2='gravel', wood=('litter', 'moss'), trees=(('pine', .7), ('momiji', .2), ('cedar', .1)), grass=.6, seed=41),
+ 'fortress': dict(base=('moss', 'dirt', 'litter'), path='dirt', path2='gravel', wood=('litter', 'moss'), trees=(('pine', .7), ('cedar', .3)), grass=.5, seed=53),
+ 'castle': dict(base=('moss', 'gravel', 'litter'), path='dirt', path2='gravel', wood=('litter', 'moss'), trees=(('pine', 1.0),), grass=.4, seed=61),
  'cave': dict(base=('dirt', 'gravel', 'river'), path='gravel', wood=('litter',), trees=(), grass=0, seed=71),
- 'spring': dict(base=('moss', 'mud', 'dirt'), path='dirt', wood=('litter', 'moss'), trees=(('cedar', .4), ('sakura', .28), ('green', .32)), grass=.95, seed=23),
+ 'spring': dict(base=('moss', 'mud', 'dirt'), path='dirt', path2='mud', wood=('litter', 'moss'), trees=(('cedar', .4), ('sakura', .28), ('green', .32)), grass=.95, seed=23),
 }
 NV = {'cedar': 4, 'pine': 3, 'momiji': 2, 'oak': 2, 'green': 1, 'sakura': 2, 'bamboo': 3, 'dead': 2}
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -33,7 +33,7 @@ class Baker:
         s.tg = tg
         s.up = lambda m: np.kron(m, np.ones((SUB, SUB)))
         s.lvl = (lambda y: 1.2 if y < 14 else 0. if y >= 16 else 1.2 * (16 - y) / 2) if mid == 'castle' else (lambda y: 0.)
-        s.inst = {}; s.props = []; s.lights = []; s.emit = []; s.occ = []   # occ: spheres approximating crowns for AO
+        s.fall = []; s.inst = {}; s.props = []; s.lights = []; s.emit = []; s.occ = []   # occ: spheres approximating crowns for AO
     def noise(s, scale, seed=0, oct=3):
         """fbm in ~[-1,1]; scale in metres"""
         o = np.zeros((s.H, s.W)); a = 1; r = np.random.RandomState(s.th['seed'] * 100 + seed); t = 0
@@ -45,7 +45,7 @@ class Baker:
         f = s.up(m); yy, xx = np.mgrid[0:s.H, 0:s.W].astype(float); dx = s.noise(1.7, seed) * amp / CELL; dy = s.noise(1.7, seed + 50) * amp / CELL; g = nd.map_coordinates(f, [yy + dy, xx + dx], order=0, mode='nearest'); return nd.gaussian_filter(g, blur / CELL)
     def trail(s, chars, keep=.46, seed=1):
         """paths: rounded, wandering, varying width"""
-        f = nd.gaussian_filter(s.up(s.mask(chars)), .52 / CELL); f = f + .17 * s.noise(2.6, seed) + .07 * s.noise(.7, seed + 3); return ss(keep - .13, keep + .13, f)
+        f = s.up(s.mask(chars)); yy, xx = np.mgrid[0:s.H, 0:s.W].astype(float); a = .55 / CELL; f = nd.map_coordinates(f, [yy + a * s.noise(4.2, seed + 60), xx + a * s.noise(4.2, seed + 61)], order=1, mode='nearest'); f = nd.gaussian_filter(f, .62 / CELL); f = f + .20 * s.noise(2.2, seed) + .13 * s.noise(.8, seed + 3) + .06 * s.noise(.35, seed + 4, 2); return ss(keep - .24, keep + .20, f)
     # ---------------------------------------------------------------- terrain
     def terrain(s):
         S = s; up = s.up; n1, n2, n3 = s.noise(6, 1), s.noise(1.6, 2), s.noise(.55, 3, 2); solid = s.mask('TPm'); wat = s.mask('~='); cl = s.mask('mW'); tr = s.mask('TPb')
@@ -78,7 +78,7 @@ class Baker:
         gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); rock = ss(.75, 1.35, sl) * (up(s.mask('mW')) > 0) if (s.t == 'm').any() else 0 * n1; rock = nd.gaussian_filter(rock, 1.2)
         cover = np.clip(path_ + burn + grav + stone + pad, 0, 1); base = (1 - cover) * (1 - wood); b0, b1, b2 = th['base']; a1 = ss(-.1, .75, n1 + .3 * n2); a2 = ss(.25, .9, n3 * .7 + .5 * n2) * (1 - a1 * .5); add(b0, base * (1 - np.clip(a1 + a2, 0, 1))); add(b1, base * a1 * (1 - a2 * .5)); add(b2, base * a2)
         wl = th['wood']; k = ss(-.2, .8, n1 - .3 * n2); add(wl[0], wood * (1 - cover) * (1 - k * .75)); add(wl[-1], wood * (1 - cover) * k * .75)
-        edge = np.clip(1 - np.abs(path_ - .5) * 2, 0, 1); add(th['path'], path_ * (1 - .35 * edge) + edge * .25); 
+        edge = np.clip(1 - np.abs(path_ - .5) * 2, 0, 1); p2 = th.get('path2', 'mud'); v = ss(-.15, .8, n2 * .8 + n1 * .5) * .75; add(th['path'], path_ * (1 - .35 * edge) * (1 - v) + edge * .15); add(p2, path_ * (1 - .35 * edge) * v + edge * .10); 
         if 'leaves' in W: add('leaves', path_ * ss(.35, 1.0, n1 + .4 * n2) * .8)
         if burn.max() > 0: add('burn', burn)
         if grav.max() > 0: add('gravel', grav)
@@ -90,7 +90,7 @@ class Baker:
         if wet.max() > 0: W = {k: v * (1 - wet) for k, v in W.items()}; W['river'] = wet
         order = sorted(W, key=lambda k: -W[k].sum())[:8]; tot = sum(W[k] for k in order) + 1e-6; s.layers = order; s.wt = np.stack([W[k] / tot for k in order] + [np.zeros_like(n1)] * (8 - len(order)), -1); s.path_ = path_
         # grass density: off paths, off stone, thinner under trees and near water edge
-        g = th['grass'] * (1 - ss(.10, .55, path_)) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up(s.mask('FeqncDG#HRSC')), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
+        g = th['grass'] * (1 - ss(.22, .80, path_ + .22 * s.noise(.5, 15, 2))) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1)) * (.35 + .65 * ss(-.5, .7, n1 + .35 * n2)) * (1 - .45 * wood); vg = ss(.05, .3, path_) * (1 - ss(.75, 1.0, path_)); weed = ss(.35, 1.0, s.noise(.8, 16, 2)); g = np.maximum(g, th['grass'] * weed * (vg * .75 + .16 * path_) * (1 - np.clip(burn * 1.3 + grav + stone * 2 + pad * 3 + rock * 2 + wet * 3, 0, 1))); tall = s.warp(s.mask('"'), .5, .4, 9); block = nd.gaussian_filter(up(s.mask('FeqncDG#HRSC')), 1); s.gr = np.clip(np.maximum(g, tall * .95) * (1 - np.clip(block * 1.6, 0, 1)), 0, 1); s.tall = tall; s.wood = wood
     # ---------------------------------------------------------------- vegetation
     def hat(s, x, z): return float(nd.map_coordinates(s.hgt, [[(z / T + M) * SUB - .5], [(x / T + M) * SUB - .5]], order=1, mode='nearest')[0])
     def smp(s, a, x, z): return a[min(max(int((z / T + M) * SUB), 0), s.H - 1), min(max(int((x / T + M) * SUB), 0), s.W - 1)]
@@ -116,14 +116,14 @@ class Baker:
             if kind == 'cedar' and hmax < 6.4: v = 3
             k = min(sc * r.uniform(.82, 1.12), max(.5, hmax / H[v])); 
             if k < .52 and kind != 'cedar': return s.put('shrub%d' % r.randint(2), x, z, sc=r.uniform(.8, 1.3))
-            s.put(f'{kind}{v}', x, z, sc=k, tilt=(r.normal(0, .02), r.normal(0, .02))); R = {'cedar': 1.5, 'pine': 1.6}.get(kind, 1.9) * k; s.occ.append((x, s.hat(x, z) + H[v] * k * .62, z, R))
+            s.put(f'{kind}{v}', x, z, sc=k, tilt=(r.normal(0, .02), r.normal(0, .02))); R = {'cedar': 1.5, 'pine': 1.6}.get(kind, 1.9) * k; kind in ('momiji', 'oak', 'sakura', 'green') and s.fall.append((x, z, R * (.5 if kind == 'green' else 1.))); s.occ.append((x, s.hat(x, z) + H[v] * k * .62, z, R))
         if th['trees']:
             for x, z in s.poisson('T', 1.75): tree(s.pick(th['trees']), x, z)
             for x, z in s.poisson('P', 1.9): tree('pine', x, z)
         for x, z in s.poisson('b', .95): tree('bamboo', x, z)
         for ch, kd in (('h', 'sakura'), ('v', 'dead')):
             for y, x in zip(*np.nonzero(s.t == ch)):
-                X, Z = (x - M + .5) * T, (y - M + .5) * T; v = r.randint(NV[kd]); s.put(f'{kd}{v}', X, Z, sc=1.12); s.occ.append((X, 3.4, Z, 2.0 if ch == 'h' else .5))
+                X, Z = (x - M + .5) * T, (y - M + .5) * T; v = r.randint(NV[kd]); s.put(f'{kd}{v}', X, Z, sc=1.12); kd == 'sakura' and s.fall.append((X, Z, 2.6)); s.occ.append((X, 3.4, Z, 2.0 if ch == 'h' else .5))
         # cliff tops: pines and shrubs clinging to ledges
         if (s.t == 'm').any() and s.id not in ('cave',):
             gy, gx = np.gradient(s.hgt, CELL); sl = np.hypot(gx, gy); s.sl = sl
@@ -135,6 +135,8 @@ class Baker:
             for x, z in s.poisson('TPb.f"', .85, 10, allow=lambda x, z: r.rand() < .10 + .75 * s.smp(ed, x, z) and s.smp(s.path_, x, z) < .15 and s.smp(s.ws, x, z) < .1):
                 q = r.rand(); s.put('fern%d' % r.randint(2) if q < .5 else 'shrub%d' % r.randint(2) if q < .78 else 'rs%d' % r.randint(7), x, z, sc=r.uniform(.7, 1.25) * (.55 if q >= .78 else 1))
             for x, z in s.poisson('TPb', 1.1, 8): s.put('fern%d' % r.randint(2), x, z, sc=r.uniform(.7, 1.3))
+        if s.id != 'cave':      # gravel and stones kicked to the side of the road
+            for x, z in s.poisson(',.az', .42, 12, allow=lambda x, z: r.rand() < .55 * math.exp(-((s.smp(s.path_, x, z) - .45) / .22) ** 2) + .03): s.put('rs%d' % r.randint(7), x, z, sc=float(np.clip(r.lognormal(-2.3, .45), .05, .3)), tint=r.uniform(.2, .8))
         for x, z in s.poisson('"', .62, 24): s.put('susuki0', x, z, sc=r.uniform(.75, 1.15))
         for x, z in s.poisson('f', .42, 40): s.put('lily0', x, z, sc=r.uniform(.8, 1.2))
         if s.ws.max() > 0:       # stones in and along the water
@@ -159,6 +161,10 @@ class Baker:
         pk = Pack(); e = pk.meta; ny, nx = s.hgt[::2, ::2].shape; e['map'] = dict(id=s.id, w=s.w, h=s.h, tile=T, margin=M, layers=[GL[n] for n in s.layers], grid=[nx, ny], fine=[s.W, s.H]); lo, hi = float(s.hgt.min()), float(s.hgt.max()); e['map']['hr'] = [lo, hi]
         lo2, hi2 = float(s.wlk.min()), float(s.wlk.max()) + 1e-3; e['map']['wr'] = [lo2, hi2]; e['wlk'] = pk.arr(np.round((s.wlk[::2, ::2] - lo2) / (hi2 - lo2) * 65535), 'u2'); e['hgt'] = pk.arr(np.round((s.hgt[::2, ::2] - lo) / (hi - lo) * 65535), 'u2'); wt = np.round(s.wt * 255); e['w0'] = pk.arr(wt[..., :4], 'u1', 4); e['w1'] = pk.arr(wt[..., 4:], 'u1', 4)
         sky = s.sky; misc = np.stack([np.clip(sky, 0, 1) * 255, s.gr[::2, ::2] * 255, np.clip(s.tall[::2, ::2], 0, 1) * 255, np.clip(np.maximum(s.ws, np.clip(getattr(s, 'pad', 0 * s.ws) * 1.4, 0, 1))[::2, ::2], 0, 1) * 255], -1); e['misc'] = pk.arr(np.round(misc), 'u1', 4)
+        
+        lf = np.zeros((s.H, s.W)); zz, xx = (np.arange(s.H) + .5) * CELL - M * T, (np.arange(s.W) + .5) * CELL - M * T
+        for x, z, R in s.fall: lf += R / 1.9 * np.outer(np.exp(-((zz - z - .5) / (R * 1.15)) ** 2), np.exp(-((xx - x - .8) / (R * 1.35)) ** 2))
+        lf = np.clip(lf, 0, 1.2) * (.45 + .9 * ss(-.4, .9, s.noise(1.1, 21))) + (.10 * ss(.2, 1, s.noise(2.5, 22)) if s.fall else 0); lf *= 1 - np.clip(nd.gaussian_filter(s.up(s.mask('HR#cFenDG=')), 1) * 1.5 + s.ws * 3, 0, 1); e['leaf'] = pk.arr(np.round(np.clip(lf, 0, 1)[::2, ::2] * 255), 'u1')
         e['inst'] = {k: [pk.arr(np.array(v, np.float32), 'f4', 8), len(v)] for k, v in s.inst.items()}; e['lights'] = s.lights; e['emit'] = s.emit; e['props'] = s.props
         if getattr(s, 'static', None): s.static(pk)
         os.makedirs(out, exist_ok=True); pk.write(f'{out}/{s.id}.kgp'); print(s.id, 'layers', s.layers, 'inst', {k: len(v) for k, v in s.inst.items()}, os.path.getsize(f'{out}/{s.id}.kgp') // 1024, 'KB')

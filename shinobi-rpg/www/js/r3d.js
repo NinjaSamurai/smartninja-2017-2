@@ -28499,6 +28499,9 @@ vec3 nmap(vec3 n,vec3 p,vec2 uv,vec2 t){ vec3 q0=dFdx(p),q1=dFdy(p); vec2 s0=dFd
     uW0: { value: null },
     uW1: { value: null },
     uSign: { value: null },
+    uLeaf: { value: null },
+    uLeafA: { value: new Color(0.3, 0.035, 0.012) },
+    uLeafB: { value: new Color(0.42, 0.19, 0.03) },
     uGlow: { value: 1.5 }
   };
   var MAPF = `uniform sampler2D uHgt,uMisc; uniform vec4 uMap; vec2 muv(vec2 p){return (p-uMap.xy)*uMap.zw;}
@@ -28513,15 +28516,15 @@ void layer(int i,vec2 p,vec2 dx,vec2 dy,float k,out vec4 c,out vec4 n){ float s=
   c=a; n=textureGrad(uGn,vec3(q+oa,L),dx,dy);
   #endif
 }
-void ground(vec3 P,vec3 N,out vec3 alb,out vec3 nt,out float rough,out float ao){ vec2 uv=muv2(P.xz); vec4 w0=texture(uW0,uv),w1=texture(uW1,uv); float w[8]=float[8](w0.x,w0.y,w0.z,w0.w,w1.x,w1.y,w1.z,w1.w); vec2 dx=dFdx(P.xz),dy=dFdy(P.xz); float k=texture(uNoise,P.xz*.013).b;
+void ground(vec3 P,vec3 N,out vec3 alb,out vec3 nt,out float rough,out float ao){ vec2 wq=(texture(uNoise,P.xz*.31).rg-.5)*.75+(texture(uNoise,P.xz*1.17).gb-.5)*.42; vec2 uv=muv2(P.xz+wq*.55); vec4 w0=texture(uW0,uv),w1=texture(uW1,uv); float w[8]=float[8](w0.x,w0.y,w0.z,w0.w,w1.x,w1.y,w1.z,w1.w); vec2 dx=dFdx(P.xz),dy=dFdy(P.xz); float k=texture(uNoise,P.xz*.013).b;
   vec4 C[8]; vec4 Nn[8]; float mx=0.; 
-  for(int i=0;i<8;i++){ C[i]=vec4(0.); Nn[i]=vec4(.5,.5,1.,1.); if(w[i]>.02){ layer(i,P.xz,dx,dy,k,C[i],Nn[i]); w[i]=w[i]*(.35+C[i].a); } else w[i]=0.; mx=max(mx,w[i]); }
-  float t=0.; vec4 c=vec4(0.),n=vec4(0.); for(int i=0;i<8;i++){ float q=max(w[i]-mx+.16,0.); t+=q; c+=C[i]*q; n+=Nn[i]*q; } c/=t; n/=t; alb=c.rgb*c.rgb; nt=vec3(n.xy*2.-1.,1.); rough=n.z; ao=n.w; }
+  for(int i=0;i<8;i++){ C[i]=vec4(0.); Nn[i]=vec4(.5,.5,1.,1.); if(w[i]>.02){ layer(i,P.xz,dx,dy,k,C[i],Nn[i]); w[i]=w[i]*(.30+1.1*C[i].a); } else w[i]=0.; mx=max(mx,w[i]); }
+  float t=0.; vec4 c=vec4(0.),n=vec4(0.); for(int i=0;i<8;i++){ float q=max(w[i]-mx+.24,0.); t+=q; c+=C[i]*q; n+=Nn[i]*q; } c/=t; n/=t; alb=c.rgb*c.rgb; nt=vec3(n.xy*2.-1.,1.); rough=n.z; ao=n.w; }
 `;
-  var terrF = MAPF.replace(/uniform sampler2D uHgt,uMisc; uniform vec4 uMap;/, "uniform sampler2D uMisc; uniform vec4 uMap;").replace("muv(", "muv2(") + LAYF + `uniform vec4 uMoss,uWater; uniform sampler2DArray uB,uBn; in vec3 vP; in vec3 vN;
+  var terrF = MAPF.replace(/uniform sampler2D uHgt,uMisc; uniform vec4 uMap;/, "uniform sampler2D uMisc; uniform vec4 uMap;").replace("muv(", "muv2(") + LAYF + `uniform vec4 uMoss,uWater; uniform vec3 uGrassA,uGrassB; uniform sampler2DArray uB,uBn; in vec3 vP; in vec3 vN;
 void main(){ vec3 N=normalize(vN); vec3 a,t; float r,ao; ground(vP,N,a,t,r,ao); vec4 ms=texture(uMisc,muv2(vP.xz)); vec3 n=normalize(vec3(N.x+t.x*.9,N.y,N.z-t.y*.9)); // ground textures are laid on xz (v up = -z)
   float steep=smoothstep(.82,.62,N.y); if(steep>.01){ vec3 w=pow(abs(N),vec3(5.)); w/=w.x+w.y+w.z; float S=.34; vec4 cx=texture(uB,vec3(vP.zy*S,12.)),cz=texture(uB,vec3(vP.xy*S,12.)); vec4 nx=texture(uBn,vec3(vP.zy*S,12.)),nz=texture(uBn,vec3(vP.xy*S,12.)); vec3 rk=(cx.rgb*w.x+cz.rgb*w.z)/(w.x+w.z+.001); rk*=rk; vec3 rn=normalize(N+vec3(0.,(nx.y*2.-1.)*w.x+(nz.y*2.-1.)*w.z,0.)*.9+vec3((nz.x*2.-1.)*w.z,0.,(nx.x*2.-1.)*w.x)*.9); float strat=.82+.3*texture(uNoise,vec2(vP.y*.35,vP.x*.02)).g; a=mix(a,rk*strat,steep); n=normalize(mix(n,rn,steep)); r=mix(r,.72,steep); ao=mix(ao,mix(nx.w,nz.w,w.z),steep); }
-  float macro=texture(uNoise,vP.xz*.021).g; a*=.80+.42*macro; float wet=max(smoothstep(.25,.0,vP.y-uWater.x)*ms.a*uWater.w,uWet*.8); wet=max(wet,smoothstep(.55,.12,ms.a)*0.); a*=mix(1.,.55,wet); r=mix(r,.28,wet*.85);
+  float macro=texture(uNoise,vP.xz*.021).g; float gm=ms.g*(1.-steep); { float cl=texture(uNoise,vP.xz*.09).g,c2=texture(uNoise,vP.xz*.31).b; vec3 gc=mix(uGrassA,uGrassB,clamp(.5+(cl-.5)*1.6+(c2-.5)*.9,0.,1.)); float lum=dot(a,vec3(.35,.5,.15)); a=mix(a,mix(a*vec3(.80,.80,.72),gc*(.35+lum*5.),.62),smoothstep(.05,.5,gm)*.85); } a*=.74+.52*macro; float wet=max(smoothstep(.25,.0,vP.y-uWater.x)*ms.a*uWater.w,uWet*.8); wet=max(wet,smoothstep(.55,.12,ms.a)*0.); a*=mix(1.,.55,wet); r=mix(r,.28,wet*.85);
   Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=clamp(r*.92+.06,.2,1.); s.ao=ao*mix(.42,1.,ms.r); s.spec=mix(.6,1.,wet); vec3 v=normalize(uCam-vP); vec3 c=shade(s,vP,v,1.); oCol=vec4(fog(c,vP),1.); }`;
   var INST = `in vec4 aI0; in vec4 aI1; uniform float uTree;
 vec3 place(vec3 p,out vec3 nrm,vec3 n,float sway){ float c=cos(aI0.w),s=sin(aI0.w); mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c); vec3 q=R*(p*aI1.x); nrm=R*n; q.xz+=q.y*aI1.zw; nrm.xz+=nrm.y*aI1.zw*.0; vec3 b=aI0.xyz; vec3 w=windAt(b+q*.35); float h=q.y/uTree; 
@@ -28543,12 +28546,19 @@ void main(){ seeThrough(vP,.7); vec3 N=normalize(vN); vec3 w=pow(abs(N),vec3(4.)
   vec3 a=cx.rgb*w.x+cy.rgb*w.y+cz.rgb*w.z; a*=a; a*=.85+.4*vK.x; vec3 n=normalize(N+(vec3(0.,nx.y*2.-1.,nx.x*2.-1.)*w.x+vec3(ny.x*2.-1.,0.,ny.y*2.-1.)*w.y+vec3(nz.x*2.-1.,nz.y*2.-1.,0.)*w.z)*1.0); float r=nx.z*w.x+ny.z*w.y+nz.z*w.z, ao=nx.w*w.x+ny.w*w.y+nz.w*w.z;
   float g=texture(uNoise,vP.xz*.17).g; float g2=texture(uNoise,vP.xz*.9+vP.y*.4).b; float m=smoothstep(.62,.95,N.y*.8+(g-.5)*1.7+(cy.a-.5)*.7+(g2-.5)*.9)*uMoss.w; a=mix(a,uMoss.rgb*(.35+1.0*g2)*(.7+.6*cy.a),m); r=mix(r,.95,m); n=normalize(mix(n,N,m*.4)); vec4 ms=texture(uMisc,(vP.xz-uMap.xy)*uMap.zw); float wet=smoothstep(.12,-.02,vP.y-uWater.x)*step(.05,ms.a)*uWater.w; a*=mix(1.,.45,wet); r=mix(r,.22,wet);
   Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=r; s.ao=ao*mix(.35,1.,smoothstep(-.05,.45,vH))*mix(.45,1.,ms.r); s.spec=.8; vec3 c=shade(s,vP,normalize(uCam-vP),1.); oCol=vec4(fog(c,vP),1.); }`;
-  var grassV = MAPF + `in vec3 position; in vec4 aB; in vec2 aO; out vec3 vP; out vec3 vN; out vec3 vC; out float vA; uniform vec3 uGrassA,uGrassB; uniform float uGH;
-void main(){ vec2 r=aO+aB.xy; vec4 ms=texture(uMisc,muv(r)); float cl=textureLod(uNoise,r*.09,0.).g, c2=textureLod(uNoise,r*.31,0.).b; float dens=ms.g; float keep=step(aB.z,dens*(.35+1.1*smoothstep(.3,.7,cl))); float tall=ms.b; float h=uGH*mix(.55+.75*aB.w*(.5+cl),2.4+.8*aB.w,tall*step(.5,fract(aB.z*37.)))*(.55+.45*dens)*keep; float y=textureLod(uHgt,muv(r),0.).r; float t=position.y;
-  float an=aB.z*39.+aB.w*13.; vec2 f=vec2(cos(an),sin(an)); vec3 base=vec3(r.x,y,r.y); vec3 w=windAt(base); vec2 ln=f*(.25+.45*aB.w)*h+w.xz*h*(.55+.25*sin(uTime*5.+an*3.+r.x))*.8; 
+  var grassV = MAPF + `in vec3 position; in vec4 aB; in vec4 aK; in vec2 aO; out vec3 vP; out vec3 vN; out vec3 vC; out float vA; uniform vec3 uGrassA,uGrassB; uniform float uGH,uGS;
+void main(){ // aB: blade offset from its tuft (xy), random z, w; aK: tuft centre, tuft random, tuft size
+  vec4 hh=fract(sin(vec4(dot(aO,vec2(12.98,78.23)),dot(aO,vec2(39.34,11.13)),dot(aO,vec2(73.15,52.23)),dot(aO,vec2(9.15,83.15))))*43758.545); vec2 k0=aK.xy-.5*uGS,b0=aB.xy; if(hh.x>.5){ k0=k0.yx; b0=b0.yx; } if(hh.y>.5){ k0.x=-k0.x; b0.x=-b0.x; } if(hh.z>.5){ k0.y=-k0.y; b0.y=-b0.y; }
+  vec2 kc=aO+.5*uGS+k0; vec4 mk=texture(uMisc,muv(kc)); float cl=textureLod(uNoise,kc*.09,0.).g, c2=textureLod(uNoise,kc*.31,0.).b, c3=textureLod(uNoise,kc*.047+.3,0.).g; float kr=fract(aK.z+hh.w); float dens=mk.g; float lush=smoothstep(.34,.66,cl*.6+c2*.4); float keep=step(kr*.92+.03,dens*(.66+.75*lush)); float tall=mk.b;
+  vec2 r=kc+b0*mix(.7,1.35,lush); float ts=aK.w; float h=uGH*mix((.42+.95*lush*ts)*(.62+.62*aB.w),2.3+.9*aB.w,tall*step(.5,fract(aB.z*37.)))*(.6+.4*dens)*keep; float y=textureLod(uHgt,muv(r),0.).r-.01; float t=position.y;
+  float an=aB.z*39.+aB.w*13.; vec2 od=b0/(length(b0)+.03); vec2 f=normalize(od*.9+vec2(cos(an),sin(an))*.55+vec2(.35,.1)); vec3 base=vec3(r.x,y,r.y); vec3 w=windAt(base); vec2 ln=f*(.30+.55*aB.w)*h+w.xz*h*(.60+.22*sin(uTime*4.3+an*3.+r.x))*.8; 
   for(int i=0;i<6;i++){ vec2 d=r-uBend[i].xy; float l=length(d); float k=uBend[i].w*smoothstep(uBend[i].z,uBend[i].z*.25,l); ln+=d/(l+.02)*k*h*1.1; h*=1.-.55*k; }
-  float wd=(.013+.010*aB.w)*(1.-t*t*.85)*mix(1.,1.25,tall)*step(.001,h); vec3 side=vec3(-f.y,0.,f.x); vec3 p=base+side*position.x*wd+vec3(ln.x*t*t,h*(t-.18*t*t*length(ln)/max(h,.01)),ln.y*t*t); vP=p; vec3 bn=normalize(vec3(-ln.x,h*1.1,-ln.y)); vN=normalize(mix(vec3(0.,1.,0.),bn+side*position.x*.6,.45)); 
-  float hue=clamp(.5+(cl-.5)*1.6+(c2-.5)*.9+(aB.w-.5)*.55,0.,1.); vC=mix(uGrassA,uGrassB,hue)*mix(.38,1.15,t); vC=mix(vC,vec3(.50,.40,.20)*mix(.4,1.,t),step(.86,fract(aB.w*17.))*.65); vA=ms.r*mix(.45,1.,t); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  float wd=(.0085+.0085*aB.w)*(1.-t*t*.9)*mix(1.,1.35,tall)*step(.001,h)*uGW; vec2 sf=normalize(vec2(-f.y,f.x)+vec2(.55,0.)*sign(-f.y+.001)); vec3 side=vec3(sf.x,0.,sf.y); vec3 p=base+side*position.x*wd+vec3(ln.x*t*t,h*(t-.22*t*t*length(ln)/max(h,.01)),ln.y*t*t); vP=p; vec3 bn=normalize(vec3(-ln.x,h*1.1,-ln.y)); vN=normalize(mix(vec3(0.,1.,0.),bn+side*position.x*.6,.5)); 
+  float hue=clamp(.5+(cl-.5)*1.5+(c2-.5)*.9+(ts-.8)*.5+(aB.w-.5)*.35,0.,1.); vC=mix(uGrassA,uGrassB,hue)*mix(.42,1.22,t); float dry=smoothstep(.55,.75,c3)*.55+step(.90,fract(aB.w*17.))*.5; vC=mix(vC,vec3(.40,.31,.145)*mix(.35,1.05,t),clamp(dry,0.,.75)); vA=mk.r*mix(.40,1.,t); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`.replace("uniform float uGH,uGS;", "uniform float uGH,uGS,uGW;");
+  var litV = MAPF + `in vec3 position; in vec4 aB; in vec2 aO; out vec3 vP; out vec3 vN; out vec3 vC; out float vA; uniform sampler2D uLeaf; uniform vec3 uLeafA,uLeafB; uniform float uGS,uLS;
+void main(){ vec4 hh=fract(sin(vec4(dot(aO,vec2(12.98,78.23)),dot(aO,vec2(39.34,11.13)),dot(aO,vec2(73.15,52.23)),dot(aO,vec2(9.15,83.15))))*43758.545); vec2 k0=aB.xy-.5*uGS; if(hh.x>.5) k0=k0.yx; if(hh.y>.5) k0.x=-k0.x; if(hh.z>.5) k0.y=-k0.y; vec2 r=aO+.5*uGS+k0; float kr=fract(aB.z+hh.w); float d=textureLod(uLeaf,muv(r),0.).r; float keep=step(kr+.02,d); vec4 mk=texture(uMisc,muv(r)); float an=aB.w*39.+kr*17.; float q=fract(aB.w*7.3+hh.x);
+  float sc=uLS*(.7+.6*q)*keep; vec3 p=position*sc; p.y=position.y*sc*(.25+.9*q)+position.z*sc*(q-.5)*.5; float c=cos(an),s=sin(an); p.xz=vec2(c*p.x-s*p.z,s*p.x+c*p.z); float gy=textureLod(uHgt,muv(r),0.).r; vP=vec3(r.x,gy+.012+.05*mk.g*fract(q*5.),r.y)+p; for(int i=0;i<6;i++){ vec2 dd=r-uBend[i].xy; float l=length(dd); vP.y+=0.*l; }
+  vN=normalize(vec3((q-.5)*.8+position.x*.5*c,1.,(kr-.5)*.8+position.x*.5*s)); vC=mix(uLeafA,uLeafB,clamp(fract(aB.w*3.7+hh.y)*1.2-.1,0.,1.))*(.45+.8*q); vC=mix(vC,vec3(.12,.06,.028),step(.72,fract(aB.w*11.))*.8); vA=mk.r; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
   var grassF = `in vec3 vP; in vec3 vN; in vec3 vC; in float vA; void main(){ Surf s=surf(); s.alb=vC; s.n=normalize(vN); s.gn=vec3(0.,1.,0.); s.rough=.6; s.spec=.5; s.ao=vA; s.sss=.8; s.sssc=vec3(1.,1.,.5); vec3 c=shade(s,vP,normalize(uCam-vP),1.); oCol=vec4(fog(c,vP),1.); }`;
   var watV = MAPF + `in vec3 position; out vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
   var watF = MAPF.replace("muv(", "muv2(") + `uniform sampler2D uWat; uniform sampler2DArray uG,uGn; uniform vec4 uWater,uFlow; uniform float uFoam; uniform vec3 uWaterC,uWaterK; in vec3 vP;
@@ -28668,7 +28678,9 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
       }
       for (const k of pk.meta.static || []) this.add(pk.geo(k), this.m("arch", () => mat({ v: archV, f: archF, u: WU, shq: e.Q.shq, side: DoubleSide })), this.m("archD", () => depthMat({ v: archV, u: WU, side: DoubleSide })), 0, false);
       this.buildFlora(pk);
+      WU.uLeaf.value = pk.meta.leaf ? T2(pk.arr(pk.meta.leaf), nx, ny, RedFormat, UnsignedByteType) : null;
       this.buildGrass();
+      this.buildLitter(pk);
       this.buildWater(pk);
     }
     m(k, f) {
@@ -28768,8 +28780,9 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
           q.b0.needsUpdate = q.b1.needsUpdate = true;
         }
       }
-      if (this.gr) {
-        const G2 = this.gr, S4 = G2.S;
+      for (const G2 of [this.gr, this.lt]) {
+        if (!G2) continue;
+        const S4 = G2.S;
         let k = 0;
         const cx = Math.round(c.x / S4), cz = Math.round(c.z / S4), nx = G2.nx, nz = G2.nz;
         for (let j = -nz; j <= nz; j++) for (let i = -nx; i <= nx; i++) {
@@ -28777,7 +28790,7 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
           s.center.set(x + S4 / 2, this.hAt(x + S4 / 2, z + S4 / 2), z + S4 / 2);
           s.radius = S4;
           if (!fr.intersectsSphere(s)) continue;
-          if (!this.hasGrass(x, z, S4)) continue;
+          if (!(G2 === this.gr ? this.hasGrass(x, z, S4) : this.hasLeaf(x, z, S4))) continue;
           G2.o.array[k * 2] = x;
           G2.o.array[k * 2 + 1] = z;
           k++;
@@ -28795,34 +28808,97 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
       }
       return false;
     }
+    hasLeaf(x, z, S4) {
+      const d = this.leaf, m = this.map, f = (v) => Math.round((v + m.margin * TILE) / 0.4);
+      for (let j = 0; j <= S4; j += 0.8) for (let i = 0; i <= S4; i += 0.8) {
+        const a = f(x + i), b = f(z + j);
+        if (a >= 0 && b >= 0 && a < this.nx && b < this.ny && d[b * this.nx + a] > 6) return true;
+      }
+      return false;
+    }
     buildGrass() {
       const Q3 = this.e.Q;
       if (!Q3.grass) {
         this.gr = null;
         return;
       }
-      const S4 = 2.4, n2 = Math.round(Q3.grass * S4 * S4), seg = 3;
-      const P3 = [], B2 = [], I2 = [];
+      const S4 = 2.4, per = 9, nt = Math.round(Q3.grass * S4 * S4 / per), seg = 2;
+      const P3 = [], B2 = [], K3 = [], I2 = [];
       let s = 7;
       const R = () => (s = s * 16807 % 2147483647) / 2147483647;
       let b = 0;
+      const cs = [];
+      for (let i = 0; i < nt; i++) {
+        let best = null, bd = -1;
+        for (let q = 0; q < 6; q++) {
+          const x = R() * S4, z = R() * S4;
+          let d = 9;
+          for (const c of cs) {
+            const dx = Math.min(Math.abs(x - c[0]), S4 - Math.abs(x - c[0])), dz = Math.min(Math.abs(z - c[1]), S4 - Math.abs(z - c[1]));
+            d = Math.min(d, dx * dx + dz * dz);
+          }
+          if (d > bd) {
+            bd = d;
+            best = [x, z];
+          }
+        }
+        cs.push(best);
+      }
+      for (const c of cs) {
+        const kr = R(), ts = 0.55 + 0.55 * R();
+        for (let i = 0; i < per; i++) {
+          const a = R() * 6.283, d = Math.sqrt(R()) * 0.115, x = Math.cos(a) * d, z = Math.sin(a) * d, r = R(), q = R();
+          const v = (px, t2) => {
+            P3.push(px, t2, 0);
+            B2.push(x, z, r, q);
+            K3.push(c[0], c[1], kr, ts);
+          };
+          for (let k = 0; k < seg; k++) {
+            const t2 = k / seg;
+            v(-1, t2);
+            v(1, t2);
+          }
+          v(0, 1);
+          for (let k = 0; k < seg - 1; k++) {
+            const a2 = b + k * 2;
+            I2.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2);
+          }
+          const e = b + (seg - 1) * 2;
+          I2.push(e, e + 1, e + 2);
+          b += seg * 2 + 1;
+        }
+      }
+      const ig = new InstancedBufferGeometry();
+      ig.setAttribute("position", new Float32BufferAttribute(P3, 3));
+      ig.setAttribute("aB", new Float32BufferAttribute(B2, 4));
+      ig.setAttribute("aK", new Float32BufferAttribute(K3, 4));
+      ig.setIndex(I2);
+      const max6 = 420, o = new InstancedBufferAttribute(new Float32Array(max6 * 2), 2);
+      o.setUsage(DynamicDrawUsage);
+      ig.setAttribute("aO", o);
+      ig.instanceCount = 0;
+      const me = this.add(ig, this.m("grass", () => mat({ v: grassV, f: grassF, side: DoubleSide, shq: 0, u: Object.assign({ uGH: { value: 0.27 }, uGS: { value: S4 }, uGW: { value: Math.min(1.9, Math.sqrt(170 / Q3.grass)) } }, WU) })), null);
+      me.frustumCulled = false;
+      this.gr = { ig, o, S: S4, nx: 9, nz: 9, max: max6 };
+    }
+    buildLitter(pk) {
+      this.lt = null;
+      if (!pk.meta.leaf) return;
+      const d = this.leaf = pk.arr(pk.meta.leaf);
+      if (!d.some((v) => v > 8)) return;
+      const S4 = 2.4, n2 = Math.round([34, 60, 95, 120][this.e.q ?? 2] * S4 * S4);
+      let s = 11;
+      const R = () => (s = s * 16807 % 2147483647) / 2147483647;
+      const P3 = [], B2 = [], I2 = [];
+      const sh = [[0, 0, -1], [-0.52, 0.16, -0.1], [0.52, 0.16, -0.1], [0, 0.02, 1]];
       for (let i = 0; i < n2; i++) {
-        const x = R() * S4, z = R() * S4, r = R(), q = R();
-        const rows = seg;
-        for (let k = 0; k < rows; k++) {
-          const t2 = k / rows;
-          P3.push(-1, t2, 0, 1, t2, 0);
-          B2.push(x, z, r, q, x, z, r, q);
+        const b = [R() * S4, R() * S4, R(), R()];
+        for (const v of sh) {
+          P3.push(...v);
+          B2.push(...b);
         }
-        P3.push(0, 1, 0);
-        B2.push(x, z, r, q);
-        for (let k = 0; k < rows - 1; k++) {
-          const a2 = b + k * 2;
-          I2.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2);
-        }
-        const a = b + (rows - 1) * 2;
-        I2.push(a, a + 1, a + 2);
-        b += rows * 2 + 1;
+        const o2 = i * 4;
+        I2.push(o2, o2 + 1, o2 + 3, o2, o2 + 3, o2 + 2);
       }
       const ig = new InstancedBufferGeometry();
       ig.setAttribute("position", new Float32BufferAttribute(P3, 3));
@@ -28832,9 +28908,9 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
       o.setUsage(DynamicDrawUsage);
       ig.setAttribute("aO", o);
       ig.instanceCount = 0;
-      const me = this.add(ig, this.m("grass", () => mat({ v: grassV, f: grassF, side: DoubleSide, shq: 0, u: Object.assign({ uGH: { value: 0.3 } }, WU) })), null);
+      const me = this.add(ig, this.m("litter", () => mat({ v: litV, f: grassF, side: DoubleSide, shq: 0, u: Object.assign({ uGS: { value: S4 }, uLS: this.uLS = this.uLS || { value: 0.042 } }, WU) })), null);
       me.frustumCulled = false;
-      this.gr = { ig, o, S: S4, nx: 9, nz: 9, max: max6 };
+      this.lt = { ig, o, S: S4, nx: 9, nz: 9, max: max6 };
     }
     buildWater(pk) {
       const d = pk.arr(pk.meta.misc), nx = this.nx, ny = this.ny, y2 = WU.uWater.value.x, o = -this.map.margin * TILE;
@@ -28891,10 +28967,10 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
   var V2 = Vector3;
   var QUAL = [
     // Low, Medium, High, Ultra(capture)
-    { name: "Low", px: 960 * 540, msaa: 0, sm: 1024, shq: 0, tq: 0, grass: 26, bloom: 4, rays: 0, ao: 0, parts: 0.5 },
-    { name: "Medium", px: 1280 * 720, msaa: 4, sm: 2048, shq: 1, tq: 0, grass: 48, bloom: 5, rays: 10, ao: 0, parts: 0.8 },
-    { name: "High", px: 1920 * 1080, msaa: 4, sm: 2048, shq: 1, tq: 1, grass: 78, bloom: 6, rays: 14, ao: 1, parts: 1 },
-    { name: "Ultra", px: 3840 * 2160, msaa: 4, sm: 4096, shq: 1, tq: 1, grass: 110, bloom: 6, rays: 24, ao: 1, parts: 1 }
+    { name: "Low", px: 960 * 540, msaa: 0, sm: 1024, shq: 0, tq: 0, grass: 40, bloom: 4, rays: 0, ao: 0, parts: 0.5 },
+    { name: "Medium", px: 1280 * 720, msaa: 4, sm: 2048, shq: 1, tq: 0, grass: 90, bloom: 5, rays: 10, ao: 0, parts: 0.8 },
+    { name: "High", px: 1920 * 1080, msaa: 4, sm: 2048, shq: 1, tq: 1, grass: 170, bloom: 6, rays: 14, ao: 1, parts: 1 },
+    { name: "Ultra", px: 3840 * 2160, msaa: 4, sm: 4096, shq: 1, tq: 1, grass: 240, bloom: 6, rays: 24, ao: 1, parts: 1 }
   ];
   var FSV = `precision highp float; in vec3 position; out vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
   var fsm = (f, u2, o = {}) => new RawShaderMaterial(Object.assign({ glslVersion: GLSL3, vertexShader: FSV, fragmentShader: "precision highp float; precision highp sampler2D; precision highp sampler2DShadow; in vec2 vU; out vec4 oCol;\n" + f, uniforms: u2, depthTest: false, depthWrite: false }, o));
@@ -29262,7 +29338,7 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
     fortress: { sun: D(-118, 44), sunC: C2("#bccbee", 2.3), sky: C2("#4c5f86", 0.74), hor: C2("#565f74", 0.56), gnd: C2("#302b2a", 0.42), fog: C2("#2c3444", 0.3), fd: [0.013, 0.15, 0.7], cloud: 0.4, rays: 0.9, expo: 1.4, sat: 0.96, con: 1.07, tint: [1, 1, 1.03], st: [0, 3e-3, 0.012], wind: [0.7, 0.6, 0.6], gA: "#1a2212", gB: "#4a5230", moss: [0.05, 0.065, 0.03, 0.5], bloom: 0.8, vig: 0.46 },
     castle: { sun: D(-115, 42), sunC: C2("#a8b6e6", 0.55), sky: C2("#7a6a78", 1), hor: C2("#8a6450", 1), gnd: C2("#4a2c20", 0.8), fog: C2("#2a1c20", 0.28), fd: [0.012, 0.2, 0.8], cloud: 0.2, rays: 0.9, expo: 1.35, sat: 1, con: 1.08, tint: [1.03, 0.99, 0.97], st: [0.01, 0, 0.01], wind: [0.5, 0.5, 0.3], gA: "#1a1f12", gB: "#434a2c", moss: [0.07, 0.08, 0.04, 0.4], bloom: 0.85, vig: 0.5 },
     cave: { sun: D(10, 72), sunC: C2("#9cb4cc", 0.9), sky: C2("#33465c", 0.62), hor: C2("#2e3a44", 0.5), gnd: C2("#1e1a18", 0.4), fog: C2("#101a24", 0.24), fd: [0.03, 0.25, 0.6], cloud: 0, rays: 2.2, expo: 1.55, sat: 0.95, con: 1.06, tint: [0.98, 1, 1.04], st: [0, 3e-3, 0.01], wind: [0.3, 0.3, 0.06], gA: "#141a10", gB: "#2c3420", moss: [0.05, 0.07, 0.04, 0.25], bloom: 0.9, vig: 0.55, flow: [0.3, 0.2, 0.05, 0.4], rap: 0, wet: 0.6 },
-    spring: { sun: D(-115, 42), sunC: C2("#ffe4c4", 5.6), sky: C2("#a6c8f4", 1.5), hor: C2("#f0dce0", 1.15), gnd: C2("#7f8a58", 0.7), fog: C2("#e6d6dc", 0.78), fd: [7e-3, 0.12, 0.8], cloud: 0.25, rays: 0.9, expo: 1, sat: 1.05, con: 1, tint: [1.01, 1, 1], st: [8e-3, 2e-3, 0.012], wind: [0.9, 0.4, 0.45], gA: "#35501a", gB: "#8fae46", moss: [0.09, 0.13, 0.04, 0.5], bloom: 0.55, vig: 0.26, flow: [1, 0.2, 0.2, 0.6], rap: 0 }
+    spring: { sun: D(-115, 42), sunC: C2("#ffe4c4", 5.6), sky: C2("#a6c8f4", 1.5), hor: C2("#f0dce0", 1.15), gnd: C2("#7f8a58", 0.7), fog: C2("#e6d6dc", 0.78), fd: [7e-3, 0.12, 0.8], cloud: 0.25, rays: 0.9, expo: 1, sat: 1.05, con: 1, tint: [1.01, 1, 1], st: [8e-3, 2e-3, 0.012], wind: [0.9, 0.4, 0.45], gA: "#35501a", gB: "#8fae46", moss: [0.09, 0.13, 0.04, 0.5], bloom: 0.55, vig: 0.26, flow: [1, 0.2, 0.2, 0.6], rap: 0, leaf: [[0.62, 0.36, 0.42], [0.74, 0.58, 0.6], 0.021] }
   };
   function applyEnv(e, eng) {
     U.uSunDir.value.copy(e.sun);
@@ -29278,6 +29354,10 @@ void main(){ seeThrough(vP,.93); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); v
     WU.uGrassA.value.set(e.gA);
     WU.uGrassB.value.set(e.gB);
     WU.uMoss.value.set(...e.moss);
+    const lf = e.leaf || [[0.3, 0.035, 0.012], [0.42, 0.19, 0.03], 0.042];
+    WU.uLeafA.value.setRGB(...lf[0]);
+    WU.uLeafB.value.setRGB(...lf[1]);
+    if (eng.world.uLS) eng.world.uLS.value = lf[2];
     WU.uWater.value.z = e.rap || 0;
     const p = eng.pp;
     p.rays = e.rays;

@@ -6,10 +6,10 @@ import { U } from './glsl.js';
 import { WU, World } from './world.js';
 const V = THREE.Vector3;
 export const QUAL = [ // Low, Medium, High, Ultra(capture)
-  { name: 'Low', px: 960 * 540, msaa: 0, sm: 1024, shq: 0, tq: 0, grass: 26, bloom: 4, rays: 0, ao: 0, parts: .5 },
-  { name: 'Medium', px: 1280 * 720, msaa: 4, sm: 2048, shq: 1, tq: 0, grass: 48, bloom: 5, rays: 10, ao: 0, parts: .8 },
-  { name: 'High', px: 1920 * 1080, msaa: 4, sm: 2048, shq: 1, tq: 1, grass: 78, bloom: 6, rays: 14, ao: 1, parts: 1 },
-  { name: 'Ultra', px: 3840 * 2160, msaa: 4, sm: 4096, shq: 1, tq: 1, grass: 110, bloom: 6, rays: 24, ao: 1, parts: 1 }];
+  { name: 'Low', px: 960 * 540, msaa: 0, sm: 1024, shq: 0, tq: 0, grass: 40, bloom: 4, rays: 0, ao: 0, parts: .5 },
+  { name: 'Medium', px: 1280 * 720, msaa: 4, sm: 2048, shq: 1, tq: 0, grass: 90, bloom: 5, rays: 10, ao: 0, parts: .8 },
+  { name: 'High', px: 1920 * 1080, msaa: 4, sm: 2048, shq: 1, tq: 1, grass: 170, bloom: 6, rays: 14, ao: 1, parts: 1 },
+  { name: 'Ultra', px: 3840 * 2160, msaa: 4, sm: 4096, shq: 1, tq: 1, grass: 240, bloom: 6, rays: 24, ao: 1, parts: 1 }];
 const FSV = `precision highp float; in vec3 position; out vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 const fsm = (f, u, o = {}) => new THREE.RawShaderMaterial(Object.assign({ glslVersion: THREE.GLSL3, vertexShader: FSV, fragmentShader: 'precision highp float; precision highp sampler2D; precision highp sampler2DShadow; in vec2 vU; out vec4 oCol;\n' + f, uniforms: u, depthTest: false, depthWrite: false }, o));
 export class Engine {
