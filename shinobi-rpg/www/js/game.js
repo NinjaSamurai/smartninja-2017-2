@@ -398,6 +398,7 @@ function keepPrev() {
   k(G.pl); for (const e of G.ents) k(e); for (const c of G.party || []) k(c); for (const q of G.proj) k(q); for (const q of G.picks) k(q); for (const n of G.map.npcs) { n._ox = n.px; n._oy = n.py; }
 }
 function frame(now) {
+  if (R3.tick(now)) { requestAnimationFrame(frame); return; } // every second refresh where the screen is faster than the phone
   const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
   simAcc += dt; let steps = 0;
   try {
@@ -412,7 +413,7 @@ async function boot() {
   try { R3.init(); const q = Skin.load(); await R3.load(p => { bar.style.width = (p * 100).toFixed(1) + '%'; }); await q; }
   catch (e) { console.error(e); document.getElementById('ldmsg').textContent = 'This device could not start the 3D view (WebGL 2 is needed). ' + (e && e.message || e); return; }
   try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.flags) { if (d.flags.diff != null) setDiff(d.flags.diff); else if (d.flags.easy) setDiff(1); } } catch (e) {}
-  lastT = lastDraw = performance.now(); requestAnimationFrame(frame);
+  R3.setFps(OPT.fps || 0); lastT = lastDraw = performance.now(); requestAnimationFrame(frame);
   let auto = false; try { auto = sessionStorage.getItem('kagenuma_autoload') === '1'; sessionStorage.removeItem('kagenuma_autoload'); } catch (e) {}
   const hide = () => { box.classList.add('off'); setTimeout(() => box.remove(), 900); };
   Fade.a = 1; Fade.target = 1;

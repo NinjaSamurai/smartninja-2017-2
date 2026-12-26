@@ -1,7 +1,7 @@
 // glue between the game logic (pixels, tiles) and the 3D renderer (metres, 10 px = 1 m)
 import * as THREE from 'three';
 import { Engine, QUAL } from './engine.js'; import { loadPack } from './pack.js'; import { ENV, applyEnv } from './env.js'; import { U } from './glsl.js'; import { WU } from './world.js';
-import { Stage, LOOK } from './actors.js'; import { Props, Lights } from './props.js'; import { Parts3, SH, LEAF } from './fx.js'; import { Beast, Ravens } from './beasts.js'; import { installOverlay } from './overlay.js';
+import { Stage, LOOK } from './actors.js'; import { Props, Lights } from './props.js'; import { Parts3, SH, LEAF } from './fx.js'; import { Beast, Ravens } from './beasts.js'; import { installOverlay } from './overlay.js'; import { Pace } from './pace.js';
 const { sin, cos, abs, min, max, PI, hypot, atan2, exp, floor, sqrt } = Math; const K = .1, T = 1.6, V3 = THREE.Vector3;
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, LC = {}, lc = h => LC[h] || (LC[h] = lin(h)); const hash = (x, y) => { const s = sin(x * 127.1 + y * 311.7) * 43758.5453; return s - floor(s); }; const damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)); const wrapA = a => atan2(sin(a), cos(a));
 const yawOf = a => PI / 2 - a; const R0 = (a, b) => a + Math.random() * (b - a);
@@ -19,7 +19,7 @@ const S = window.R3 = { U,
   ravens(id) { if (this.rv) { this.rv.dispose(); this.rv = null; } const C = CROWS[id]; if (!C || !this.e.beasts) return; const L = []; C.forEach(([x, y, h, r, n], k) => { for (let i = 0; i < n; i++) { const R = r * (.8 + .22 * i), s = (k + i) % 2 ? 1 : -1; L.push({ x: x * 1.6, y: h + i * .9 + this.e.world.hAt(x * 1.6, y * 1.6), z: y * 1.6, r: R, w: s * 4.2 / R, p: k * 2.1 + i * (.55 + .2 * k), s: (k * 3 + i) % 5 / 5 }); } }); this.rv = new Ravens(this, L); },
   dropBeasts() { if (this.beasts) { for (const b of this.beasts.values()) b.dispose(); this.beasts.clear(); } },
   resetMap(id) { this.ps.clear(); this.lt.reset(); this.blots = []; this.dropBeasts(); this.env = ENV[id]; this.applyLens(); this.cells = null; this.snap = true; this.warmW = 6; this.mem = new WeakMap(); this.dying = []; },
-  setQuality(q, auto) { this.q = clamp(q, 0, 3); this.man = !auto; this.saveSettings(); if (!this.ready) return; const e = this.e; this.pr.dispose(); this.st.clear(); this.dropBeasts(); e.scale = 1; e.setQ(this.q); for (const k of ['Q', 'D']) e.fxs.remove(this.ps[k].o); this.pr = new Props(e); this.ps = Object.assign(new Parts3(e), { onDrop: this.ps.onDrop }); this.st = new Stage(e); this.beasts = null; if (this.cur) { applyEnv(this.env, e); this.applyLens(); } this.snap = true; },
+  setQuality(q, auto) { this.q = clamp(q, 0, 3); this.man = !auto; this.saveSettings(); if (!this.ready) return; const e = this.e; this.pr.dispose(); this.st.clear(); this.dropBeasts(); e.scale = 1; { const m = this.pace.mode; this.pace.reset(); this.pace.mode = m; this.pace.floor = [.6, .7, .72, .6][this.q]; } e.setQ(this.q); for (const k of ['Q', 'D']) e.fxs.remove(this.ps[k].o); this.pr = new Props(e); this.ps = Object.assign(new Parts3(e), { onDrop: this.ps.onDrop }); this.st = new Stage(e); this.beasts = null; if (this.cur) { applyEnv(this.env, e); this.applyLens(); } this.snap = true; },
   setLens(l) { this.lens = clamp(l, 0, 2); this.saveSettings(); this.applyLens(); },
   applyLens() { const e = this.env; if (!e || !this.e) return; const L = [{ b: .55, v: .5, g: 0, s: .5 }, { b: 1, v: 1, g: .45, s: .26 }, { b: 1.35, v: 1.2, g: 1, s: .3 }][this.lens], p = this.e.pp; p.bloom = e.bloom * L.b; p.vig = e.vig * L.v; p.grain = L.g; p.sharpen = L.s; },
   resize() { if (!this.ok) return; const w = innerWidth, h = innerHeight; if (this.e.r && (this.ready || this.prog > .5)) this.e.resize(w, h, window.devicePixelRatio || 1); },
@@ -215,9 +215,11 @@ S.render = function (dt0) {
   // grass bends away from bodies
   const B = U.uBend.value; let bi = 0; const bend = (a, r) => { if (bi < 6) B[bi++].set(ix(a) * K, iy(a) * K, r, 1); }; bend(G.pl, .85); for (const c of G.party || []) bend(c, .7); for (const x of G.ents) if (hypot(x.x - G.pl.x, x.y - G.pl.y) < 150) bend(x, .8 * (x.scale || 1)); while (bi < 6) B[bi++].set(0, 0, 1, 0);
   const pp = e.pp, low = P.hp < maxHP() * .25 && G.pl.state !== 'dead' ? .30 + .14 * sin(G.time * 4) : 0; pp.hurt = damp(pp.hurt, max(low, G.pl.flash > .5 ? (G.pl.flash - .5) * 1.6 : 0, G.pl.state === 'dead' ? .8 : 0), 10, dt); pp.sneak = damp(pp.sneak, G.pl.sneak ? 1 : 0, 5, dt); const pz = typeof PauseScreen !== 'undefined' && UI.stack.some(w => w instanceof PauseScreen && !w.closing) ? 1 : 0; pp.pause = damp(pp.pause, pz, 12, dt); if (pp.pause < .01) pp.pause = 0; U.uFlash.value = Flash.a > 0 ? Flash.a * .25 : 0;
-  e.render(dt); this.adapt(dt0);
+  e.render(dt);
 };
 S.weather = function (dt) { const k = Parts.kind; if (!k) return; this.ps.weather(k, this.f, dt, G.map.dark, this.camK.d); U.uWet.value = damp(U.uWet.value, k === 'rain' ? 1 : (this.env.wet || 0), .4, dt); if (k !== 'dust' && (G.map.id === 'grove' || G.map.id === 'pass')) this.ps.weather('mist', this.f, dt * .5, 0, this.camK.d); };
-// drop the internal resolution a notch when the device cannot hold the frame rate
-S.adapt = function (dt) { if (!this.auto) return; this.avg = this.avg == null ? dt : this.avg + (dt - this.avg) * .02; this.an = (this.an || 0) + 1; if (this.an < 150) return; if (this.avg > .0235 && this.e.scale > .62) { this.e.scale = max(.6, this.e.scale * .87); this.resize(); this.an = 0; this.avg = 1 / 60; this.snapCull = 1; } else if (this.avg > .031 && this.e.scale <= .62 && this.q > 0 && !this.man && G.mode === 'map' && !G.inFight && !G.busy && !UI.stack.length) { this.an = -300; this.avg = 1 / 60; this.setQuality(this.q - 1, true); } }; // still too slow at the smallest size: one quality step down, unless the player chose the level
+// one quality step down when even the smallest picture is too slow, unless the player chose the level
+S.pace = new Pace({ scale: v => { if (!S.auto || !S.ready) return; S.e.scale = v; S.resize(); }, slower: () => { if (S.auto && !S.man && S.q > 0 && S.live()) S.setQuality(S.q - 1, true); } });
+S.live = () => S.ready && G.mode === 'map' && !G.busy && !UI.stack.length && !(Fade.a > 0);
+S.tick = now => S.pace.tick(now, S.live()); S.setFps = m => { S.pace.mode = m; S.pace.reset(); if (S.e) { S.e.scale = 1; S.resize(); } try { if (window.KGHost) window.KGHost.setHz(m === 1 ? 60 : 0); } catch (e) { /* not in the app */ } };
 installOverlay(S);

@@ -3,11 +3,11 @@
 let VW = 480; const VH = 270, TS = 16;
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
-let SCALE = 1, OX = 0, OY = 0;
+let SCALE = 1, OX = 0, OY = 0, UIR = 1;
 
 function resize() {
-  const d = window.devicePixelRatio || 1;
   const w = window.innerWidth, h = window.innerHeight;
+  const d = UIR = Math.min(window.devicePixelRatio || 1, Math.max(1, 1260 / h)); // the interface needs no more than 1260 lines
   cv.width = Math.round(w * d); cv.height = Math.round(h * d);
   cv.style.width = w + 'px'; cv.style.height = h + 'px';
   VW = clamp(Math.round(VH * w / h), 400, 640);
@@ -28,7 +28,7 @@ const R = {
   chance: p => Math.random() < p,
 };
 /* ----- player options (accessibility, touch) ----- */
-const OPT = Object.assign({ text: 0, flash: 0, tsize: 1, topac: 1 }, (() => { try { return JSON.parse(localStorage.getItem('kagenuma_opt') || '{}') || {}; } catch (e) { return {}; } })());
+const OPT = Object.assign({ text: 0, flash: 0, tsize: 1, topac: 1, fps: 0 }, (() => { try { return JSON.parse(localStorage.getItem('kagenuma_opt') || '{}') || {}; } catch (e) { return {}; } })());
 const saveOpt = () => { try { localStorage.setItem('kagenuma_opt', JSON.stringify(OPT)); } catch (e) {} if (typeof applyTouchOpt === 'function') applyTouchOpt(); };
 // difficulty: 0 Story, 1 Easy, 2 Normal, 3 Hard (older saves only knew "easy")
 const DIFF_NAMES = ['Story', 'Easy', 'Normal', 'Hard'];

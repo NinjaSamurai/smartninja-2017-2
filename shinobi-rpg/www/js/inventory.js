@@ -492,6 +492,7 @@ class PauseScreen extends Widget {
       { id: 'blood', label: 'Blood', val: G.flags.noBlood ? 'Off' : 'On' },
     ];
     r.push({ id: 'qual', label: 'Graphics quality', val: QUALN[R3.q] + (R3.auto ? ' (auto)' : '') });
+    r.push({ id: 'fps', label: 'Frame rate', val: ['Auto', 'Steady 60', 'Highest'][OPT.fps || 0] });
     r.push({ id: 'lens', label: 'Lens effects', val: ['Clean', 'Soft', 'Cinematic'][R3.lens == null ? 1 : R3.lens] });
     r.push({ id: 'shake', label: 'Screen shake', val: Shake.off_ ? 'Off' : 'On' });
     if (Input.touch) { r.push({ id: 'tsize', label: 'Touch controls size', val: ['Small', 'Medium', 'Large'][OPT.tsize] }); r.push({ id: 'topac', label: 'Touch controls opacity', val: ['Faint', 'Normal', 'Solid'][OPT.topac] }); }
@@ -515,7 +516,7 @@ class PauseScreen extends Widget {
     else if (row.id === 'lens') { R3.setLens(clamp((R3.lens == null ? 1 : R3.lens) + d, 0, 2)); Snd.sfx('cursor'); }
     else if (row.id === 'diff') { setDiff(clamp(diffLv() + d, 0, 3)); Snd.sfx('cursor'); this.say(DIFF_TIPS[diffLv()]); }
     else if (row.id === 'tsize' || row.id === 'topac') { OPT[row.id] = clamp(OPT[row.id] + d, 0, 2); saveOpt(); Snd.sfx('cursor'); }
-    else if (['blood', 'shake', 'text', 'flash'].includes(row.id)) this.sysAct(row);
+    else if (['blood', 'shake', 'text', 'flash', 'fps'].includes(row.id)) this.sysAct(row);
   }
   sysAct(row) {
     switch (row.id) {
@@ -528,6 +529,7 @@ class PauseScreen extends Widget {
       case 'text': OPT.text = OPT.text ? 0 : 1; saveOpt(); Snd.sfx('cursor'); this.say(OPT.text ? 'Dialogue and narration use larger text.' : 'Dialogue text at normal size.'); break;
       case 'flash': OPT.flash = OPT.flash ? 0 : 1; saveOpt(); Snd.sfx('cursor'); this.say(OPT.flash ? 'Bright full-screen flashes are toned down.' : 'Full flashes restored.'); break;
       case 'diff': setDiff(diffLv() + 1); Snd.sfx('cursor'); this.say(DIFF_TIPS[diffLv()]); break;
+      case 'fps': OPT.fps = ((OPT.fps || 0) + 1) % 3; saveOpt(); R3.setFps(OPT.fps); Snd.sfx('cursor'); this.say(['Auto: as fast as the screen, or a steady 60 when that looks smoother.', 'Steady 60: even pace, cooler phone, longer battery.', 'Highest: every refresh of the screen, the picture may lose some sharpness.'][OPT.fps]); break;
       case 'lens': R3.setLens(((R3.lens == null ? 1 : R3.lens) + 1) % 3); Snd.sfx('cursor'); this.say(['Clean: crisp image, no blur or grain.', 'Soft: gentle bloom and depth of field.', 'Cinematic: full bloom, tilt-shift and grain.'][R3.lens]); break;
       case 'tsize': case 'topac': OPT[row.id] = (OPT[row.id] + 1) % 3; saveOpt(); Snd.sfx('cursor'); break;
       case 'shake': Shake.off_ = !Shake.off_; try { localStorage.setItem('kagenuma_shake', Shake.off_ ? '0' : '1'); } catch (e) {} Snd.sfx('cursor'); break;
@@ -649,6 +651,6 @@ async function openMenu(tab) { await UI.push(new PauseScreen(tab)); }
 
 cv.addEventListener('pointerdown', e => {
   const top = UI.top(); if (!(top instanceof PauseScreen)) return;
-  const d = window.devicePixelRatio || 1, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
+  const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
   top.tap(lx, ly);
 });

@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -56,6 +58,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        web.addJavascriptInterface(new Host(), "KGHost");
         web.setWebViewClient(new Assets());
         web.setWebChromeClient(new WebChromeClient());
         web.setVerticalScrollBarEnabled(false);
@@ -63,6 +66,34 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideSystemUi();
         web.loadUrl(ORIGIN + "index.html");
+    }
+
+    /** The one thing the page may ask of the phone: how often the screen refreshes. 0 = as often as it can. */
+    private final class Host {
+        @JavascriptInterface
+        public void setHz(final int hz) {
+            runOnUiThread(new Runnable() { @Override public void run() { refreshRate(hz); } });
+        }
+    }
+
+    /** Asks for a fixed refresh rate at the current resolution, so that the system does not switch rates while a finger is down or up. */
+    private void refreshRate(int hz) {
+        try {
+            Display d = getWindowManager().getDefaultDisplay();
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            if (Build.VERSION.SDK_INT >= 23) {
+                Display.Mode now = d.getMode(), best = now;
+                for (Display.Mode m : d.getSupportedModes()) {
+                    if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) continue;
+                    float r = m.getRefreshRate(), b = best.getRefreshRate();
+                    if (hz > 0 ? Math.abs(r - hz) < Math.abs(b - hz) : r > b && r < 125f) best = m;
+                }
+                lp.preferredDisplayModeId = best.getModeId();
+            } else if (hz > 0) {
+                lp.preferredRefreshRate = hz;
+            }
+            getWindow().setAttributes(lp);
+        } catch (RuntimeException ignored) { }
     }
 
     /** Serves assets/www to the page. */

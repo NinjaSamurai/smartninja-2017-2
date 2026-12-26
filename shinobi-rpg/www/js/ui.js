@@ -327,13 +327,13 @@ class TechWheel extends Widget {
 }
 cv.addEventListener('pointerdown', e => {
   const top = UI.top(); if (!(top instanceof TechWheel)) return;
-  const d = window.devicePixelRatio || 1, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
+  const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
   top.tap(lx, ly);
 });
 // a tap turns the page, or picks the line under the finger
 cv.addEventListener('pointerdown', e => {
   const top = UI.top(); if (!top || top.passive || top instanceof TechWheel || top instanceof PauseScreen) return;
-  const d = window.devicePixelRatio || 1, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE, hit = a => { Input.pr[a] = true; };
+  const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE, hit = a => { Input.pr[a] = true; };
   if (top instanceof ListMenu) {
     const r = Math.floor((ly - top.y - 7 - (top.o.title ? 18 : 0)) / top.lh), i = top.scroll + r;
     if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) { if (top.i !== i) { top.i = i; Snd.sfx('cursor'); if (top.o.onMove) top.o.onMove(i); } hit('ok'); }
