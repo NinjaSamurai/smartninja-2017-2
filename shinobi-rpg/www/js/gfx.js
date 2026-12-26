@@ -854,25 +854,6 @@ function rrect(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
-/* lacquered window: rounded indigo gradient, gold hairline, soft drop shadow */
-function drawWin(x, y, w, h, alpha) {
-  const a = alpha == null ? 0.94 : alpha;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,' + (0.5 * a) + ')'; ctx.shadowBlur = 4 * SCALE; ctx.shadowOffsetY = 1.2 * SCALE;
-  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(30,33,66,' + a + ')'); g.addColorStop(0.6, 'rgba(15,16,36,' + a + ')'); g.addColorStop(1, 'rgba(9,9,22,' + a + ')');
-  rrect(x, y, w, h, Math.min(4, h / 4)); ctx.fillStyle = g; ctx.fill();
-  ctx.restore();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(216,196,138,' + Math.min(1, a + 0.1) + ')'; rrect(x + 1.5, y + 1.5, w - 3, h - 3, Math.min(3, h / 5)); ctx.stroke();
-  if (h > 16) { ctx.strokeStyle = 'rgba(216,196,138,' + 0.2 * a + ')'; rrect(x + 3.5, y + 3.5, w - 7, h - 7, 2); ctx.stroke(); }
-}
-function text(s, x, y, o = {}) {
-  ctx.font = font(o.size || 11, o.bold, o.italic);
-  ctx.textAlign = o.align || 'left'; ctx.textBaseline = 'top';
-  if (o.shadow !== false) { ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.fillText(s, x + 0.8, y + 0.8); }
-  ctx.fillStyle = o.color || '#ece4d0';
-  ctx.fillText(s, x, y);
-  ctx.textAlign = 'left';
-}
 function wrap(s, maxW, size, bold, italic) {
   ctx.font = font(size || 11, bold, italic);
   const out = [];
@@ -882,64 +863,4 @@ function wrap(s, maxW, size, bold, italic) {
     out.push(line);
   }
   return out;
-}
-function bar(x, y, w, h, v, max, col, bg) {
-  ctx.fillStyle = bg || '#1a1414'; ctx.fillRect(x, y, w, h);
-  const fw = Math.max(0, Math.round(w * clamp(v / max, 0, 1)));
-  ctx.fillStyle = col; ctx.fillRect(x, y, fw, h);
-  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, y, fw, 1);
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, y + h - 1, fw, 1);
-}
-
-/* ----- item icons (16x16) ----- */
-const ICONC = {};
-function itemIcon(id) {
-  if (ICONC[id]) return ICONC[id];
-  const it = ITEMS[id] || {}, g = new PG(16, 16), pal = [];
-  const C = (i, h, flat) => (pal[i] = flat ? flatM(h) : ramp(h));
-  const t = it.type;
-  if (t === 'weapon') {
-    C(1, it.bl || '#e0e4ea', true); C(2, it.bd || '#7a8494', true); C(3, it.tsuba || '#c8a040', true); C(4, '#3c3650');
-    if (it.wt === 'kama') { C(5, '#7a5232'); C(6, '#8a8a92', true); g.line(3, 13, 9, 7, 5); g.line(9, 7, 13, 5, 1); g.line(13, 5, 14, 8, 2); for (let i = 0; i < 4; i++) g.set(2 - (i % 2), 14 - i * 0 + (i > 1 ? 1 : 0), 6); g.set(1, 15, 6); g.set(3, 14, 6); }
-    else {
-      const L = Math.min(12, (it.len || 11)); g.line(2, 14, 4, 12, 4); g.line(3, 14, 5, 12, 4); g.set(5, 11, 3); g.set(4, 11, 3); g.set(6, 12, 3);
-      if (it.wt === 'kat') { g.line(6, 10, 10, 5, 2); g.line(10, 5, 14, 2, 2); g.line(6, 9, 10, 4, 1); g.line(10, 4, 13, 1, 1); }
-      else { g.line(6, 10, 4 + L, 12 - L, 2); g.line(6, 9, 4 + L - 1, 12 - L - 1, 1); }
-    }
-  } else if (t === 'armor') {
-    const col = { travel_garb: '#a08a62', shozoku: '#3a4060', kusari: '#8a8e98', domaru: '#8a2a2a', nightsilk: '#4a2a48' }[id] || '#666';
-    C(1, col); C(2, shade(col, -0.35)); g.rect(4, 3, 8, 10, 1); g.rect(1, 3, 3, 6, 1); g.rect(12, 3, 3, 6, 1); g.line(6, 3, 8, 6, 2); g.line(10, 3, 8, 6, 2); g.rect(4, 9, 8, 1, 2);
-    if (id === 'kusari' || id === 'domaru') for (let y = 4; y < 13; y += 2) for (let x = 5; x < 12; x += 2) g.set(x, y, 2);
-  } else if (t === 'charm') {
-    if (id === 'prayer_beads' || id === 'monk_beads') { C(1, id === 'monk_beads' ? '#c8d8f0' : '#8a5a3a'); C(2, '#c03030'); for (let a = 0; a < 12; a++) g.ell(8 + Math.cos(a / 12 * 6.28) * 5, 7 + Math.sin(a / 12 * 6.28) * 5, 1.3, 1.3, 1); g.rect(7, 12, 2, 3, 2); }
-    else if (id === 'kota_charm') { C(1, '#d8b040'); C(2, '#5a3a10', true); g.ell(8, 9, 5, 5, 1); g.rect(7, 2, 2, 3, 1); g.rect(5, 10, 6, 1, 2); }
-    else if (id === 'fang_charm' || id === 'tigertooth') { C(1, '#f0e8d8'); C(2, '#5a3a2a'); g.line(3, 3, 13, 3, 2); g.tri(5, 4, 8, 4, 6, 12, 1); g.tri(9, 4, 12, 4, 10, 10, 1); }
-    else if (id === 'ox_charm') { C(1, '#e8dcc0'); C(2, '#7a5a3a'); g.rect(4, 6, 8, 3, 1); g.ell(4, 5, 2, 2, 1); g.ell(4, 10, 2, 2, 1); g.ell(12, 5, 2, 2, 1); g.ell(12, 10, 2, 2, 1); g.line(2, 14, 14, 14, 2); }
-    else if (id === 'shuko') { C(1, '#7a7a84'); C(2, '#3a2a1a'); g.rect(3, 6, 10, 6, 2); for (const x of [4, 7, 10, 12]) g.line(x, 6, x, 2, 1); }
-    else { C(1, '#c03038'); C(2, '#e0c060'); g.rect(4, 4, 8, 10, 1); g.rect(4, 4, 8, 2, 2); g.rect(7, 1, 2, 3, 2); g.rect(6, 8, 4, 3, 2); }
-  } else if (t === 'use' || t === 'tool' || t === 'battle') {
-    switch (id) {
-      case 'onigiri': C(1, '#f4f0e6'); C(2, '#1e2a1e'); g.tri(8, 2, 2, 13, 14, 13, 1); g.rect(5, 9, 6, 4, 2); break;
-      case 'salve': C(1, '#9a6a40'); C(2, '#5a9a4a'); g.ell(8, 10, 5, 4.5, 1); g.rect(5, 3, 6, 3, 2); break;
-      case 'hyorogan': C(1, '#c8a060'); for (const [x, y] of [[5, 6], [10, 6], [7, 10], [11, 11], [4, 11]]) g.ell(x, y, 2, 2, 1); break;
-      case 'tonic': C(1, '#c8e0f0'); C(2, '#c04040'); C(3, '#8a5a30'); g.rect(5, 6, 6, 8, 1); g.rect(7, 3, 2, 3, 1); g.rect(7, 1, 2, 2, 3); g.rect(5, 9, 6, 3, 2); break;
-      case 'gedoku': C(1, '#2a2a2a'); C(2, '#f0e8d0'); g.rect(3, 4, 10, 9, 2); for (const [x, y] of [[6, 7], [10, 8], [8, 10]]) g.ell(x, y, 1.6, 1.6, 1); break;
-      case 'eyewash': C(1, '#9ac8e8'); C(2, '#8a6a40'); g.rect(4, 6, 8, 8, 2); g.rect(5, 6, 6, 3, 1); break;
-      case 'horoku': C(1, '#9a5a32'); C(2, '#f0c040', true); C(3, '#3a2a1a'); g.ell(8, 10, 5.5, 5, 1); g.line(8, 5, 10, 2, 3); g.set(11, 1, 2); break;
-      case 'makibishi': C(1, '#5a5a64'); for (const [x, y] of [[4, 5], [11, 6], [7, 11], [12, 12]]) { g.line(x - 2, y, x + 2, y, 1); g.line(x, y - 2, x, y + 2, 1); } break;
-      case 'smokeball': C(1, '#8a8a94'); C(2, '#d0d0d8'); g.ell(8, 9, 5, 5, 1); g.ell(6, 7, 1.5, 1.5, 2); g.rect(7, 2, 2, 3, 1); break;
-      default: C(1, '#a0a0a0'); g.ell(8, 8, 5, 5, 1);
-    }
-  } else {
-    switch (id) {
-      case 'camellia': C(1, '#d02838'); C(2, '#f0d040', true); C(3, '#2a6a2a'); g.ell(8, 7, 5, 5, 1); g.ell(8, 7, 1.6, 1.6, 2); g.rect(7, 12, 2, 3, 3); break;
-      case 'hairpin': C(1, '#c02838'); C(2, '#2a1a10'); g.line(3, 14, 11, 4, 2); g.ell(11, 4, 3, 3, 1); break;
-      case 'war_fan': C(1, '#4a4a54'); C(2, '#c03030'); g.tri(8, 14, 1, 4, 15, 4, 1); g.ell(8, 7, 2, 2, 2); break;
-      case 'iron_sand': C(1, '#ece4d0'); C(2, '#222', true); g.rect(3, 4, 10, 9, 1); g.rect(7, 2, 2, 3, 1); for (let i = 0; i < 8; i++) g.set(4 + (i * 3) % 8, 6 + (i * 5) % 6, 2); break;
-      case 'permit': C(1, '#ece4d0'); C(2, '#c02020', true); g.rect(3, 2, 10, 12, 1); g.rect(9, 10, 3, 3, 2); break;
-      case 'lost_charm': C(1, '#b08050'); C(2, '#3a2a1a'); g.rect(5, 3, 6, 10, 1); g.rect(7, 1, 2, 2, 2); break;
-      default: C(1, '#e8dcc0'); C(2, '#8a5a30'); g.rect(2, 5, 12, 6, 1); g.rect(1, 4, 2, 8, 2); g.rect(13, 4, 2, 8, 2);
-    }
-  }
-  return (ICONC[id] = renderPG(g, pal, '#120c14'));
 }

@@ -273,6 +273,7 @@ const Snd = {
       case 'buzz': this.tone(140, 0.14, { type: 'square', v: 0.045, lp: 900 }); break;
       case 'menuOpen': this.noise(0.05, { f: 1800, ft: 'bandpass', q: 2, v: 0.12 }); [392, 523, 659, 784].forEach((f, i) => this.pluck(f, T + 0.03 + i * 0.035, F, 0.1)); break;
       case 'menuClose': this.noise(0.05, { f: 1400, ft: 'bandpass', q: 2, v: 0.1 }); [784, 523].forEach((f, i) => this.pluck(f, T + i * 0.04, F, 0.09)); break;
+      case 'page': this.noise(0.16, { f: 2200, fTo: 5200, ft: 'bandpass', q: .8, v: 0.10 }); this.noise(0.10, { f: 4200, fTo: 1800, ft: 'bandpass', q: 1, v: 0.07, t: T + 0.13 }); break;
       case 'tab': this.noise(0.09, { f: 2500, fTo: 5000, ft: 'bandpass', q: 1.5, v: 0.07 }); this.tone(880, 0.04, { type: 'triangle', v: 0.03 }); break;
       case 'equip': this.noise(0.12, { f: 3500, fTo: 1500, ft: 'bandpass', q: 3, v: 0.12 }); this.tone(2400, 0.08, { type: 'triangle', v: 0.05, t: T + 0.1 }); this.tone(170, 0.08, { v: 0.12, t: T + 0.1, slide: 0.7 }); break;
       case 'train': this.taiko(T, F, 0.6, true); [523, 784].forEach((f, i) => this.pluck(f, T + 0.06 + i * 0.06, F, 0.16)); break;

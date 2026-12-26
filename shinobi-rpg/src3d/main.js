@@ -6,7 +6,7 @@ const { sin, cos, abs, min, max, PI, hypot, atan2, exp, floor, sqrt } = Math; co
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, LC = {}, lc = h => LC[h] || (LC[h] = lin(h)); const hash = (x, y) => { const s = sin(x * 127.1 + y * 311.7) * 43758.5453; return s - floor(s); }; const damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)); const wrapA = a => atan2(sin(a), cos(a));
 const yawOf = a => PI / 2 - a; const R0 = (a, b) => a + Math.random() * (b - a);
 const DYN = 'CUXOVKL_t'; const KEY = 'kagenuma_g3';
-const S = window.R3 = {
+const S = window.R3 = { U,
   T: 1, ok: false, active: false, want3d: true, q: 2, lens: 1, ready: false, time: 0, prog: 0, cur: null, camK: { d: 25, p: 48, y: 0, fov: 28, fy: .9 }, ov: null,
   loadSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* storage off */ } const touch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0; this.q = s.q != null ? s.q : touch ? 1 : 2; this.lens = s.lens != null ? s.lens : 1; this.auto = s.auto !== false; },
   saveSettings() { try { localStorage.setItem(KEY, JSON.stringify({ q: this.q, lens: this.lens, auto: this.auto })); } catch (e) { /* storage off */ } },
@@ -16,7 +16,7 @@ const S = window.R3 = {
   // called (and awaited) by loadMap while the screen is black
   async prepare(id) { if (!this.ready) return; const pk = await this.loadPackFor(id); if (this.cur === id && this.e.world.pk === pk) { this.resetMap(id); return; } for (const k in this.packs) if (k !== id) delete this.packs[k]; const e = this.e; this.st.clear(); applyEnv(ENV[id], e); e.world.build(pk); applyEnv(ENV[id], e); this.cur = id; this.pk = pk; this.resetMap(id); },
   resetMap(id) { this.ps.clear(); this.lt.reset(); this.blots = []; this.beasts && this.beasts.clear(); this.env = ENV[id]; this.applyLens(); this.cells = null; this.snap = true; this.warmW = 6; this.mem = new WeakMap(); this.dying = []; },
-  setQuality(q) { this.q = clamp(q, 0, 2); this.saveSettings(); if (!this.ready) return; const e = this.e; this.pr.dispose(); this.st.clear(); this.beasts && this.beasts.clear(); e.scale = 1; e.setQ(this.q); for (const k of ['Q', 'D']) e.fxs.remove(this.ps[k].o); this.pr = new Props(e); this.ps = Object.assign(new Parts3(e), { onDrop: this.ps.onDrop }); this.st = new Stage(e); this.beasts = null; if (this.cur) { applyEnv(this.env, e); this.applyLens(); } this.snap = true; },
+  setQuality(q) { this.q = clamp(q, 0, 3); this.saveSettings(); if (!this.ready) return; const e = this.e; this.pr.dispose(); this.st.clear(); this.beasts && this.beasts.clear(); e.scale = 1; e.setQ(this.q); for (const k of ['Q', 'D']) e.fxs.remove(this.ps[k].o); this.pr = new Props(e); this.ps = Object.assign(new Parts3(e), { onDrop: this.ps.onDrop }); this.st = new Stage(e); this.beasts = null; if (this.cur) { applyEnv(this.env, e); this.applyLens(); } this.snap = true; },
   setLens(l) { this.lens = clamp(l, 0, 2); this.saveSettings(); this.applyLens(); },
   applyLens() { const e = this.env; if (!e || !this.e) return; const L = [{ b: .55, v: .5, g: 0, s: .5 }, { b: 1, v: 1, g: .45, s: .35 }, { b: 1.35, v: 1.2, g: 1, s: .3 }][this.lens], p = this.e.pp; p.bloom = e.bloom * L.b; p.vig = e.vig * L.v; p.grain = L.g; p.sharpen = L.s; },
   resize() { if (!this.ok) return; const w = innerWidth, h = innerHeight; if (this.e.r && (this.ready || this.prog > .5)) this.e.resize(w, h, window.devicePixelRatio || 1); },

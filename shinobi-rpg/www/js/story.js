@@ -44,20 +44,23 @@ function journalNotes() {
   return n;
 }
 async function readDoc(id) {
-  if (id === 'letter') {
-    await say(`"Ren. If you are reading this, I was right to send you to Ōmi — and I am sorry for the lie. There was no letter worth carrying. There was only you, and I needed you far away."`);
-    await say(`"Years ago a boy from Kōka came to our gate. Twelve years old, sharp as a new blade, carrying a letter in a hand I had not seen in twelve years. His name was Kuroda Gensai."`);
-    await say(`"I took him in. I taught him everything I am, except the one thing he came for. He has wanted it ever since. Now he serves Oda and flies a three-legged crow."`);
-    await say(`"If he comes, it will not be for gold or scrolls. It will be for what I love — because I never gave him what he was owed. Protect Sota. Protect Yuki. Protect each other."`);
-    await say(`"A camellia falls whole, never petal by petal. — Isshin"`);
-  } else if (id === 'camellia') {
+  if (id === 'letter') await letter([
+    `Ren. If you are reading this, I was right to send you to Ōmi — and I am sorry for the lie. There was no letter worth carrying. There was only you, and I needed you far away.`,
+    `Years ago a boy from Kōka came to our gate. Twelve years old, sharp as a new blade, carrying a letter in a hand I had not seen in twelve years. His name was Kuroda Gensai.`,
+    `I took him in. I taught him everything I am, except the one thing he came for. He has wanted it ever since. Now he serves Oda and flies a three-legged crow.`,
+    `If he comes, it will not be for gold or scrolls. It will be for what I love — because I never gave him what he was owed. Protect Sota. Protect Yuki. Protect each other.`,
+    `A camellia falls whole, never petal by petal. — Isshin`,
+  ], { seal: '影' });
+  else if (id === 'camellia') {
     await say('The strip of paper is written in a hurried, slanting hand:');
-    await say(`"The head on the gate is not his. Trust nothing the crows show you — and no one the crows have touched."`);
+    await letter([`The head on the gate is not his. Trust nothing the crows show you — and no one the crows have touched.`]);
     await say('Unsigned. The brushwork rushes the long strokes, the way someone you used to know always did.');
   } else if (id === 'orders') {
-    await say(`"Hanzaki — Move the boy to Karasu-jō at once. He takes the poppy well. In a month he will answer to the name I give him."`);
-    await say(`"Display the decoy's head. Let Iga believe the Kagenuma line is finished. If the eldest comes, do not kill him. Bring him to me. I want to see our father's face when he understands."`);
-    await say(`"And find the girl. She was seen near Akame. She must not reach the boy before I do. — G."`);
+    await letter([
+      `Hanzaki — Move the boy to Karasu-jō at once. He takes the poppy well. In a month he will answer to the name I give him.`,
+      `Display the decoy's head. Let Iga believe the Kagenuma line is finished. If the eldest comes, do not kill him. Bring him to me. I want to see our father's face when he understands.`,
+      `And find the girl. She was seen near Akame. She must not reach the boy before I do. — G.`,
+    ], { seal: '烏' });
     await think('"Our father"...?');
   }
 }

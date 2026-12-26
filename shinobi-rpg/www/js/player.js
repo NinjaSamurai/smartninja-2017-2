@@ -248,30 +248,29 @@ function throwShuriken(p) {
   G.proj.push({ x: p.x + dx * 6, y: p.y - 9 + dy * 4, vx: dx * 270, vy: dy * 270, owner: 'player', kind: 'star', mult: 0.6, life: 0.9, t: 0 });
   p.state = 'attack'; p.t = 0.12; p.combo = 1; p.swung = true; p.tileHit = true; p.thr = true; p.aimT = null; p.hits = new Set(); p.queued = false;
 }
-function tryInteract() {
-  const p = G.pl, a = fv(p), b = DV[p.dir];
+const GENERIC_LOOK = { g: 'A weathered gravestone. The name has worn away.', l: 'A stone lantern. A candle flickers inside.', t: 'A brazier of burning pine. The heat stings your face.', W: 'The waterfall roars. Cold spray beads on your skin.', I: 'A vermilion torii gate, marking sacred ground.' };
+/* what A would do here: { label, x, y, h, go }. Used by the button and by the on-screen prompt. */
+function interactTarget() {
+  const p = G.pl; if (!G.map || !p) return null; const a = fv(p), b = DV[p.dir];
   // people first: anyone within arm's reach in front of you
   let n = null, nd = 27; for (const q of G.map.npcs || []) if (visibleNpc(q)) { const ex = q.px - p.x, ey = q.py - p.y, d = Math.hypot(ex, ey); if (d < nd && (d < 9 || (ex * a[0] + ey * a[1]) / d > 0.4)) { n = q; nd = d; } }
-  if (n && n.talk) { face(p, n.px - p.x, n.py - p.y); faceTo(n); run(n.talk); return true; }
-  if (interactAt(p, a)) return true;
-  return a[0] !== b[0] || a[1] !== b[1] ? interactAt(p, b) : false;
+  if (n && n.talk) return { label: n.pose === 'dead' || n.spr === 'dead' ? 'Look' : n.spr === 'kuro' || n.spr === 'dog' ? 'Pet' : 'Talk', x: n.px, y: n.py, h: n.spr === 'child' ? 1.15 : n.pose === 'dead' ? .4 : n.pose || n.spr === 'kuro' || n.spr === 'dog' ? 1 : 1.62, go() { face(p, n.px - p.x, n.py - p.y); faceTo(n); run(n.talk); } };
+  return interactAt(p, a) || (a[0] !== b[0] || a[1] !== b[1] ? interactAt(p, b) : null);
 }
+function tryInteract() { const q = interactTarget(); if (q) q.go(); return !!q; }
 function interactAt(p, [dx, dy]) {
-  const qx = p.x + dx * 13, qy = p.y - 4 + dy * 12;
-  const tx = Math.floor(qx / 16), ty = Math.floor(qy / 16);
+  const qx = p.x + dx * 13, qy = p.y - 4 + dy * 12, tx = Math.floor(qx / 16), ty = Math.floor(qy / 16), R = (label, h, go) => ({ label, x: tx * 16 + 8, y: ty * 16 + 10, h, go });
   const dig = (G.map.digs || []).find(d => d[0] === tx && d[1] === ty && !G.flags['dig_' + G.mapId + '_' + tx + '_' + ty]);
-  if (dig && G.digFound && G.digFound === dig) { run(() => digUp(dig)); return true; }
-  const ev = eventsAt(tx, ty, 'touch')[0] || eventsAt(tx, ty, 'door')[0];
-  if (ev) { run(ev.run); return true; }
-  const ch = tileAt(tx, ty);
-  const chest = G.map.chests[tx + ',' + ty];
-  if (ch === 'C' && chest) { run(() => openChest(tx, ty, chest)); return true; }
-  if (ch === 'j') { run(shrine); return true; }
-  if (ch === 'L') { lanternTouch(tx, ty); return true; }
-  if (G.map.touchTiles && G.map.touchTiles[ch]) { run(G.map.touchTiles[ch]); return true; }
-  const generic = { g: 'A weathered gravestone. The name has worn away.', l: 'A stone lantern. A candle flickers inside.', t: 'A brazier of burning pine. The heat stings your face.', W: 'The waterfall roars. Cold spray beads on your skin.', I: 'A vermilion torii gate, marking sacred ground.' };
-  if (generic[ch]) { run(() => say(generic[ch])); return true; }
-  return false;
+  if (dig && G.digFound && G.digFound === dig) return R('Dig', .3, () => run(() => digUp(dig)));
+  const door = eventsAt(tx, ty, 'door')[0], ev = eventsAt(tx, ty, 'touch')[0] || door;
+  if (ev) return R(ev.label || (ev === door ? 'Enter' : 'Examine'), ev === door ? 1.5 : 1, () => run(ev.run));
+  const ch = tileAt(tx, ty), chest = G.map.chests[tx + ',' + ty];
+  if (ch === 'C' && chest) return R('Open', .75, () => run(() => openChest(tx, ty, chest)));
+  if (ch === 'j') return R('Pray', 1.05, () => run(shrine));
+  if (ch === 'L') return R('Light', 1.2, () => lanternTouch(tx, ty));
+  if (G.map.touchTiles && G.map.touchTiles[ch]) return R('Examine', 1.1, () => run(G.map.touchTiles[ch]));
+  if (GENERIC_LOOK[ch]) return R('Look', 1.1, () => run(() => say(GENERIC_LOOK[ch])));
+  return null;
 }
 function pushInto(p, dt, qx, qy) {
   const [dx, dy] = DV[p.dir];

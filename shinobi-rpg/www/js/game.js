@@ -238,55 +238,59 @@ function drawMap2D() {
   ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
 }
 function drawMapUI() {
+  if (UI.stack.some(w => w instanceof PauseScreen || w instanceof Letter || w instanceof GoldPanel || w instanceof ChapterCard || w instanceof TechWheel)) return;
   if (!G.busy || G.inFight) drawHUD();
-  if (G.banner && G.banner.t < 3) {
-    const a = clamp(Math.min(G.banner.t * 2, (3 - G.banner.t) * 2), 0, 1);
-    ctx.globalAlpha = a; ctx.font = font(12, true);
-    const w = ctx.measureText(G.banner.s).width + 40;
-    ctx.fillStyle = 'rgba(8,8,14,.75)'; ctx.fillRect(VW / 2 - w / 2, 46, w, 24);
-    ctx.fillStyle = '#9a2a2a'; ctx.fillRect(VW / 2 - w / 2, 46, w, 1); ctx.fillRect(VW / 2 - w / 2, 69, w, 1);
-    text(G.banner.s, VW / 2, 51, { size: 12, bold: true, align: 'center', color: '#efe2c0' });
-    ctx.globalAlpha = 1;
+  const B = G.banner; if (B && B.t < 3.4) {
+    // the name of a place, written across the top
+    const a = clamp(Math.min(B.t * 2, (3.4 - B.t) * 1.8), 0, 1), parts = B.s.split(' — '), main = parts[parts.length - 1], pre = parts.length > 1 ? parts[0] : ''; ctx.save(); ctx.globalAlpha = a;
+    ctx.font = font(20, 0, 0, 'm'); const w = ctx.measureText(main).width + main.length * .8; inkStroke('stroke', VW / 2 - w / 2 - 50, 33, w + 130, 44, INK, .80, .1 + B.t * 1.9);
+    if (pre) text(pre, VW / 2, 33, { size: 9.5, fam: 'm', align: 'center', color: '#c9b183', ls: 1.5 }); text(main, VW / 2, 43, { size: 20, fam: 'm', align: 'center', color: '#f4ead2', ls: .8 }); ctx.restore();
   }
   bannerMsgs.forEach((b, i) => {
-    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1);
-    ctx.globalAlpha = a;
-    text(b.s, VW / 2, 80 + i * 16 - Math.min(b.t, 0.25) * 8, { size: 12, bold: true, align: 'center', color: b.col || '#f0e2b0' });
-    ctx.globalAlpha = 1;
+    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.font = font(12.5, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = 84 + i * 21;
+    inkStroke('stroke', VW / 2 - w / 2 - 24, y - 5, w + 66, 25, INK, .74, .2 + b.t * 5); text(b.s, VW / 2, y, { size: 12.5, fam: 'm', align: 'center', color: b.col || '#f0e2b0' }); ctx.restore();
   });
+  drawPrompt();
 }
+/* what A does right here */
+function drawPrompt() {
+  let q = UI.prompt3d; UI.prompt3d = null; if (G.busy && !G.inFight || G.pl.state === 'dead') return;
+  if (!q && !G.inFight) { const it = G.pl.state === 'normal' && interactTarget(); if (it) { const [sx, sy] = R3.toScreen(it.x, it.y, it.h + .34); q = { x: sx, y: sy, s: it.label }; } }
+  if (!q) { HUD.pr = null; return; } if (HUD.pr !== q.s) { HUD.pr = q.s; HUD.pt = G.time; } const w0 = (ctx.font = font(10.5), ctx.measureText(q.s).width), x = clamp(q.x, w0 / 2 + 18, VW - w0 / 2 - 18), y = clamp(q.y, 20, VH - 40); ctx.save(); ctx.globalAlpha = clamp((G.time - HUD.pt) * 7, 0, 1);
+  inkStroke('stroke', x - w0 / 2 - 16, y - 9, w0 + 44, 18, INK, .72); ctx.fillStyle = q.c || BONE; ctx.beginPath(); ctx.arc(x - w0 / 2 - 4, y - .2, 5.6, 0, 7); ctx.fill(); text(Input.padOn || Input.touch ? 'A' : 'Z', x - w0 / 2 - 4, y - 5.2, { size: 8.5, bold: true, align: 'center', color: INK, shadow: false }); text(q.s, x + 5, y - 5.8, { size: 10.5, align: 'center', color: q.c || BONE }); ctx.restore();
+}
+const HUD = { a: 1, hp: null, lag: 0, stA: 0, last: 0, gold: null, gt: 0 };
 function drawHUD() {
-  const p = G.pl;
-  drawWin(6, 6, 148, 40, 0.72);
-  text('Ren', 13, 10, { size: 10, bold: true, color: '#9fbaf0' });
-  text('Lv ' + P.lv + (P.pts ? '  ◆' + P.pts : ''), 40, 10, { size: 9, color: P.pts ? '#f0d070' : '#d8c890' });
-  const hpc = P.hp < maxHP() * 0.25 ? (Math.floor(G.time * 4) % 2 ? '#ff5030' : '#c83a2a') : '#d04a36';
-  bar(13, 23, 92, 6, P.hp, maxHP(), p.poisonT > 0 ? '#7ab040' : hpc, '#2a1414');
-  text(P.hp + '', 108, 20, { size: 9, bold: true });
-  bar(13, 32, 92, 4, P.ki, maxKi(), '#4a90e0', '#141c2a');
-  const wi = ITEMS[P.eq.weapon]; if (wi) ctx.drawImage(itemIcon(P.eq.weapon), 132, 25);
-  text(P.ki + '', 108, 29, { size: 8, color: '#a8c8f0' });
-  bar(13, 39, 92, 1, P.xp, xpNext(P.lv), '#d8b050', '#2a2414');
-  bar(13, 43, 92, 2, p.st, maxSt(), p.st < 15 ? '#e07030' : '#e8d080', '#2a2414');
-  if (p.sneak) { const v = visibility(); text('忍', 116, 8, { size: 10, bold: true, color: v < 0.35 ? '#80c0ff' : v < 0.7 ? '#d0d0a0' : '#ff9060' }); }
-  const tags = []; if (p.poisonT > 0) tags.push(['毒 poison', '#a0e060']); if (p.smokeT > 0) tags.push(['煙 hidden', '#c0c0d0']); if (p.blindT > 0) tags.push(['盲 blind', '#e0d090']);
-  tags.forEach((t, i) => text(t[0], 12, 50 + i * 11, { size: 9, color: t[1] }));
-  (G.party || []).forEach((c, i) => { const yy = 52 + tags.length * 11 + i * 10; text(c.name, 12, yy, { size: 9, bold: true, color: c.kind === 'kuro' ? '#d8c890' : '#f09aaa' }); bar(52, yy + 4, 50, 3, c.hp, c.maxhp, c.down ? '#6a4a4a' : c.kind === 'kuro' ? '#c8a860' : '#e07a90', '#2a1418'); });
-  drawWin(VW - 116, 6, 110, 40, 0.72);
-  ctx.drawImage(pickupSprite('coin'), VW - 108, 11);
-  text(G.gold + ' mon', VW - 94, 10, { size: 10, color: '#f0d070' });
-  const tl = isActiveItem(P.active) ? (TOOLS[P.active] || ITEMS[P.active]) : null, sk = P.active && !tl ? SKILLS[P.active] : null;
-  text('T', VW - 108, 27, { size: 9, bold: true, color: '#8a7a5a' });
-  if (tl) { ctx.drawImage(itemIcon(P.active), VW - 98, 24); text(tl.name, VW - 80, 27, { size: 9, color: count(P.active) ? '#ece4d0' : '#8a8070' }); text('×' + count(P.active), VW - 14, 27, { size: 9, align: 'right', color: '#f0d070' }); }
-  else { text(sk ? (GLYPH[P.active] + ' ' + sk.name) : (Input.touch ? '— (☸ wheel)' : '— (R: wheel)'), VW - 97, 27, { size: 9, color: sk && P.ki >= sk.ki ? '#ece4d0' : '#8a8070' }); if (sk) text(sk.ki + '', VW - 14, 27, { size: 9, align: 'right', color: '#8ac0f0' }); }
+  const p = G.pl, H = HUD, now = G.time, dt = clamp(now - H.last, 0, .1); H.last = now; const mh = maxHP(), mk = maxKi(), ms = maxSt();
+  // quiet when nothing happens, clear as soon as it matters
+  const calm = !G.inFight && P.hp >= mh * .98 && P.ki >= mk * .98 && p.st >= ms * .98 && !p.sneak && !P.pts && !G.ents.some(e => !e.dead && inCombat(e)); H.idle = calm ? (H.idle || 0) + dt : 0; H.a += ((H.idle > 3 ? .42 : 1) - H.a) * Math.min(1, dt * 5);
+  if (H.hp == null || H.hp < P.hp) H.hp = P.hp; if (P.hp < H.hp) { if (H.seen !== P.hp) { H.seen = P.hp; H.lag = .5; } H.lag -= dt; if (H.lag <= 0) H.hp = Math.max(P.hp, H.hp - mh * dt * .7); }
+  ctx.save(); ctx.globalAlpha = H.a; const low = P.hp < mh * .25, x = 34, bw = clamp(74 + mh * .16, 92, 138);
+  // level seal
+  inkSeal(null, 19, 20, 24, p.poisonT > 0 ? '#5d7a34' : low && Math.floor(now * 4) % 2 ? '#e2492f' : '#8e2b22'); text(String(P.lv), 19, 11.6, { size: P.lv > 9 ? 13 : 14, fam: 'm', align: 'center', color: '#f6ead0', shadow: false });
+  ctx.save(); ctx.beginPath(); ctx.arc(19, 20, 13.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(P.xp / xpNext(P.lv), 0, 1)); ctx.strokeStyle = GOLDT; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore(); if (P.pts) { uiDia(29, 9, 3.4, GOLDT); }
+  inkStroke('stroke2', x - 2, 9.5, bw + 9, 15, '#0b0a0d', .82); if (H.hp > P.hp) hudFill(x, 12.4, bw, 8.6, H.hp / mh, '#d8b48a'); hudFill(x, 12.4, bw, 8.6, P.hp / mh, p.poisonT > 0 ? '#7f9c3e' : '#c0372a');
+  text(String(Math.ceil(P.hp)), x + 5, 11.2, { size: 9, bold: true, color: '#fbeedd' });
+  inkStroke('stroke2', x - 2, 22.6, bw * .78 + 8, 9, '#0b0a0d', .78); hudFill(x, 24.4, bw * .78, 4.8, P.ki / mk, '#5f97b4'); text(String(Math.floor(P.ki)), x + bw * .78 + 9, 21.6, { size: 8.5, bold: true, color: KIC });
+  H.stA += ((p.st < ms * .985 ? 1 : 0) - H.stA) * Math.min(1, dt * 7); if (H.stA > .02) { ctx.save(); ctx.globalAlpha *= H.stA; ctx.fillStyle = 'rgba(8,7,9,.7)'; ctx.fillRect(x + 1, 33.2, bw * .62 + 1, 2.4); ctx.fillStyle = p.st < 15 ? '#e0703a' : '#dcc98c'; ctx.fillRect(x + 1.5, 33.7, bw * .62 * clamp(p.st / ms, 0, 1), 1.4); ctx.restore(); }
+  let ty = 38; if (p.sneak) { const v = visibility(), c = v < .35 ? '#9cc4dc' : v < .7 ? '#dcd2a4' : '#f0906a'; inkImg('wash', 6, ty - 5, 27, 27, INK, .8); text('忍', 19, ty - 1, { size: 17, fam: 'b', align: 'center', color: c }); text(v < .35 ? 'hidden' : v < .7 ? 'half seen' : 'exposed', 35, ty + 3, { size: 9.5, italic: true, color: c }); ty += 23; }
+  const tags = []; if (p.poisonT > 0) tags.push(['毒', 'poisoned', '#b4cc6a']); if (p.smokeT > 0) tags.push(['煙', 'in smoke', '#cfccc8']); if (p.blindT > 0) tags.push(['盲', 'blinded', '#e6d28c']);
+  for (const t of tags) { text(t[0], 19, ty, { size: 13, fam: 'b', align: 'center', color: t[2] }); text(t[1], 35, ty + 2, { size: 9.5, italic: true, color: t[2] }); ty += 16; }
+  for (const c of G.party || []) { const kc = c.kind === 'kuro' ? '#c9a566' : '#c8708a'; text(c.name, 12, ty + 1, { size: 9.5, fam: 'm', color: c.down ? '#8b7f76' : kc }); ctx.font = font(9.5, 0, 0, 'm'); const w = 12 + Math.max(40, ctx.measureText(c.name).width + 7); ctx.fillStyle = 'rgba(8,7,9,.72)'; ctx.fillRect(w - .5, ty + 5.4, 43, 3.6); ctx.fillStyle = c.down ? '#6a4a44' : kc; ctx.fillRect(w, ty + 5.9, 42 * clamp(c.hp / c.maxhp, 0, 1), 2.6); if (c.down) text('down', w + 47, ty + 1.5, { size: 8.5, italic: true, color: '#b09a8c' }); ty += 14; }
+  ctx.restore();
+  // right side: money, and what T holds
+  if (H.gold !== G.gold) { H.gold = G.gold; H.gt = now; } const mr = Input.touch ? 46 : 0, ga = now - H.gt < 4 || !calm || H.idle < 3 ? 1 : .42; ctx.save(); ctx.globalAlpha = Math.max(H.a, ga * (now - H.gt < 4 ? 1 : 0)); const rx = VW - 12 - mr;
+  const tl = isActiveItem(P.active) ? (TOOLS[P.active] || ITEMS[P.active]) : null, sk = P.active && !tl ? SKILLS[P.active] : null, can = tl ? count(P.active) > 0 : sk ? P.ki >= sk.ki : false, s = 30;
+  if (tl || sk) { ctx.save(); ctx.globalAlpha *= can ? 1 : .55; if (tl) ctx.drawImage(itemIcon(P.active), rx - s, 6, s, s); else techSeal(P.active, rx - s / 2, 21, s, true); ctx.restore(); text(tl ? '×' + count(P.active) : sk.ki + ' Ki', rx - s / 2, 35, { size: 9, bold: true, align: 'center', color: tl ? GOLDT : KIC }); uiBadge('T', rx - s - 1.5, 4.5, '#7a241c'); }
+  else { inkImg('tile', rx - s, 6, s, s, null, .25); text('T', rx - s / 2, 14, { size: 11, bold: true, align: 'center', color: '#a89a7c' }); }
+  ctx.font = font(11, 1); const gw = ctx.measureText(String(G.gold)).width; text(String(G.gold), rx - s - 10, 9, { size: 11, bold: true, align: 'right', color: '#ecd3a0' }); drawMon(rx - s - 18 - gw, 15.4, 5.2); ctx.restore();
   if (G.bossBar && !G.bossBar.dead) {
-    const b = G.bossBar;
-    drawWin(VW / 2 - 130, VH - 32, 260, 26, 0.8);
-    text(b.name, VW / 2 - 122, VH - 28, { size: 9, bold: true, color: '#f0c0a0' });
-    bar(VW / 2 - 122, VH - 15, 244, 4, b.hp, b.maxhp, b.enraged ? '#ff4020' : '#c83020', '#2a1010');
-    bar(VW / 2 - 60, VH - 10, 120, 2, b.posture, b.postureMax, b.state === 'broken' ? '#ff4040' : '#f0b040', '#2a1a10');
+    const b = G.bossBar, w = Math.min(280, VW - 180), bx = VW / 2 - w / 2, by = VH - 25; if (b._hs == null || b._hs < b.hp) b._hs = b.hp; if (b.hp < b._hs) b._hs = Math.max(b.hp, b._hs - b.maxhp * dt * .22);
+    text(b.name, VW / 2, by - 17, { size: 12.5, fam: 'm', align: 'center', color: '#f2e2c6', ls: 1 }); inkStroke('stroke2', bx - 6, by - 3, w + 18, 14, '#0b0a0d', .85); hudFill(bx, by - .2, w, 7.6, b._hs / b.maxhp, '#d8b48a'); hudFill(bx, by - .2, w, 7.6, b.hp / b.maxhp, b.enraged ? '#e2492f' : '#b3322c');
+    const k = clamp(b.posture / b.postureMax, 0, 1); if (k > .01) { const pw = w * .5 * k; ctx.fillStyle = 'rgba(8,7,9,.6)'; ctx.fillRect(VW / 2 - w * .25 - 1, by + 11, w * .5 + 2, 3.4); const g = ctx.createLinearGradient(VW / 2 - pw / 2, 0, VW / 2 + pw / 2, 0), c = b.state === 'broken' ? '#ff5a3c' : k > .75 ? '#f0a040' : '#d8b068'; g.addColorStop(0, c); g.addColorStop(.5, '#fff0c8'); g.addColorStop(1, c); ctx.fillStyle = g; ctx.fillRect(VW / 2 - pw / 2, by + 11.6, pw, 2.2); }
   }
 }
+function hudFill(x, y, w, h, k, col) { k = clamp(k, 0, 1); if (k <= .003) return; ctx.save(); ctx.beginPath(); const e = x + w * k; ctx.moveTo(x - 3, y - 2); ctx.lineTo(e + 1.4, y - 2); ctx.lineTo(e - 1.4, y + h + 2); ctx.lineTo(x - 3, y + h + 2); ctx.clip(); inkStroke('stroke2', x, y, w * 1.09, h, col); ctx.globalAlpha *= .20; ctx.fillStyle = '#fff2d8'; ctx.fillRect(x + 3, y + h * .20, w, h * .16); ctx.restore(); }
 
 /* ----- chests, shrines ----- */
 async function openChest(x, y, c) {
@@ -333,90 +337,20 @@ async function gameOver() {
   await new Promise(() => {});
 }
 
-/* ----- title ----- */
-const Title = { stars: [] };
-for (let i = 0; i < 150; i++) Title.stars.push([Math.random() * 640, Math.random() * 160, Math.random()]);
-function titleRidge(seed, base, amp, freq, step, jag) {
-  const r = seeded(seed), pts = [];
-  for (let x = -10; x <= VW + 10; x += step) pts.push([x, base - Math.sin(x / freq + seed) * amp - Math.sin(x / (freq * 0.37) + seed * 3) * amp * 0.35 - r() * jag]);
-  return pts;
-}
-function fillRidge(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-10, VH); for (const [x, y] of pts) ctx.lineTo(x, y); ctx.lineTo(VW + 10, VH); ctx.fill(); }
-function fogBand(y, h, col) { const g = ctx.createLinearGradient(0, y - h, 0, y + h); g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(0.5, 'rgba(' + col + ',.32)'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.fillRect(0, y - h, VW, h * 2); }
+/* ----- title: the logo over the living scene ----- */
+const VERSION = '6.0';
 function drawTitle() {
-  const t = G.time, mx = VW * 0.77, my = 66;
-  const g = ctx.createLinearGradient(0, 0, 0, VH);
-  g.addColorStop(0, '#04050d'); g.addColorStop(0.45, '#151230'); g.addColorStop(0.72, '#3a1a2e'); g.addColorStop(1, '#5a2222');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-  for (const s of Title.stars) { if (s[0] > VW) continue; const tw = 0.25 + 0.6 * Math.abs(Math.sin(t * (0.6 + s[2]) + s[2] * 9)); ctx.fillStyle = 'rgba(255,250,235,' + tw * (1 - s[1] / 170) + ')'; ctx.fillRect(Math.round(s[0]), Math.round(s[1]), s[2] > 0.92 ? 2 : 1, 1); }
-  // moon: halo, crescent, drifting cloud
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  let h = ctx.createRadialGradient(mx, my, 10, mx, my, 120); h.addColorStop(0, 'rgba(255,236,200,.28)'); h.addColorStop(0.35, 'rgba(200,170,220,.08)'); h.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = h; ctx.fillRect(mx - 120, my - 120, 240, 240); ctx.restore();
-  ctx.save(); ctx.beginPath(); ctx.arc(mx, my, 28, 0, Math.PI * 2); ctx.clip();
-  const mg = ctx.createRadialGradient(mx - 8, my + 6, 4, mx, my, 30); mg.addColorStop(0, '#fff8e4'); mg.addColorStop(1, '#e6d3a6');
-  ctx.fillStyle = mg; ctx.beginPath(); ctx.rect(mx - 30, my - 30, 60, 60); ctx.arc(mx + 11, my - 7, 26, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
-  for (let i = 0; i < 3; i++) {
-    const cx = ((t * (4 + i * 2) + i * 230) % (VW + 260)) - 130, cy = 52 + i * 26;
-    const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 90); cg.addColorStop(0, 'rgba(70,60,100,.38)'); cg.addColorStop(1, 'rgba(70,60,100,0)');
-    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.18); ctx.translate(-cx, -cy); ctx.fillStyle = cg; ctx.fillRect(cx - 90, cy - 90, 180, 180); ctx.restore();
-  }
-  // far ridge + Karasu-jō silhouette with one lit window
-  const far = titleRidge(7, 150, 16, 70, 6, 6);
-  fillRidge(far, '#1d1530');
-  const kx = VW * 0.1, ky = 138;
-  ctx.fillStyle = '#1d1530';
-  ctx.fillRect(kx - 22, ky - 6, 44, 20); ctx.beginPath(); ctx.moveTo(kx - 32, ky - 4); ctx.quadraticCurveTo(kx, ky - 16, kx + 32, ky - 4); ctx.fill();
-  ctx.fillRect(kx - 13, ky - 24, 26, 14); ctx.beginPath(); ctx.moveTo(kx - 22, ky - 20); ctx.quadraticCurveTo(kx, ky - 32, kx + 22, ky - 20); ctx.fill();
-  ctx.fillRect(kx - 7, ky - 36, 14, 10); ctx.beginPath(); ctx.moveTo(kx - 13, ky - 33); ctx.quadraticCurveTo(kx, ky - 44, kx + 13, ky - 33); ctx.fill();
-  const fl = 0.6 + 0.4 * Math.sin(t * 7) * Math.sin(t * 2.3);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,150,60,' + (0.55 + 0.3 * fl) + ')'; ctx.fillRect(kx - 2, ky - 20, 3, 3);
-  h = ctx.createRadialGradient(kx, ky - 19, 0, kx, ky - 19, 10); h.addColorStop(0, 'rgba(255,140,50,' + 0.35 * fl + ')'); h.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = h; ctx.fillRect(kx - 10, ky - 29, 20, 20); ctx.restore();
-  fogBand(156, 18, '120,90,140');
-  // mid ridge with distant fire glow (the burning valley)
-  fillRidge(titleRidge(19, 180, 14, 48, 6, 7), '#120d1c');
-  const fx = VW * 0.36, fy = 186;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  h = ctx.createRadialGradient(fx, fy, 2, fx, fy, 80); h.addColorStop(0, 'rgba(255,110,40,' + (0.28 + 0.08 * fl) + ')'); h.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.save(); ctx.translate(fx, fy); ctx.scale(1.8, 0.6); ctx.translate(-fx, -fy); ctx.fillStyle = h; ctx.fillRect(fx - 80, fy - 80, 160, 160); ctx.restore();
-  const er = seeded(5);
-  for (let i = 0; i < 46; i++) {
-    const sp = 6 + er() * 14, life = 9 + er() * 6, ph = (t / life + er()) % 1, ex = fx + (er() - 0.5) * 120 + Math.sin(t * 0.8 + i) * 6 + ph * 30, ey = fy - ph * 150 * (sp / 14);
-    const a = Math.sin(ph * Math.PI) * (0.4 + 0.5 * er());
-    ctx.fillStyle = 'rgba(255,' + (120 + (i % 5) * 20) + ',60,' + a + ')'; ctx.fillRect(ex, ey, 1, 1);
-  }
-  ctx.restore();
-  fogBand(190, 14, '90,50,70');
-  // near ridge, Ren on the crest
-  const near = titleRidge(33, 226, 8, 36, 5, 5);
-  fillRidge(near, '#07050a');
-  const rx = VW / 2 + 98;
-  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(rx + 40, 222, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.drawImage(sprFrame('ren', 'idle', 'right', Math.floor(t * 1.1) % 2), rx, 146, 80, 80);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18; ctx.drawImage(sprTint('ren', 'idle', 'right', Math.floor(t * 1.1) % 2, '#c8b8ff'), rx + 1.5, 145, 80, 80); ctx.restore();
-  Parts.draw(ctx);
-  // vignette
-  const v = ctx.createRadialGradient(VW / 2, VH * 0.45, VH * 0.35, VW / 2, VH * 0.5, VW * 0.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
-  ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
-  // title type
-  const intro = Math.min(1, t / 1.6);
-  ctx.save(); ctx.globalAlpha = intro;
-  ctx.shadowColor = 'rgba(220,40,40,.75)'; ctx.shadowBlur = (10 + 4 * Math.sin(t * 1.7)) * SCALE;
-  text('影 沼', VW / 2, 40, { size: 30, align: 'center', color: '#c03030', bold: true });
-  ctx.shadowColor = 'rgba(255,220,160,.35)'; ctx.shadowBlur = 8 * SCALE;
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-  text('KAGENUMA', VW / 2 + 2, 80, { size: 26, align: 'center', color: '#f2e8cc', bold: true });
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-  ctx.shadowBlur = 0;
-  const lw = 70 * intro; ctx.strokeStyle = 'rgba(216,190,130,.7)'; ctx.lineWidth = 0.75;
-  ctx.beginPath(); ctx.moveTo(VW / 2 - 76 - lw, 120.5); ctx.lineTo(VW / 2 - 76, 120.5); ctx.moveTo(VW / 2 + 76, 120.5); ctx.lineTo(VW / 2 + 76 + lw, 120.5); ctx.stroke();
-  text('Ashes of the Shinobi', VW / 2, 113, { size: 12, align: 'center', color: '#d6c194', italic: true });
-  ctx.restore();
-  text('v5.1', VW - 8, VH - 14, { size: 8, align: 'right', color: 'rgba(200,190,170,.45)' });
+  const t = G.time - (Title.t0 || (Title.t0 = G.time)), k = easeOut(t / 1.8), lx = VW * .235; ctx.save();
+  const g = ctx.createLinearGradient(0, 0, VW * .62, 0); g.addColorStop(0, 'rgba(8,7,11,.80)'); g.addColorStop(.55, 'rgba(8,7,11,.42)'); g.addColorStop(1, 'rgba(8,7,11,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY);
+  inkImg('enso', lx - 63, 14, 126, 126, '#a82c22', .95 * k);
+  text('影', lx - 27, 40, { size: 60, fam: 'b', align: 'center', color: '#f4ead4' }); text('沼', lx + 28, 48, { size: 60, fam: 'b', align: 'center', color: '#f4ead4' });
+  ctx.globalAlpha = clamp((t - .5) * 1.2, 0, 1); text('KAGENUMA', lx, 139, { size: 25, fam: 'm', align: 'center', color: '#f4ead4', ls: 5 }); inkStroke('line', lx - 84, 168, 176, 4, VERM, 1, (t - .7) * 1.1); text('Ashes of the Shinobi', lx, 173, { size: 12.5, italic: true, align: 'center', color: '#d9c597', ls: .3 });
+  ctx.globalAlpha = .5; text(VERSION, VW - 8, VH - 15, { size: 8.5, align: 'right', color: BONE }); ctx.restore();
 }
+const Title = {};
 class PressStart extends Widget {
   update() { if (Input.take('ok') || Input.take('menu') || Input.take('cancel')) { Snd.unlock(); this.finish(); } }
-  draw() { if (Math.floor(G.time * 1.5) % 2 === 0) text('Press A  /  Enter', VW / 2, 200, { size: 12, align: 'center', color: '#e8d8a8' }); }
+  draw() { ctx.save(); ctx.globalAlpha = clamp((G.time - (Title.t0 || 0) - 1.4), 0, 1) * (.55 + .45 * Math.sin(G.time * 2.4)); text(Input.touch ? 'Tap A to begin' : 'Press Enter', VW * .235, 216, { size: 12.5, align: 'center', color: '#ecdcb6', ls: .5 }); ctx.restore(); }
 }
 // a live scene behind the title: Ren alone on the snowless pass at dusk
 async function titleScene() { if (!P.eq) newPlayer(); await loadMap('pass', 14, 12, 'up'); G.ents = []; G.party = []; G.titleScene = 1; for (const n of G.map.npcs) n.hidden = true; G.mode = 'title'; R3.titleCam(); }
@@ -427,7 +361,7 @@ async function titleScreen() {
   while (true) {
     const save = hasSave();
     const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Difficulty', right: DIFF_NAMES[diffLv()] }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
-      { x: VW / 2 - 75, y: 148, w: 150, cancel: false, index: save ? 1 : 0 });
+      { x: VW * .235 - 85, y: 190 - (VH < 260 ? 6 : 4), w: 170, lh: 15.2, bare: 1, cancel: false, index: save ? 1 : 0 });
     if (i === 0) {
       if (save) { const c = await ask(null, 'Start a new journey? Your recorded progress will be overwritten when you next save.', ['Begin', 'Back']); if (c !== 0) continue; }
       const dl = diffLv();
@@ -500,9 +434,8 @@ function frame(now) {
 }
 const Load = { p: 0, on: true, el: null };
 async function boot() {
-  buildSprites();
   const bar = document.getElementById('ldbar'), box = document.getElementById('load');
-  try { R3.init(); await R3.load(p => { bar.style.width = (p * 100).toFixed(1) + '%'; }); }
+  try { R3.init(); const q = Skin.load(); await R3.load(p => { bar.style.width = (p * 100).toFixed(1) + '%'; }); await q; }
   catch (e) { console.error(e); document.getElementById('ldmsg').textContent = 'This device could not start the 3D view (WebGL 2 is needed). ' + (e && e.message || e); return; }
   try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.flags) { if (d.flags.diff != null) setDiff(d.flags.diff); else if (d.flags.easy) setDiff(1); } } catch (e) {}
   lastT = lastDraw = performance.now(); requestAnimationFrame(frame);

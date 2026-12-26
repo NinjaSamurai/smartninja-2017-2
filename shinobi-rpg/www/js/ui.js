@@ -38,12 +38,9 @@ const Toasts = {
   update(dt) { for (const t of this.list) t.t += dt; this.list = this.list.filter(t => t.t < 2.6); },
   draw() {
     this.list.forEach((t, i) => {
-      const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2);
-      ctx.globalAlpha = a; ctx.font = font(11);
-      const w = ctx.measureText(t.s).width + 20;
-      drawWin(VW / 2 - w / 2, 8 + i * 22, w, 19, 0.9);
-      text(t.s, VW / 2, 12 + i * 22, { align: 'center', color: t.col || '#f0e2b0' });
-      ctx.globalAlpha = 1;
+      const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = 12 + i * 19; ctx.save(); ctx.globalAlpha = a; ctx.font = font(11);
+      const w = ctx.measureText(t.s).width; inkStroke('stroke', VW / 2 - w / 2 - 22, y - 5, w + 64, 24, INK, .82, 0.25 + t.t * 5);
+      text(t.s, VW / 2, y + (1 - Math.min(1, t.t * 6)) * 3, { align: 'center', color: t.col || BONE }); ctx.restore();
     });
   },
 };
@@ -55,24 +52,16 @@ const PORTRAIT = { Ren: () => renKey(), Gonbei: 'gonbei', Yuki: 'yuki', Tsubaki:
   Sakichi: 'informant', Mizuno: 'magistrate', Priest: 'priest', 'Wandering Monk': 'monk_npc', Pilgrim: 'monk_npc', Blacksmith: 'smith', 'Old Woman': 'oldwoman', 'Herb Gatherer': 'oldwoman',
   Woodcutter: 'villager', Refugee: 'woman', Tadashi: 'villager2', Man: 'villager2', Kota: 'child', Child: 'child', 'Crow Assassin': 'crow2', 'Crow Scout': 'crow', Looter: 'looter', Bandit: 'bandit',
   'Gate Guard': 'gate_guard', Ashigaru: 'ashigaru', Merchant: 'merchant', 'Drunk Rōnin': 'ronin', Prisoner: 'villager', Innkeeper: 'innkeep', Shopkeeper: 'merchant', Townswoman: 'woman2', Kuro: 'kuro' };
-const BBOX = new WeakMap();
-function sprBBox(c) {
-  let b = BBOX.get(c); if (b) return b;
-  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
-  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  b = x1 < 0 ? { x: 0, y: 0, w: c.width, h: c.height } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-  BBOX.set(c, b); return b;
-}
 class Dialog extends Widget {
   constructor(name, txt, o = {}) {
     super(); this.name = name; this.think = !!o.think; this.t = 0;
-    const pk = name && PORTRAIT[name]; this.por = pk ? (typeof pk === 'function' ? pk() : pk) : null;
-    this.italic = this.think || !name;
-    this.sz = OPT.text ? 14 : 12; this.lh = OPT.text ? 20 : 18;
-    const lines = wrap(txt, VW - 24 - 30 - (this.por ? 60 : 0), this.sz, false, this.italic);
+    const pk = name && PORTRAIT[name]; this.por = pk ? (typeof pk === 'function' ? pk() : pk) : null; this.pimg = this.por ? Skin.por[name === 'Ren' ? 'ren' : this.por] : null;
+    this.italic = this.think || !name; this.sz = OPT.text ? 15 : 13; this.lh = OPT.text ? 19.5 : 17.5; this.wide = Math.min(VW - 48, 500);
+    const tw = this.pimg ? this.wide - 104 : this.wide - 40, lines = wrap(txt, tw, this.sz, false, this.italic);
     this.pages = []; for (let i = 0; i < lines.length; i += 3) this.pages.push(lines.slice(i, i + 3));
-    this.pi = 0; this.ch = 0; this.tk = 0;
+    this.pi = 0; this.ch = 0; this.tk = 0; const prev = UI.lastDlg; this.same = prev && prev.name === name && G.time - prev.time < 0.35; this.cont = prev && G.time - prev.time < 0.35;
   }
+  finish(v) { UI.lastDlg = { name: this.name, time: G.time }; super.finish(v); }
   total() { return this.pages[this.pi].join('').length; }
   update(dt) {
     this.t += dt;
@@ -86,40 +75,21 @@ class Dialog extends Widget {
     }
   }
   draw() {
-    const k = Math.min(1, this.t * 7), x = 12, h = 74, w = VW - 24, y = VH - h - 8 + (1 - k) * 6;
+    const k = this.cont ? 1 : easeOut(this.t / .24), kp = this.same ? 1 : easeOut(this.t / .28), h = 84, y = VH - h, x0 = (VW - this.wide) / 2;
     ctx.save(); ctx.globalAlpha *= k;
-    drawWin(x, y, w, h, 0.95);
-    let tx = x + 15;
-    if (this.por) {
-      const px = x + 8, py = y + 8, ps = 58;
-      const g = ctx.createRadialGradient(px + ps / 2, py + ps * 0.4, 4, px + ps / 2, py + ps / 2, ps * 0.75);
-      g.addColorStop(0, 'rgba(90,100,170,.55)'); g.addColorStop(1, 'rgba(8,8,20,.95)');
-      rrect(px, py, ps, ps, 3); ctx.fillStyle = g; ctx.fill();
-      ctx.save(); rrect(px, py, ps, ps, 3); ctx.clip();
-      const typing = this.ch < this.total() && !this.think;
-      const kuro = this.por === 'kuro', fr = sprFrame(this.por, 'idle', kuro ? 'right' : 'down', typing ? Math.floor(this.t * 6) % 2 : 0), bb = sprBBox(fr);
-      const cw = bb.w + 2, ch = kuro ? bb.h + 2 : Math.min(bb.h, Math.max(bb.w * 0.95, bb.h * 0.5)), sc = Math.max(1, (ps - 6) / Math.max(cw, ch));
-      if (this.think) ctx.globalAlpha *= 0.75;
-      const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(fr, bb.x - 1, bb.y - 1, cw, ch, Math.round(px + ps / 2 - cw * sc / 2), Math.round(py + ps - ch * sc + (kuro ? -6 : 2) + (typing ? Math.sin(this.t * 18) * 0.8 : 0)), cw * sc, ch * sc);
-      ctx.imageSmoothingEnabled = sm;
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(216,196,138,.6)'; ctx.lineWidth = 1; rrect(px + 0.5, py + 0.5, ps - 1, ps - 1, 3); ctx.stroke();
-      tx = px + ps + 10;
+    inkImg('ground', -OX / SCALE - 2, y - 34 + (1 - k) * 14, VW + 2 * OX / SCALE + 4, h + 44, INK, .93);
+    let tx = x0 + 20; const n = this.pages[this.pi].length, ty0 = y + (this.name ? 21 : 13 + (3 - n) * 4);
+    if (this.pimg) {
+      const pw = 86, ph = pw * 7 / 6, px = x0 - 6, py = VH - ph - 7; ctx.save(); ctx.globalAlpha *= kp * (this.think ? .78 : 1); ctx.translate(px + pw / 2, py + ph / 2 + (1 - kp) * 8); ctx.rotate(-.022);
+      ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 5 * SCALE; ctx.shadowOffsetY = 1.5 * SCALE; ctx.drawImage(this.pimg, -pw / 2, -ph / 2, pw, ph); ctx.restore(); tx = px + pw + 16;
     }
     if (this.name) {
-      ctx.font = font(10, true); const label = this.think ? this.name + ' · thinking' : this.name, nw = ctx.measureText(label).width + 16;
-      const nx = tx - 4, ny = y - 8;
-      rrect(nx, ny, nw, 15, 3); ctx.fillStyle = '#0c0d1c'; ctx.fill(); ctx.strokeStyle = 'rgba(216,196,138,.8)'; ctx.stroke();
-      text(label, nx + 8, ny + 2.5, { size: 10, bold: true, color: this.think ? '#9aa8c8' : (NAMECOL[this.name] || '#e8d8a8') });
+      const col = this.think ? '#a9b7c9' : (NAMECOL[this.name] || '#e4cf9c'); text(this.name, tx, y + 1, { size: 12.5, fam: 'm', color: col, ls: .5 }); ctx.font = font(12.5, 0, 0, 'm'); const nw = ctx.measureText(this.name).width + this.name.length * .5;
+      inkStroke('line', tx - 1, y + 14.6, nw + 46, 2.6, this.think ? '#7f90a8' : VERM, .95, this.same ? 1 : (this.t - .05) * 4);
     }
-    let left = Math.floor(this.ch);
-    const col = this.think ? '#b8c8ec' : this.name ? '#ece4d0' : '#d8cfbc';
-    this.pages[this.pi].forEach((ln, i) => {
-      const s = ln.slice(0, Math.max(0, left)); left -= ln.length;
-      text(s, tx, y + (OPT.text ? 9 : 13) + i * this.lh, { size: this.sz, color: col, italic: this.italic });
-    });
-    if (this.ch >= this.total() && !this.noArrow) { const b = Math.sin(this.t * 6) * 1.5; ctx.fillStyle = '#e2c87a'; ctx.beginPath(); ctx.moveTo(x + w - 20, y + h - 15 + b); ctx.lineTo(x + w - 11, y + h - 15 + b); ctx.lineTo(x + w - 15.5, y + h - 10 + b); ctx.fill(); }
+    let left = Math.floor(this.ch); const col = this.think ? '#c3cfe0' : this.name ? BONE : '#d9cdb2';
+    this.pages[this.pi].forEach((ln, i) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; text(s, tx, ty0 + i * this.lh, { size: this.sz, color: col, italic: this.italic }); });
+    if (this.ch >= this.total() && !this.noArrow) { const b = Math.sin(this.t * 5) * 1.2; uiTri(x0 + this.wide - 4, VH - 13 + b, 4, 'd', VERM2); }
     ctx.restore();
   }
 }
@@ -129,9 +99,9 @@ const say = (name, txt) => { if (txt === undefined) { txt = name; name = null; }
 class ListMenu extends Widget {
   constructor(items, o = {}) {
     super(); this.items = items; this.o = o; this.i = clamp(o.index || 0, 0, Math.max(0, items.length - 1)); this.scroll = 0;
-    this.rows = o.rows || Math.min(items.length, 9); this.lh = o.lh || 17;
+    this.rows = o.rows || Math.min(items.length, 9); this.lh = o.lh || 18;
     this.w = o.w || 150; this.h = this.rows * this.lh + 12 + (o.title ? 18 : 0);
-    this.x = o.x != null ? o.x : VW - this.w - 12; this.y = o.y != null ? o.y : 190 - this.h - 6;
+    this.x = o.x != null ? o.x : VW - this.w - 12; this.y = o.y != null ? o.y : 172 - this.h;
     while (this.items[this.i] && this.items[this.i].disabled && o.skipDisabled && this.i < items.length - 1) this.i++;
   }
   update() {
@@ -145,38 +115,36 @@ class ListMenu extends Widget {
     else if ((this.o.cancel !== false) && (Input.take('cancel') || (this.o.menuCloses && Input.take('menu')))) { Snd.sfx('cancel'); this.finish(-1); }
   }
   draw() {
-    const { x, y, w, h } = this;
-    drawWin(x, y, w, h);
+    const { x, y, w, h } = this, lh = this.lh; this.t0 = this.t0 || G.time; const k = easeOut((G.time - this.t0) / .16); ctx.save(); ctx.globalAlpha *= k;
+    if (!this.o.bare) drawWin(x, y, w, h);
     let yy = y + 7;
-    if (this.o.title) { text(this.o.title, x + 10, yy, { bold: true, color: '#d8c48a' }); yy += 18; }
+    if (this.o.title) { text(this.o.title, x + 12, yy - 1, { size: 12, fam: 'm', color: GOLDT, ls: .5 }); yy += 18; }
     for (let r = 0; r < this.rows; r++) {
-      const k = this.scroll + r, it = this.items[k]; if (!it) break;
-      const sel = k === this.i && UI.top() === this;
-      if (k === this.i) { ctx.fillStyle = sel ? 'rgba(184,167,122,.22)' : 'rgba(184,167,122,.1)'; ctx.fillRect(x + 5, yy - 1, w - 10, this.lh - 1); }
-      if (sel) { ctx.fillStyle = '#e8d49a'; ctx.beginPath(); ctx.moveTo(x + 8, yy + 3); ctx.lineTo(x + 13, yy + 7); ctx.lineTo(x + 8, yy + 11); ctx.fill(); }
-      let lx = x + 17; if (it.icon) { ctx.drawImage(it.icon, lx - 1, yy - 1); lx += 17; }
-      text(it.label, lx, yy + 1, { color: it.disabled ? '#77706a' : (it.color || '#ece4d0') });
-      if (it.right != null) text(String(it.right), x + w - 10, yy + 1, { align: 'right', color: it.disabled ? '#77706a' : '#c8bc98' });
-      yy += this.lh;
+      const q = this.scroll + r, it = this.items[q]; if (!it) break; const on = q === this.i, sel = on && UI.top() === this, ctr = this.o.bare;
+      if (on) { if (this.li !== this.i) { this.li = this.i; this.lt = G.time; } const f = clamp((G.time - this.lt) * 7, .3, 1); ctr ? inkStroke('stroke', x + w * .06, yy - 3.5, w * 1.0, lh + 3, sel ? VERM : '#5a2a24', .88, f) : inkStroke('stroke2', x + 4, yy - 2.4, w - 2, lh + 1.6, sel ? '#8e2b22' : '#4a2a26', .92, f); }
+      let lx = x + 13; if (it.icon) { ctx.drawImage(it.icon, lx - 5, yy - 1.5, lh + .5, lh + .5); lx += lh + .5; }
+      const c = it.disabled ? '#77706a' : (it.color || (on ? '#fff3d8' : BONE));
+      if (ctr) text(it.label + (it.right != null ? '  ·  ' + it.right : ''), x + w / 2, yy + .5, { size: 13, align: 'center', color: c, ls: .4 });
+      else { text(it.label, lx, yy + 1, { size: 11.5, color: c }); if (it.right != null) text(String(it.right), x + w - 11, yy + 1, { size: 11.5, align: 'right', color: it.disabled ? '#77706a' : GOLDT }); }
+      yy += lh;
     }
-    if (this.scroll > 0) text('▲', x + w - 14, y + 2, { size: 8, color: '#b8a77a' });
-    if (this.scroll + this.rows < this.items.length) text('▼', x + w - 14, y + h - 11, { size: 8, color: '#b8a77a' });
-    if (this.o.desc) { const it = this.items[this.i]; if (it && it.desc) { drawWin(12, 216, VW - 24, 46); wrap(it.desc, VW - 50, 11).slice(0, 2).forEach((l, i) => text(l, 24, 223 + i * 16)); } }
-    if (this.o.draw) this.o.draw(this);
+    if (this.scroll > 0) uiTri(x + w - 9, y + 7, 3, 'u'); if (this.scroll + this.rows < this.items.length) uiTri(x + w - 9, y + h - 7, 3, 'd');
+    if (this.o.desc) { const it = this.items[this.i]; if (it && it.desc) { drawWin(12, 216, VW - 24, 46); wrap(it.desc, VW - 54, 11.5).slice(0, 2).forEach((l, i) => text(l, 26, 222.5 + i * 16, { size: 11.5 })); } }
+    if (this.o.draw) this.o.draw(this); ctx.restore();
   }
 }
 const menu = (items, o) => UI.push(new ListMenu(items, o));
 async function ask(name, txt, options, o = {}) {
   const d = new Dialog(name, txt); d.ch = 9999; d.t = 1; d.noArrow = true; d.update = () => {};
   UI.stack.push(d);
-  const r = await menu(options.map(s => ({ label: s })), Object.assign({ cancel: false, w: Math.max(90, ...options.map(s => { ctx.font = font(11); return ctx.measureText(s).width + 36; })) }, o));
+  const r = await menu(options.map(s => ({ label: s })), Object.assign({ cancel: false, w: Math.max(90, ...options.map(s => { ctx.font = font(11.5); return ctx.measureText(s).width + 32; })) }, o));
   UI.remove(d);
   return r;
 }
 
 /* ----- Narration (full screen) ----- */
 class Narration extends Widget {
-  constructor(pages, o = {}) { super(); this.pages = pages; this.pi = 0; this.ch = 0; this.o = o; this.alpha = 0; this.sz = OPT.text ? 15 : 13; this.lines = wrap(pages[0], 380, this.sz); }
+  constructor(pages, o = {}) { super(); this.pages = pages; this.pi = 0; this.ch = 0; this.o = o; this.alpha = 0; this.sz = OPT.text ? 16 : 14; this.lines = wrap(pages[0], 380, this.sz); }
   update(dt) {
     this.alpha = Math.min(1, this.alpha + dt * 2);
     const tot = this.lines.join('').length;
@@ -184,29 +152,47 @@ class Narration extends Widget {
     else if (Input.take('ok') || Input.take('cancel')) { this.pi++; Snd.sfx('cursor'); if (this.pi >= this.pages.length) this.finish(); else { this.ch = 0; this.lines = wrap(this.pages[this.pi], 380, this.sz); } }
   }
   draw() {
-    ctx.globalAlpha = this.o.bgAlpha != null ? this.o.bgAlpha : this.alpha; ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
-    if (this.o.title) text(this.o.title, VW / 2, 34, { size: 13, align: 'center', color: '#a8946a', bold: true });
-    let left = Math.floor(this.ch);
-    const y0 = VH / 2 - this.lines.length * (this.sz + 9) / 2;
-    this.lines.forEach((ln, i) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; text(s, VW / 2, y0 + i * (this.sz + 9), { size: this.sz, align: 'center', color: '#e0d8c4' }); });
-    if (this.ch >= this.lines.join('').length && Math.floor(G.time * 2) % 2 === 0) text('▼', VW / 2, VH - 30, { size: 9, align: 'center', color: '#8a7a5a' });
+    ctx.save(); ctx.globalAlpha = this.o.bgAlpha != null ? this.o.bgAlpha : this.alpha; ctx.fillStyle = '#060508'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); ctx.globalAlpha = .5 * this.alpha; inkImg('wash', VW / 2 - 230, VH / 2 - 150, 460, 300, '#2a262c', .7); ctx.globalAlpha = 1;
+    if (this.o.title) { text(this.o.title, VW / 2, 34, { size: 14, fam: 'm', align: 'center', color: GOLDT, ls: 1 }); inkStroke('line', VW / 2 - 50, 54, 100, 2.4, VERM, .9); }
+    let left = Math.floor(this.ch); const L = this.sz + 9, y0 = VH / 2 - this.lines.length * L / 2;
+    this.lines.forEach((ln, i) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; if (!s) return; ctx.font = font(this.sz); const w = ctx.measureText(ln).width; text(s, VW / 2 - w / 2, y0 + i * L, { size: this.sz, color: '#e4dac2' }); });
+    if (this.ch >= this.lines.join('').length) uiTri(VW / 2, VH - 24 + Math.sin(G.time * 5) * 1.2, 4, 'd', VERM2); ctx.restore();
   }
 }
 const narrate = (pages, o) => UI.push(new Narration(Array.isArray(pages) ? pages : [pages], o));
+
+/* a letter on washi: paragraphs appear one by one, a full sheet turns to the next */
+class Letter extends Widget {
+  constructor(paras, o = {}) {
+    super(); this.o = o; this.sz = OPT.text ? 14.5 : 13; this.lh = this.sz + 5; this.w = Math.min(410, VW - 60); this.t = 0; const W = this.w - 78, max = Math.floor(178 / this.lh); this.sheets = [[]]; let n = 0;
+    for (const p of paras) { const L = wrap(p, W, this.sz, false, true); if (n && n + L.length + .6 > max) { this.sheets.push([]); n = 0; } this.sheets[this.sheets.length - 1].push(L); n += L.length + .6; }
+    this.si = 0; this.pi = 0; this.ch = 0;
+  }
+  update(dt) {
+    this.t += dt; const S = this.sheets[this.si], tot = S[this.pi].join('').length;
+    if (this.ch < tot) { this.ch += dt * 62; if (Input.take('ok') || Input.take('cancel')) this.ch = tot; return; }
+    if (Input.take('ok') || Input.take('cancel')) { if (this.pi < S.length - 1) { this.pi++; this.ch = 0; Snd.sfx('cursor'); } else if (this.si < this.sheets.length - 1) { this.si++; this.pi = 0; this.ch = 0; this.t = .12; Snd.sfx('page'); } else { Snd.sfx('cursor'); this.finish(); } }
+  }
+  draw() {
+    const k = easeOut(this.t / .35), S = this.sheets[this.si], h = 226, x = (VW - this.w) / 2, y = (VH - h) / 2 + (1 - k) * 10; ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = 'rgba(6,5,8,.45)'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); paperSheet(x, y, this.w, h);
+    let yy = y + 24, left = this.ch; for (let i = 0; i <= this.pi; i++) { for (const ln of S[i]) { const s = i < this.pi ? ln : ln.slice(0, Math.max(0, Math.floor(left))); if (i === this.pi) left -= ln.length; text(s, x + 39, yy, { size: this.sz, italic: true, color: '#241a1c', shadow: false }); yy += this.lh; } yy += this.lh * .6; }
+    if (this.o.seal && this.si === this.sheets.length - 1 && this.pi === S.length - 1 && this.ch >= S[this.pi].join('').length) inkSeal(this.o.seal, x + this.w - 44, y + h - 40, 30, '#a92e24');
+    if (this.ch >= S[this.pi].join('').length) uiTri(x + this.w / 2, y + h - 16 + Math.sin(this.t * 5) * 1.1, 4, 'd', '#8e2b22'); ctx.restore();
+  }
+}
+const letter = (paras, o) => { Snd.sfx('page'); return UI.push(new Letter(paras, o)); };
 
 class ChapterCard extends Widget {
   constructor(num, title) { super(); this.num = num; this.title = title; this.t = 0; }
   update(dt) { this.t += dt; if (this.t > 4.2 || (this.t > 0.8 && Input.take('ok'))) this.finish(); }
   draw() {
-    ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, VW, VH);
-    const a = clamp(Math.min(this.t * 1.2, (4.2 - this.t) * 1.5), 0, 1);
-    ctx.globalAlpha = a;
-    text(this.num, VW / 2, 104, { size: 12, align: 'center', color: '#a8946a' });
-    ctx.fillStyle = '#7a2020'; ctx.fillRect(VW / 2 - 60, 124, 120, 1);
-    text(this.title, VW / 2, 134, { size: 20, align: 'center', color: '#efe6d0', bold: true });
-    ctx.globalAlpha = 1;
+    ctx.save(); ctx.fillStyle = '#060508'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); const t = this.t, a = clamp(Math.min(t * 1.4, (4.2 - t) * 1.6), 0, 1); ctx.globalAlpha = a;
+    const kan = /Epilogue/.test(this.num) ? '終' : ['序', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][ROMAN[(this.num.match(/\b([IVX]+|\d+)\b/) || [])[1]] || 0], cy = 92;
+    inkImg('enso', VW / 2 - 52, cy - 54, 104, 104, VERM, .95 * easeOut(t / .8)); text(kan, VW / 2, cy - 30, { size: 56, fam: 'b', align: 'center', color: BONE, shadow: false });
+    text(this.num, VW / 2, 158, { size: 11, fam: 'm', align: 'center', color: '#b9a57c', ls: 2 }); text(this.title, VW / 2, 176, { size: 24, fam: 'm', align: 'center', color: '#f2e8d0', ls: 1 }); ctx.font = font(24, 0, 0, 'm'); const w = ctx.measureText(this.title).width + 60; inkStroke('line', VW / 2 - w / 2, 208, w, 4, VERM, .95, (t - .3) * 1.6); ctx.restore();
   }
 }
+const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10 };
 const chapter = (n, t) => { Snd.sfx('bell'); return UI.push(new ChapterCard(n, t)); };
 
 /* ----- Inventory helpers ----- */
@@ -223,7 +209,9 @@ function invList(filter) {
 function fmtTime(t) { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return h + ':' + String(m).padStart(2, '0'); }
 
 /* ----- Shops & inns ----- */
-class GoldPanel extends Widget { draw() { drawWin(12, 8, 130, 24); text(G.gold + ' mon', 77, 13, { align: 'center', color: '#f0d070' }); } }
+class GoldPanel extends Widget { draw() { inkStroke('stroke', 6, 6, 150, 26, INK, .85); drawMon(24, 18.5, 6.5); text(G.gold + ' mon', 37, 12, { size: 12, color: GOLDT }); } }
+/* a mon: the round coin with a square hole */
+function drawMon(x, y, r) { ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(.4, .5, r + .5, 0, 7); ctx.fill(); ctx.fillStyle = '#c08f42'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.rect(r * .3, -r * .3, -r * .6, r * .6); ctx.fill('evenodd'); ctx.strokeStyle = '#ecca82'; ctx.lineWidth = r * .14; ctx.beginPath(); ctx.arc(0, 0, r * .84, 2.6, 5.4); ctx.stroke(); ctx.strokeStyle = '#6e4a1c'; ctx.beginPath(); ctx.arc(0, 0, r * .84, 5.6, 8.6); ctx.stroke(); ctx.strokeRect(-r * .34, -r * .34, r * .68, r * .68); ctx.restore(); }
 async function shop(stock, keeper) {
   const gp = new GoldPanel(); UI.stack.push(gp);
   try {
@@ -234,7 +222,7 @@ async function shop(stock, keeper) {
         let idx = 0;
         while (true) {
           const list = stock.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name, right: ITEMS[id].price, disabled: G.gold < ITEMS[id].price, desc: ITEMS[id].desc + '  (Owned: ' + (count(id) + Object.values(P.eq).filter(e => e === id).length) + ')' }));
-          const i = await menu(list, { x: 150, y: 20, w: 230, rows: 8, title: 'Buy', desc: true, index: idx });
+          const i = await menu(list, { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, list.length), lh: 19, title: 'Buy', desc: true, index: idx });
           if (i < 0) break; idx = i;
           const id = list[i].id; G.gold -= ITEMS[id].price; give(id, 1, true); Snd.sfx('coin'); toast('Bought ' + ITEMS[id].name);
         }
@@ -244,7 +232,7 @@ async function shop(stock, keeper) {
           const ids = invList(it => it.type !== 'key' && it.price > 0);
           if (!ids.length) { await say(keeper, "You've nothing I can buy."); break; }
           const list = ids.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name + ' ×' + count(id), right: Math.floor(ITEMS[id].price / 2), desc: ITEMS[id].desc }));
-          const i = await menu(list, { x: 150, y: 20, w: 230, rows: 8, title: 'Sell', desc: true, index: Math.min(idx, list.length - 1) });
+          const i = await menu(list, { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, list.length), lh: 19, title: 'Sell', desc: true, index: Math.min(idx, list.length - 1) });
           if (i < 0) break; idx = i;
           const id = list[i].id; takeItem(id); G.gold += Math.floor(ITEMS[id].price / 2); Snd.sfx('coin');
         }
@@ -292,34 +280,35 @@ function wheelOptions() {
 }
 class TechWheel extends Widget {
   constructor() { super(); this.opts = wheelOptions(); this.i = Math.max(0, this.opts.findIndex(o => o.id === P.active)); this.t = 0; }
-  pos(i) { const n = this.opts.length, a = -Math.PI / 2 + i / n * Math.PI * 2, r = n > 6 ? 78 : 66; return [VW / 2 + Math.cos(a) * r * 1.25, VH / 2 + 4 + Math.sin(a) * r]; }
+  // equal steps along the ellipse, so that the sides do not crowd
+  pos(i) {
+    const n = this.opts.length, ry = n > 6 ? 90 : 82, rx = Math.min(ry * 1.5, VW / 2 - 40); if (this.pn !== n + VW * .001) { this.pn = n + VW * .001; const N = 720, L = [0]; for (let k = 1; k <= N; k++) { const a = k / N * Math.PI * 2, b = (k - 1) / N * Math.PI * 2; L.push(L[k - 1] + Math.hypot((Math.sin(a) - Math.sin(b)) * rx, (Math.cos(a) - Math.cos(b)) * ry)); } this.pa = []; let k = 0; for (let j = 0; j < n; j++) { while (L[k] < L[N] * j / n) k++; this.pa.push(k / N * Math.PI * 2 - Math.PI / 2); } }
+    return [VW / 2 + Math.cos(this.pa[i]) * rx, VH / 2 + 1 + Math.sin(this.pa[i]) * ry];
+  }
   update(dt) {
     this.t += dt; const n = this.opts.length;
     if (!n) { if (Input.take('ok') || Input.take('cancel') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('menu')) this.finish(); return; }
     const [ax, ay] = Input.axis();
-    if (Math.hypot(ax, ay) > 0.5) { let idx = Math.round((Math.atan2(ay, ax) + Math.PI / 2) / (Math.PI * 2) * n); idx = ((idx % n) + n) % n; if (idx !== this.i) { this.i = idx; Snd.sfx('cursor'); } }
+    if (Math.hypot(ax, ay) > 0.5) { let idx = 0, bd = -9; for (let j = 0; j < n; j++) { const [px, py] = this.pos(j), ex = px - VW / 2, ey = py - VH / 2 - 1, d = (ex * ax + ey * ay) / Math.hypot(ex, ey); if (d > bd) { bd = d; idx = j; } } if (idx !== this.i) { this.i = idx; Snd.sfx('cursor'); } }
     if (Input.take('ok') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('tech')) this.choose();
     else if (Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); }
   }
-  choose(i) { if (i != null) this.i = i; const o = this.opts[this.i]; P.active = o.id; Snd.sfx('ok'); toast(o.name + ' set to T'); this.finish(); }
+  choose(i) { if (i != null) this.i = i; const o = this.opts[this.i]; P.active = o.id; Snd.sfx('ok'); toast(o.name + ' is ready on T'); this.finish(); }
   tap(lx, ly) { let best = -1, bd = 26; this.opts.forEach((o, i) => { const [x, y] = this.pos(i); const d = Math.hypot(x - lx, y - ly); if (d < bd) { bd = d; best = i; } }); if (best >= 0) this.choose(best); else if (Math.hypot(lx - VW / 2, ly - VH / 2) > 140) this.finish(); }
   draw() {
-    const k = Math.min(1, this.t * 6);
-    ctx.fillStyle = 'rgba(4,4,12,' + 0.6 * k + ')'; ctx.fillRect(0, 0, VW, VH);
-    if (!this.opts.length) { text('You know no techniques yet.', VW / 2, VH / 2 - 6, { size: 12, align: 'center' }); return; }
-    ctx.strokeStyle = 'rgba(216,196,138,' + 0.5 * k + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(VW / 2, VH / 2 + 4, (this.opts.length > 6 ? 78 : 66) * 1.25, this.opts.length > 6 ? 78 : 66, 0, 0, Math.PI * 2); ctx.stroke();
-    this.opts.forEach((o, i) => {
-      const [x, y] = this.pos(i), sel = i === this.i, r = sel ? 17 : 13;
-      ctx.fillStyle = sel ? 'rgba(120,30,30,.95)' : 'rgba(16,18,36,.92)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = sel ? '#f0d070' : (o.id === P.active ? '#c8a050' : '#6a5a40'); ctx.lineWidth = sel ? 2 : 1; ctx.stroke();
-      if (o.tool) ctx.drawImage(itemIcon(o.id), Math.round(x - 8), Math.round(y - 9));
-      else text(o.glyph, x, y - (sel ? 9 : 7), { size: sel ? 16 : 12, bold: true, align: 'center', color: sel ? '#fff0d0' : '#d8c8a0' });
-      text(o.info, x, y + r + 1, { size: 8, align: 'center', color: o.tool ? '#f0d070' : '#8ac0f0' });
+    const k = easeOut(this.t * 5), cx = VW / 2, cy = VH / 2 + 4; ctx.save(); ctx.globalAlpha = k;
+    ctx.fillStyle = 'rgba(6,5,8,.52)'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); inkImg('wash', cx - 175, cy - 118, 350, 236, '#050406', .75);
+    if (!this.opts.length) { text('You know no techniques yet.', cx, cy - 8, { size: 13, align: 'center' }); ctx.restore(); return; }
+    [...this.opts.keys()].sort((a, b) => (a === this.i) - (b === this.i)).forEach(i => {
+      const o = this.opts[i], [px, py] = this.pos(i), x = cx + (px - cx) * (.8 + .2 * k), y = cy + (py - cy) * (.8 + .2 * k), sel = i === this.i, s = sel ? 36 : 28;
+      if (sel) inkImg('enso', x - 28, y - 28, 56, 56, VERM2, 1);
+      if (o.tool) ctx.drawImage(itemIcon(o.id), x - s / 2, y - s / 2, s, s); else techSeal(o.id, x, y, s, true);
+      if (o.id === P.active && !sel) uiDia(x + s / 2 - 2, y - s / 2 + 3, 3, VERM2);
+      text(o.info, x, y + s / 2 + (sel ? 3 : -1), { size: 9, bold: true, align: 'center', color: o.tool ? GOLDT : KIC });
     });
-    const o = this.opts[this.i];
-    text(o.name, VW / 2, VH / 2 - 6, { size: 13, bold: true, align: 'center', color: '#f0e2b0' });
-    wrap(o.desc, 150, 9).slice(0, 3).forEach((l, j) => text(l, VW / 2, VH / 2 + 10 + j * 11, { size: 9, align: 'center', color: '#c8bc98' }));
-    text('Pick with the stick / arrows · A or W to set · B to close', VW / 2, VH - 16, { size: 9, align: 'center', color: '#8a8070' });
+    const o = this.opts[this.i]; text(o.name, cx, cy - 17, { size: 15, fam: 'm', align: 'center', color: '#f4e9cf' });
+    wrap(o.desc, 128, 9.5).slice(0, 4).forEach((l, j) => text(l, cx, cy + 3 + j * 11, { size: 9.5, align: 'center', color: SUBT }));
+    text('Stick / arrows to pick   ·   A to set   ·   B to close', cx, VH - 15, { size: 9.5, align: 'center', color: DIMT }); ctx.restore();
   }
 }
 cv.addEventListener('pointerdown', e => {

@@ -31633,6 +31633,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
   var DYN = "CUXOVKL_t";
   var KEY = "kagenuma_g3";
   var S3 = window.R3 = {
+    U,
     T: 1,
     ok: false,
     active: false,
@@ -31724,7 +31725,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
       this.dying = [];
     },
     setQuality(q) {
-      this.q = clamp(q, 0, 2);
+      this.q = clamp(q, 0, 3);
       this.saveSettings();
       if (!this.ready) return;
       const e = this.e;

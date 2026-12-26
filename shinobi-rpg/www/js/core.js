@@ -18,8 +18,8 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
-const FONT = "'Noto Serif','Noto Serif JP','Yu Mincho','Hiragino Mincho ProN',Georgia,'Times New Roman',serif";
-const font = (sz, b, it) => (it ? 'italic ' : '') + (b ? 'bold ' : '') + sz + 'px ' + FONT;
+const FONTS = { t: "KText,KMincho,'Noto Serif','Noto Serif JP',Georgia,serif", m: "KMincho,'Noto Serif JP',Georgia,serif", b: "KBrush,KMincho,'Noto Serif JP',serif" };
+const font = (sz, b, it, fam) => (it ? 'italic ' : '') + (b ? 'bold ' : '') + sz + 'px ' + FONTS[fam || 't'];
 
 const R = {
   i: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
@@ -69,7 +69,7 @@ const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arrow
   KeyC: 'shuriken', KeyL: 'shuriken', KeyV: 'tech', KeyI: 'tech', KeyQ: 'tabL', KeyE: 'tabR', KeyR: 'wheel', KeyF: 'sneak', ControlLeft: 'sneak', KeyM: 'menu', Tab: 'menu', KeyP: 'menu' };
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) Input.press(typeof UI !== 'undefined' && UI.stack.length ? 'cancel' : 'menu'); return; }
-  const a = KEYS[e.code]; if (a) { e.preventDefault(); if (!e.repeat) Input.press(a); }
+  const a = KEYS[e.code]; if (a) { e.preventDefault(); Input.padOn = false; if (!e.repeat) Input.press(a); }
 });
 window.addEventListener('keyup', e => {
   if (e.code === 'Escape') { Input.release('cancel'); Input.release('menu'); return; }
@@ -85,7 +85,7 @@ function pollGamepad() {
   for (const k in map) {
     const b = gp.buttons[k]; const on = !!(b && b.pressed);
     const key = 'gp' + k;
-    if (on && !Input.pad[key]) Input.press(map[k]);
+    if (on && !Input.pad[key]) { Input.press(map[k]); Input.padOn = true; }
     if (!on && Input.pad[key]) Input.release(map[k]);
     Input.pad[key] = on;
   }
