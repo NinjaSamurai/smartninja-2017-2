@@ -276,6 +276,10 @@ async function loadGame() {
   newPlayer(); Object.assign(P, d.P);
   G.inv = d.inv || {}; G.gold = d.gold || 0; G.flags = d.flags || {}; G.playtime = d.playtime || 0;
   await loadMap(d.mapId, 0, 0, d.dir, d.x, d.y);
+  { // a record from an older version may stand where a stall or a wall stands now: step to the nearest open ground
+    const p = G.pl, tx = Math.floor(p.x / 16), ty = Math.floor((p.y + 2) / 16), free = (x, y) => x > 0 && y > 0 && x < G.map.w - 1 && y < G.map.h - 1 && !isSolidTile(tileAt(x, y));
+    if (isSolidTile(tileAt(tx, ty))) { let b = null, bd = 1e9; for (let y = ty - 5; y <= ty + 5; y++) for (let x = tx - 5; x <= tx + 5; x++) if (free(x, y) && (free(x - 1, y) || free(x + 1, y)) && (free(x, y - 1) || free(x, y + 1))) { const q = Math.hypot(x - tx, y - ty); if (q < bd) { bd = q; b = [x, y]; } } if (b) { p.x = b[0] * 16 + 8; p.y = b[1] * 16 + 10; } }
+  }
   return true;
 }
 function newGame() { newPlayer(); G.inv = { onigiri: 3 }; G.gold = 30; G.flags = {}; G.playtime = 0; }

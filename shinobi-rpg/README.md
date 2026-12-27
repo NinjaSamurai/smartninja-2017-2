@@ -2,8 +2,8 @@
 
 An offline story RPG set in Iga Province in 1580, the year before Oda Nobunaga's armies came.
 
-**Play it on Android:** install `dist/Kagenuma3D.apk` (Android 5.0 or newer, about 54 MB). It asks for no permissions and needs no internet.
-It installs next to version 5.1 (`dist/Kagenuma.apk`) as a separate app, so old saves are not carried over.
+**Play it on Android:** install `dist/Kagenuma3D.apk` (Android 5.0 or newer, about 68 MB). It asks for no permissions and needs no internet.
+It updates version 6.0 in place and keeps its saves. Version 5.1 (`dist/Kagenuma.apk`) is a separate app, so saves from it are not carried over.
 
 **Play it in a browser:** browsers do not let a page opened from disk load its own files, so start a small local server:
 ```
@@ -19,6 +19,15 @@ His sister Yuki's grave holds nothing but a name...
 
 Five chapters and an epilogue: the burned village → Iga Forest → Ueno market town → Akame Falls → Kuroiwa fortress → Karasu-jō, the Crow Castle.
 Two choices near the end change how the epilogue plays out.
+
+## What is new in version 7
+- **Faster picture:** the ground, the shadows of still things and the far trees are drawn once and reused. On the test machine a High frame now costs roughly a quarter to a third of what it did in version 6.
+- **New faces, hands and clothes** for the whole cast, with expressions that follow the words, blinking and eye movement. The scarf is a real cloth simulation that stays outside the body.
+- **Calmer leaves and grass:** treetops move as one mass and hold still between frames.
+- **A more open world:** a new valley with the Otogi pass road, roadside encounters, lookouts with a painted map of Iga, a stone Jizō road for quick travel, day and night, places you find by looking instead of by markers.
+- **Riddles from the period:** the five-coloured rice, a cipher board, cat's-eye time-keeping, coins on a balance, a trail of folded papers.
+- **The year 1580** in houses, clothes, coins, letters and food; short notes in the journal explain the true customs behind them.
+- **Buttons with words:** the touch buttons say what they do, and the large one changes when something can be used.
 
 ## What is new in version 6
 The whole picture was thrown out and rebuilt. Rules, story, maps, sound and music carry on from version 5.
