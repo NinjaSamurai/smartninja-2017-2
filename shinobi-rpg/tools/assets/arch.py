@@ -612,6 +612,7 @@ class Dress:
     def waterfall(s): pass
     def run(s):
         g, r = s.g, s.r; id_ = s.id; t = s.t; H_, W_ = t.shape
+        if id_.startswith('r_'): import rooms; rooms.build(s); return g
         rg = regions(t, 'RHD', 0, 0); s.reg = rg
         for i, (x0, y0, x1, y1) in enumerate(rg):
             yH = y1 - 1; door = [x for x in range(x0, x1) if t[yH, x] == 'D']; door = door[0] if door else None
@@ -663,5 +664,8 @@ def dress(b):
         for k in range(len(u)): f = F[inv == k]; ids, fi = np.unique(f, return_inverse=True); v = V[ids]; pk.mesh(f's{k}', v[:, :3], fi.reshape(-1, 3), v[:, 3:6], v[:, 6:8], v[:, 8:12], M=np.round(v[:, 12:16])); pk.meta['static'].append(f's{k}')
         g2 = getattr(s, 'g2', None)
         if g2 is not None and g2.V: U, UF = g2.data(); U[:, 11] = np.where(U[:, 15] >= 200, 1, .72); pk.mesh('hi', U[:, :3], UF, U[:, 3:6], U[:, 6:8], U[:, 8:12], M=np.round(U[:, 12:16])); pk.meta['hi'] = 1; print('hi', len(UF))
+        for nm in ('sh', 'lit'):      # rooms: a roof that only the sun can see, and the daylight behind the bars that the sun cannot
+            q = getattr(s, nm, None)
+            if q is not None and q.V: U, UF = q.data(); pk.mesh(nm, U[:, :3], UF, U[:, 3:6], U[:, 6:8], U[:, 8:12], M=np.round(U[:, 12:16])); pk.meta[nm] = 1
         print('static', len(V), 'verts', len(F), 'tris', len(u), 'chunks', len(b.lights), 'lights')
     b.static = static; return V[:, :3], F

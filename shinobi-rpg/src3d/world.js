@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mat, depthMat, U } from './glsl.js'; import { Ground, GU } from './ground.js';
 export const TILE = 1.6;
 const V = THREE.Vector3;
-export const WU = { uRf: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uRk: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWin: { value: 0 }, uShZ: { value: -1e9 }, uHgt: { value: null }, uMisc: { value: null }, uMap: { value: new THREE.Vector4() }, uG: { value: null }, uGn: { value: null }, uB: { value: null }, uBn: { value: null }, uFol: { value: null }, uFoln: { value: null }, uWat: { value: null },
+export const WU = { uRf: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uRk: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uWin: { value: 0 }, uDay: { value: new THREE.Vector3() }, uShZ: { value: -1e9 }, uHgt: { value: null }, uMisc: { value: null }, uMap: { value: new THREE.Vector4() }, uG: { value: null }, uGn: { value: null }, uB: { value: null }, uBn: { value: null }, uFol: { value: null }, uFoln: { value: null }, uWat: { value: null },
   uSeason: { value: new THREE.Vector4(1, 1, 1, 0) }, uGrassA: { value: new THREE.Color('#2c3a14') }, uGrassB: { value: new THREE.Color('#8a8a3c') }, uMoss: { value: new THREE.Vector4(.16, .20, .07, .6) }, uWater: { value: new THREE.Vector4(-.2, 0, 0, 1) }, uWaterC: { value: new THREE.Color('#0d2b2a') }, uWaterK: { value: new THREE.Vector3(3.2, 1.6, 1.5) }, uLay: { value: new Int32Array(8) }, uLayS: { value: new Float32Array(8) }, uW0: { value: null }, uW1: { value: null }, uSign: { value: null }, uFall: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeaf: { value: null }, uLeafA: { value: new THREE.Color(.30, .035, .012) }, uLeafB: { value: new THREE.Color(.42, .19, .03) }, uGlow: { value: 1.5 } };
 const MAPF = `uniform sampler2D uHgt,uMisc; uniform vec4 uMap; vec2 muv(vec2 p){return (p-uMap.xy)*uMap.zw;}\n`;
 /* ------------------------------------------------ terrain */
@@ -115,17 +115,17 @@ export const archV = `in vec3 position; in vec3 normal; in vec2 uv; in vec4 colo
 #ifdef INST
 in mat4 aX; in vec4 aT;
 #endif
-uniform float uWin; out vec3 vP; out vec3 vN; out vec2 vU; out vec4 vC; flat out vec3 vM; out float vE; out float vH;
-void main(){ vec3 p=position,n=normal; vH=p.y; vE=0.;
+uniform float uWin; out vec3 vP; out vec3 vN; out vec2 vU; out vec4 vC; flat out vec3 vM; out float vE; out float vD; out float vH;
+void main(){ vec3 p=position,n=normal; vH=p.y; vE=0.; vD=0.;
 #ifdef INST
   p=(aX*vec4(p,1.)).xyz; n=mat3(aX)*n; vE=aT.w; vC=vec4(color.rgb*aT.rgb,color.a);
 #else
   vC=color;
 #endif
-  if(aM.w>0.&&aM.w<200.){ vec3 w=windAt(p); float k=aM.w/100.; p.xz+=w.xz*k*.42; p.z+=k*(.05*sin(uTime*2.3+p.x*3.1+p.y*2.)+.02*sin(uTime*5.1+p.x*7.)); p.y+=k*length(w.xz)*.05; }
+  if(aM.w==199.) vD=1.; else if(aM.w>0.&&aM.w<200.){ vec3 w=windAt(p); float k=aM.w/100.; p.xz+=w.xz*k*.42; p.z+=k*(.05*sin(uTime*2.3+p.x*3.1+p.y*2.)+.02*sin(uTime*5.1+p.x*7.)); p.y+=k*length(w.xz)*.05; }
   vP=p; vN=n; vU=uv; vM=aM.xyz; vE+=aM.w==200.?uWin:aM.w>200.?(aM.w-199.)/55.:0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-export const archF = `uniform sampler2DArray uB,uBn; uniform sampler2D uSign,uMisc; uniform float uGlow; uniform vec4 uMap; in vec3 vP; in vec3 vN; in vec2 vU; in vec4 vC; flat in vec3 vM; in float vE; in float vH;
-uniform vec4 uRf[2]; uniform vec2 uRk[2]; uniform float uWin;
+export const archF = `uniform sampler2DArray uB,uBn; uniform sampler2D uSign,uMisc; uniform float uGlow; uniform vec4 uMap; in vec3 vP; in vec3 vN; in vec2 vU; in vec4 vC; flat in vec3 vM; in float vE; in float vH; in float vD;
+uniform vec4 uRf[2]; uniform vec2 uRk[2]; uniform float uWin; uniform vec3 uDay;
 void main(){ float lift=0.;
   #ifndef INST
   for(int i=0;i<2;i++) if(uRk[i].y>0.&&vP.x>uRf[i].x&&vP.z>uRf[i].y&&vP.x<uRf[i].z&&vP.z<uRf[i].w){ lift=uRk[i].y; if(vP.y>uRk[i].x&&ign(gl_FragCoord.xy)<lift*1.01) discard; } // the whole roof comes off the house he walks behind
@@ -135,7 +135,7 @@ void main(){ float lift=0.;
   float g=smoothstep(.55,.0,vP.y+(texture(uNoise,vP.xz*.6).g-.5)*.5); if(vM.x<31.5&&N.y<.6) a*=mix(vec3(1.),vec3(.62,.60,.52),g*.8); // rising damp and dirt
   #endif
   float wet=uWet*smoothstep(.2,.9,N.y); r=mix(r,.25,wet*.7); a*=1.-.35*wet;
-  Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=max(r,.08); s.metal=vM.z/255.; s.ao=ao*vC.a; s.spec=.8; vec3 c=shade(s,vP,normalize(uCam-vP),1.); c+=a*(uHor*.55+uSky*.35+uSunCol*.05+vec3(1.,.56,.26)*uWin*1.9)*lift*ao*vC.a; if(vE>0.){ float fl=.86+.14*sin(uTime*9.+vP.x*3.+vP.z*2.)*sin(uTime*5.3+vP.z*4.); c+=a*vec3(1.,.60,.26)*vE*fl*uGlow; } oCol=vec4(fog(c,vP),gMark); }`;
+  Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=max(r,.08); s.metal=vM.z/255.; s.ao=ao*vC.a; s.spec=.8; vec3 c=shade(s,vP,normalize(uCam-vP),1.); c+=a*(uHor*.55+uSky*.35+uSunCol*.05+vec3(1.,.56,.26)*uWin*1.9)*lift*ao*vC.a; if(vE>0.){ float fl=.86+.14*sin(uTime*9.+vP.x*3.+vP.z*2.)*sin(uTime*5.3+vP.z*4.); c+=a*vec3(1.,.60,.26)*vE*fl*uGlow; } c+=a*uDay*vD; oCol=vec4(fog(c,vP),gMark); }`;
 export class World {
   constructor(eng) { this.e = eng; this.scene = new THREE.Group(); this.shs = [0, 1, 2].map(() => { const q = new THREE.Scene(); q.matrixWorldAutoUpdate = false; q.userData.n = 0; return q; }); this.groups = []; this.mats = {}; this.flora = eng.flora; }
   hAt(x, z) { // metres
@@ -143,7 +143,7 @@ export class World {
     return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v;
   }
   build(pk) {
-    this.dispose(); this.pk = pk; const m = this.map = pk.meta.map, e = this.e; WU.uSeason.value.w = m.id === 'spring' ? 1 : 0; WU.uShZ.value = { castle: 33.2 * TILE, fortress: 14 * TILE }[m.id] || -1e9; U.uShP.value.w = WU.uShZ.value; this.rfI = null; for (const q of WU.uRk.value) q.set(0, 0); const [nx, ny] = m.grid, [W, H] = m.fine; this.nx = nx; this.ny = ny; const q = pk.arr(pk.meta.hgt), [lo, hi] = m.hr; const h = this.hf = new Float32Array(nx * ny); for (let i = 0; i < h.length; i++) h[i] = lo + q[i] / 65535 * (hi - lo); const qw = pk.arr(pk.meta.wlk), [l2, h2] = m.wr, wf = this.wf = new Float32Array(nx * ny); for (let i = 0; i < wf.length; i++) wf[i] = l2 + qw[i] / 65535 * (h2 - l2);
+    this.dispose(); this.pk = pk; const m = this.map = pk.meta.map, e = this.e; this.room = m.id.startsWith('r_') ? new THREE.Vector4(1.5, 1.5, (m.w - 1) * TILE + .1, (m.h - 1) * TILE + .1) : null; WU.uSeason.value.w = m.id === 'spring' ? 1 : 0; WU.uShZ.value = { castle: 33.2 * TILE, fortress: 14 * TILE }[m.id] || -1e9; U.uShP.value.w = WU.uShZ.value; this.rfI = null; for (const q of WU.uRk.value) q.set(0, 0); const [nx, ny] = m.grid, [W, H] = m.fine; this.nx = nx; this.ny = ny; const q = pk.arr(pk.meta.hgt), [lo, hi] = m.hr; const h = this.hf = new Float32Array(nx * ny); for (let i = 0; i < h.length; i++) h[i] = lo + q[i] / 65535 * (hi - lo); const qw = pk.arr(pk.meta.wlk), [l2, h2] = m.wr, wf = this.wf = new Float32Array(nx * ny); for (let i = 0; i < wf.length; i++) wf[i] = l2 + qw[i] / 65535 * (h2 - l2);
     const o = -m.margin * TILE; WU.uMap.value.set(o, o, 1 / (W * .2), 1 / (H * .2));
     const hh = new Uint16Array(nx * ny); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(h[i]);
     const T = (d, w, hgt, f, t) => { const x = new THREE.DataTexture(d, w, hgt, f, t); x.minFilter = x.magFilter = THREE.LinearFilter; x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; x.needsUpdate = true; this.tex.push(x); return x; }; this.tex = [];
@@ -154,7 +154,7 @@ export class World {
     const pa = new THREE.BufferAttribute(P, 3), na = new THREE.BufferAttribute(N, 4, true); const tm = this.m('terr', () => mat({ v: terrV, f: terrF, u: WU, defs: '#define TQ ' + e.Q.tq + '\n#define GK 1.\n', shq: e.Q.shq })), td = this.m('terrD', () => depthMat({ v: `in vec3 position; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }` })); const CH = 48; this.tg = []; this.tm = tm; this.tc = this.m('terrC', () => mat({ v: terrCV, f: terrCF, vlit: true, u: Object.assign({}, WU, GU), shq: e.Q.shq })); if (!this.gc) this.gc = new Ground(e, bakeF); this.gc.clear();
     for (let cj = 0; cj < ny - 1; cj += CH) for (let ci = 0; ci < nx - 1; ci += CH) { const I = []; let y0 = 1e9, y1 = -1e9; const ej = Math.min(ny - 1, cj + CH), ei = Math.min(nx - 1, ci + CH); for (let j = cj; j < ej; j++) for (let i = ci; i < ei; i++) { const a = j * nx + i; I.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); y0 = Math.min(y0, h[a]); y1 = Math.max(y1, h[a]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', na); g.setIndex(I); const c = new V(P[(cj * nx + ci) * 3], y0, P[(cj * nx + ci) * 3 + 2]), d = new V(P[(ej * nx + ei) * 3], y1, P[(ej * nx + ei) * 3 + 2]); g.boundingSphere = new THREE.Box3(c, d).getBoundingSphere(new THREE.Sphere()); this.tg.push(this.add(g, tm, td, 1)); }
     for (const k of pk.meta.static || []) this.add(pk.geo(k), this.m('arch', () => mat({ v: archV, f: archF, u: WU, shq: e.Q.shq, side: THREE.DoubleSide })), this.m('archD', () => depthMat({ v: archV, u: WU, side: THREE.DoubleSide })), -3, false);
-    this.hi = pk.meta.hi ? this.add(pk.geo('hi'), this.m('archHi', () => mat({ v: archV, f: archF, u: WU, shq: e.Q.shq, side: THREE.FrontSide })), null, 0, false) : null; if (this.hi) this.hi.visible = false; // upper walls and ceilings, only for low story shots
+    this.hi = pk.meta.hi ? this.add(pk.geo('hi'), this.m('archHi', () => mat({ v: archV, f: archF, u: WU, shq: e.Q.shq, side: THREE.FrontSide })), null, 0, false) : null; if (this.hi) this.hi.visible = false; if (pk.meta.lit) this.add(pk.geo('lit'), this.mats.arch, null, 0, false); if (pk.meta.sh) { const g = pk.geo('sh'), d = new THREE.Mesh(g, this.mats.archD); d.matrixAutoUpdate = false; const a = new THREE.Object3D(); this.scene.add(a); this.groups.push({ a, d, g: null }); } // upper walls and ceilings, only for low story shots
     this.buildFlora(pk); WU.uLeaf.value = pk.meta.leaf ? T(pk.arr(pk.meta.leaf), nx, ny, THREE.RedFormat, THREE.UnsignedByteType) : null; this.buildGrass(); this.buildLitter(pk); this.buildWater(pk); this.buildFall(pk);
     // shadow casters in three parts of about the same weight
     this.shs.forEach(q => { q.userData.n = 0; }); this.shNew = true; const W8 = x => { const g = x.d.geometry, n = (g.index ? g.index.count : 0) / 3; const b = g.getAttribute('aI0'); return b ? n * Math.min(b.count, 14) : n * .5; }; for (const x of this.groups.filter(x => x.d).sort((a, b) => W8(b) - W8(a))) { const q = this.shs.reduce((a, b) => a.userData.n <= b.userData.n ? a : b); q.add(x.d); q.userData.n += W8(x); }

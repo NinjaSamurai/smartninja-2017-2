@@ -15,7 +15,7 @@ const isNight = () => dayPart() === 'night', isDark = () => dayPart() !== 'day';
 const daysOut = () => (G.flags.day || 5) - 5;
 /* places under the open sky follow the clock; the grove keeps its moon, the crows keep their lamps */
 const SKY_MAPS = { village: 1, forest: 1, town: 1, pass: 1, otogi: 1 };
-function skyNow(id) { if (!SKY_MAPS[id]) return null; if (id === 'village' && !F('townSeen')) return null; return dayPart(); }
+function skyNow(id) { if (MAPS[id] && MAPS[id].room) id = MAPS[id].of; if (!SKY_MAPS[id]) return null; if (id === 'village' && !F('townSeen')) return null; return dayPart(); }
 function advance(n) { if (!clockOn()) return; let h = hour() + n; while (h > 11) { h -= 12; G.flags.day = (G.flags.day || 5) + 1; } G.flags.hr = h; }
 function hoursTo(h) { return (h - hour() + 12) % 12 || 12; }
 async function passTime(n, txt) {
@@ -122,7 +122,7 @@ const JIZO = {
 const JIZO_OF = { village: 'village', forest: 'forest', otogi: 'otogi', castle: 'castle' };
 function jizoHere() { if (G.mapId === 'pass') return G.pl.y < 14 * 16 ? 'passTop' : 'pass'; if (G.mapId === 'town') return 'town'; return JIZO_OF[G.mapId]; }
 const known = id => F('seen_' + id) || F('glimpsed_' + id);
-const igaPos = id => IGA[id] || (id === 'spring' ? IGA.village : null);
+const igaPos = id => MAPS[id] && MAPS[id].room ? IGA[MAPS[id].of] : IGA[id] || (id === 'spring' ? IGA.village : null);
 /* what is hidden on a map, so that a finished place can wear a red seal */
 function secretsOf(id) { const m = parseMap(id), o = []; for (const k in m.chests) o.push('chest_' + id + '_' + k.replace(',', '_')); for (const d of m.digs || []) o.push('dig_' + id + '_' + d[0] + '_' + d[1]); for (const s of (typeof PLACE_SECRETS !== 'undefined' && PLACE_SECRETS[id]) || []) o.push(s); return o; }
 const complete = id => { const s = secretsOf(id); return s.length > 0 && s.every(F); };
@@ -139,6 +139,7 @@ function nextHop(a, b) { if (a === b) return null; const from = { [a]: null }, q
 /* the point in this map the wind should lean to: a pencilled note if one was chosen, else the story */
 function leadPoint() {
   const n = G.flags.follow && RUMOURS[G.flags.follow]; let t = n && n.at && !n.done() ? n.at : leadTo(); if (!t) return null;
+  if (G.map.room) { const d = G.map.door, e = G.map.exits[0]; if (t[0] === G.map.of && t[1] != null && Math.hypot(t[1] - d[0], t[2] - d[1]) < 1.5) return G.map.lead ? [G.map.lead[0] * 16, G.map.lead[1] * 16] : null; return [(e.x + 1) * 16, (e.y + .5) * 16]; }
   if (t[0] !== G.mapId) { const h = nextHop(G.mapId, t[0]); if (!h) return null; const e = G.map.exits.find(e => e.to === h) || (G.map.events || []).find(e => e.way === h && (!e.cond || e.cond())); return e ? [(e.x + (e.w || 1) / 2) * 16, (e.y + .5) * 16] : null; }
   return t[1] == null ? null : [(t[1] + .5) * 16, (t[2] + .5) * 16];
 }
@@ -198,9 +199,9 @@ async function shrine() {
 /* ---------------------------------------------------------------- called by the game */
 /* before the people of a map are put in their places */
 function worldEnter(m) {
-  if (!G.sameMap && G.lastMap && G.lastMap !== m.id) advance(1); G.lastMap = m.id;
-  if (m.dark0 == null) m.dark0 = m.dark || 0; const k = skyNow(m.id); m.sky = k; m.dark = k === 'night' ? Math.max(.62, m.dark0) : k === 'dusk' || k === 'dawn' ? Math.max(.22, m.dark0 * .8) : k === 'day' && m.id === 'village' ? .1 : m.dark0; m.parts0 = m.parts0 || m.parts; m.parts = m.parts0;
-  const part = k || 'day'; for (const n of m.npcs) if (n.at) { const q = n.at[part]; n.off = q === null; const [x, y, d, pose] = q || [n.x, n.y, n.dir0]; n.x0 = x; n.y0 = y; n.dir = d || n.dir0; n.dirN = d || n.dir0; if (!n.poseIf) n.pose = pose || null; }
+  if (!m.room) { if (!G.sameMap && G.lastMap && G.lastMap !== m.id) advance(1); G.lastMap = m.id; }      // stepping indoors takes no time
+  if (m.dark0 == null) m.dark0 = m.dark || 0; const k = skyNow(m.id); m.sky = m.room ? null : k; m.dark = m.room ? (k === 'night' ? .5 : .25) : k === 'night' ? Math.max(.62, m.dark0) : k === 'dusk' || k === 'dawn' ? Math.max(.22, m.dark0 * .8) : k === 'day' && m.id === 'village' ? .1 : m.dark0; m.parts0 = m.parts0 || m.parts; m.parts = m.parts0;
+  if (m.before) m.before(); const part = k || 'day'; for (const n of m.npcs) if (n.at) { const q = n.at[part]; n.off = q === null; const [x, y, d, pose] = q || [n.x, n.y, n.dir0]; n.x0 = x; n.y0 = y; n.dir = d || n.dir0; n.dirN = d || n.dir0; if (n.pose0 === undefined) n.pose0 = n.pose || null; if (!n.poseIf) n.pose = q ? pose || null : n.pose0; }
   if (typeof placeEnter === 'function') placeEnter(m, part);
 }
 /* each new tile Ren stands on */

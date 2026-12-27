@@ -27,6 +27,10 @@ function resolveTiles(e) {
       } else { e.x += dx / d * (r - d); e.y += dy / d * (r - d); }
       hit = true;
     }
+    for (const b of G.map.boxes || []) { // furniture: rectangles in tiles
+      const c2 = e.y - 3, q = r - 1.2, X0 = b[0] * 16, Y0 = b[1] * 16, X1 = b[2] * 16, Y1 = b[3] * 16, px = clamp(e.x, X0, X1), py = clamp(c2, Y0, Y1), dx = e.x - px, dy = c2 - py, d = Math.hypot(dx, dy); if (d >= q) continue;
+      if (d < .001) { const l = e.x - X0, rr = X1 - e.x, u = c2 - Y0, bt = Y1 - c2, m = Math.min(l, rr, u, bt); if (m === l) e.x = X0 - q; else if (m === rr) e.x = X1 + q; else if (m === u) e.y = Y0 - q + 3; else e.y = Y1 + q + 3; } else { e.x += dx / d * (q - d); e.y += dy / d * (q - d); } hit = true;
+    }
   }
   return hit;
 }
@@ -51,6 +55,7 @@ function boxFreeCircle(x, y, r) {
   for (let ty = Math.floor((y - 3 - r) / 16); ty <= Math.floor((y - 3 + r) / 16); ty++) for (let tx = Math.floor((x - r) / 16); tx <= Math.floor((x + r) / 16); tx++) if (solidFor(fake, tx, ty)) {
     const px = clamp(x, tx * 16, tx * 16 + 16), py = clamp(y - 3, ty * 16, ty * 16 + 16); if (Math.hypot(x - px, y - 3 - py) < r) return false;
   }
+  for (const b of G.map.boxes || []) if (Math.hypot(x - clamp(x, b[0] * 16, b[2] * 16), y - 3 - clamp(y - 3, b[1] * 16, b[3] * 16)) < r - 1.2) return false;
   return true;
 }
 function separateActors(list) {

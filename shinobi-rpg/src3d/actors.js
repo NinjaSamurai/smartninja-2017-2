@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mat, depthMat, Sil, U } from './glsl.js';
 import { WU } from './world.js';
-import { Clips, Rig, Skel, Pose, GRIP, NB, NM, sm, damp, wrap, qmul, qrot, qaxis, qaim, footSpeeds } from './anim.js';
+import { Clips, Rig, Skel, Pose, GRIP, NB, NM, sm, damp, wrap, qmul, qrot, qaxis, qaim, footSpeeds, seated } from './anim.js';
 const { sin, cos, abs, min, max, PI, hypot, exp, atan2 } = Math;
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const BASEPAL = ['c99a78', '2b2f3a', '333b4c', '5a5e68', '3a3230', '6a665e', '24242a', '17120f', '7a1c18', 'a8925e', '2c241e', '1c1c20', '6a1a18', 'a8803c', '7a7466', '4a4238', 'c4c8cc', '4a4a52', '1c1c26', '1a1416'];
@@ -23,10 +23,14 @@ export const LOOK = {
   samurai: { m: 'samurai', w: 'kat', sh: 'kats', st: 'two', pal: { 18: '3a1414', 19: '3a1010', 17: 'a8803c' } }, oda_officer: { m: 'samurai', w: 'kat', sh: 'kats', st: 'two', pal: { 1: '2c2240', 2: '4a3660', 3: 'c8bcd0', 11: '1c1c24', 12: '5a4a8a', 13: 'b89a40', 18: '2a2040', 19: '1c1428' } },
   monk: { m: 'monk', w: 'naginata', st: 'pole', pal: { 18: '4a2a18', 19: '2a140c', 17: '8a6a34' } }, hanzaki: { m: 'hanzaki', w: 'nodachi', st: 'great', pal: { 18: '3a1010', 17: '6a6258', 19: '18141a' } }, gensai: { m: 'gensai', w: 'kat', sh: 'kats', st: 'two', pal: { 18: '4a0f1a', 17: 'b8903e', 19: '2a0810', 16: 'd8dce4' } },
   dead: { m: 'man' },
+  // people behind doors
+  cook: { m: 'man', pal: { 1: '34363c', 2: '4e5058', 3: 'a8a294', 4: '1c1c20', 7: '1a1614' } }, traveller: { m: 'haru', pal: { 2: 'a89a78', 3: 'd8ccb0', 4: '8a3a2c', 5: '8c8674' } }, shopwife: { m: 'mother', pal: { 2: '5a4a6a' } }, boy: { m: 'child', pal: { 1: '3a4a5a', 2: '5a7088', 3: 'b8b0a0', 4: '7a5a34' } }, girl: { m: 'child', pal: { 1: '7a3a30', 2: 'a85444', 3: 'd0c0a0', 4: '3a3a4a' } },
+  teagirl: { m: 'woman', pal: { 1: '3a5a5a', 2: '5a8480', 3: 'd0c8b0', 4: '8a3a2c', 5: 'a08c6a' } }, ronin2: { m: 'kasaman', pal: { 1: '4a4438', 2: '6a604c' } }, farmer: { m: 'man', pal: { 1: '4c4636', 2: '6e6a4e', 3: 'b4a684', 4: '4a5a62', 7: '3a2e22' } }, carpenter: { m: 'man', pal: { 1: '3a4a58', 2: '54708a', 3: 'b8ac90', 4: '6a3a24', 7: '2a221c' } }, striker: { m: 'man', pal: { 1: '3c3028', 2: '5c4a3a', 3: '8a7c66', 4: '1e1c1c', 7: '1c1714' } }, carver: { m: 'hoshi', blind: 1, hold: 0 },
   // people of Ueno at their work
   sweeper: { m: 'woman', w: 'broom', st: 'tool', pal: { 1: '5a4636', 2: '7d6448', 3: 'b8a88a', 4: '3c4a5a', 5: '8a7a62', 18: 'a8905a', 19: '8a6a3c' } }, chopper: { m: 'man', w: 'axe', st: 'tool', pal: { 1: '4a3a2a', 2: '7a6042', 3: 'a89a7c', 4: '3a3026', 7: '2c241c', 16: '8a8c8e', 19: '7a5a38' } }, reaper: { m: 'haru', w: 'kama', pal: { 2: '56684c', 3: 'c4b890', 4: '8a4a34', 5: '9a9070', 16: 'a8aaa8', 19: '6a4a2c' } }, reaper2: { m: 'man', w: 'kama', pal: { 1: '4c4636', 2: '6e6a4e', 3: 'b4a684', 4: '4a5a62', 7: '3a2e22', 16: 'a8aaa8', 19: '6a4a2c' } },
   porter: { m: 'man', pal: { 1: '3a4656', 2: '4c6078', 3: 'a8a08c', 4: '7a3a2a', 7: '241e1a' } }, porter2: { m: 'man', pal: { 1: '5a4a3a', 2: '8a5c3c', 3: 'b0a48c', 4: '2e3c34', 7: '2a221c' } }, seller: { m: 'oldwoman', hunch: .8, pal: { 1: '54463c', 2: '6a5a66', 3: 'b8ac98', 4: '4a4a3a' } }, buyer: { m: 'woman', pal: { 1: '4a5a50', 2: '8a4038', 3: 'c8b896', 4: '3a3a4a', 5: 'a08c6a' } },
 };
+const FLOORC = { agura: 1, seiza: 1, tatehiza: 1 };
 const SKIRT = { woman: 1, haru: 1, mother: 1, innkeep: 1, miko: 1, clerk: 1, hoshi: 1, merchant: 1, priest: 1, oldwoman: 1, magistrate: 1, pilgrim: 1 }, FORMAL = { woman: 1, oldwoman: 1, haru: 1, mother: 1, innkeep: 1, miko: 1 };
 const DET = [ // per material: detail scale, normal strength, base roughness multiplier, spec, sheen, sss, metal
   [5, .5, .62, .7, 0, .45, 0], [11, .8, .95, .35, .5, .12, 0], [7, .55, .62, .7, .6, .05, 0], [4, .9, .72, .7, 0, 0, 0], [3, .35, .42, 1, 0, 0, 0], [3, .45, .5, 1, 0, 0, 1], [6, 1, .95, .4, 0, .3, 0], [6, .9, .55, .9, 0, .1, 0], [3, .8, .7, .6, 0, 0, 0], [1, 0, .16, 1.2, 0, 0, 0], [8, 1, .85, .45, .2, 0, 0], [6, 1, .95, .2, .16, .2, 0]];
@@ -95,7 +99,7 @@ export class Stage {
   face(n) { const F = this.faces || (this.faces = new Map()); let f = F.get(n); if (!f) { F.set(n, f = { u: { value: this.plain || (this.plain = plainTex()) }, n: 0 }); if (this.pk.meta.meshes[n] && this.pk.meta.meshes[n].fm) f.p = fetch(this.e.base + 'faces/' + n + '.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(this.e.q === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {}) })).then(im => { if (f.off) return im.close(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = this.e.q > 1 ? 4 : 1; t.needsUpdate = true; f.u.value = f.t = t; }).catch(() => 0); } f.n++; return f; }
   freeFaces() { for (const [n, f] of this.faces || []) if (f.n <= 0) { f.off = 1; if (f.t) { f.t.dispose(); f.t.image.close && f.t.image.close(); } this.faces.delete(n); } }
   rig(n) { return this.rigs[n] || (this.rigs[n] = new Rig(this.cl, this.pk.meta.meshes[n])); }
-  speeds() { return this.fs || (this.fs = footSpeeds(this.cl, this.rig('ren'))); }
+  speeds() { if (!this.fs) { this.fs = footSpeeds(this.cl, this.rig('ren')); seated(this.cl, this.rig('ren')); } return this.fs; }
   geo(n) { const g = this.pk.geo(n); if (g && !g._i) { for (const k of ['aJ', 'aM']) { g.attributes[k].gpuType = THREE.IntType; } g._i = 1; } return g; }
   mats(u, rib) { const q = this.e.Q.shq; const defs = rib ? '#define RIB\n' : ''; const uu = Object.assign({}, u, { uDet: { value: this.det }, uTie: u.uTie || { value: new THREE.Vector3(0, 1.6, -.1) }, uFace: u.uFace || { value: this.plain || (this.plain = plainTex()) }, uHgt: WU.uHgt }); return [mat({ v: defs + charV, f: charF, u: uu, shq: q, side: THREE.DoubleSide }), depthMat({ v: defs + charV, u: uu, side: THREE.DoubleSide })]; }
   get(id, key) { let a = this.act.get(id); if (a && a.key !== key) { this.drop(id); a = null; } if (!a) { a = new Actor(this, key); this.act.set(id, a); } a.seen = this.t; return a; }
@@ -146,12 +150,12 @@ export class Actor {
     // upper-body layer (guarding or aiming while the legs keep walking)
     const up = A && A.upper; this.up = damp(this.up, up ? 1 : 0, 22, dt); if (up) this.lastUp = A; if (this.up > .01 && this.lastUp) { this.clipPose(this.lastUp, pU, s); po.blend(pU, this.up, cl.mUp); }
     // additive secondary motion: lean into acceleration and turns, flinch, breathing
-    const b = cl.bi, F = [sin(this.yaw), cos(this.yaw)], ax = dt > 0 ? (vx - this.lv[0]) / dt : 0, az = dt > 0 ? (vz - this.lv[2]) / dt : 0; this.lv[0] = vx; this.lv[2] = vz; const fw = max(-1, min(1, (ax * F[0] + az * F[1]) / 40)); this.lean[0] = damp(this.lean[0], act ? 0 : fw * .22 + (s.pitch || 0), 9, dt); this.lean[1] = damp(this.lean[1], act ? 0 : max(-.28, min(.28, -w * v * .012)), 9, dt); this.hit[0] = damp(this.hit[0], 0, 9, dt); this.hit[1] = damp(this.hit[1], 0, 9, dt);
+    const b = cl.bi, F = [sin(this.yaw), cos(this.yaw)], ax = dt > 0 ? (vx - this.lv[0]) / dt : 0, az = dt > 0 ? (vz - this.lv[2]) / dt : 0; this.lv[0] = vx; this.lv[2] = vz; const fw = max(-1, min(1, (ax * F[0] + az * F[1]) / 40)); this.lean[0] = damp(this.lean[0], act ? (A.look ? s.pitch || 0 : 0) : fw * .22 + (s.pitch || 0), 9, dt); this.lean[1] = damp(this.lean[1], act ? 0 : max(-.28, min(.28, -w * v * .012)), 9, dt); this.hit[0] = damp(this.hit[0], 0, 9, dt); this.hit[1] = damp(this.hit[1], 0, 9, dt);
     const br = sin(U.uTime.value * 1.9 + this.rnd) * (this.cbt * .012 + (v < .2 ? .006 : 0)); const hx = this.hit[0] * F[1] - this.hit[1] * F[0], hz = this.hit[0] * F[0] + this.hit[1] * F[1];
     sk.solve(po, s.x, s.y, s.z, this.yaw + (s.spin || 0)); const R = [F[1], 0, -F[0]]; // character left axis
     const pitch = this.lean[0] + br + hz * .5, roll = this.lean[1] - hx * .5; if (abs(pitch) + abs(roll) > .002) { const k = .5; let q = qaxis(R[0], 0, R[2], pitch * k); const q2 = qaxis(F[0], 0, F[1], roll * k); const q3 = new Float32Array(4); qmul(q3, 0, q2, 0, q, 0); sk.turn(po, b.spine_01, q3); sk.turn(po, b.spine_02, q3); }
     if (s.twist) sk.turn(po, b.spine_02, qaxis(0, 1, 0, s.twist));
-    const hu = L.hunch; if (hu && !act) { const r = (n, a) => sk.turn(po, b[n], qaxis(R[0], 0, R[2], a)); r('spine_01', hu * .35); r('spine_02', hu * .4); r('spine_03', hu * .35); r('neck_01', -hu * .35); r('Head', -hu * .4); }
+    const hu = L.hunch; if (hu && (!act || A.look && !A.cut && FLOORC[A.c])) { const r = (n, a) => sk.turn(po, b[n], qaxis(R[0], 0, R[2], a)); r('spine_01', hu * .35); r('spine_02', hu * .4); r('spine_03', hu * .35); r('neck_01', -hu * .35); r('Head', -hu * .4); }
     // at ease: feet under the hips and arms by the side, not the wide fighter's stance of the source clip
     if (SKIRT[L.m] && !act && s.idle !== 'arms') { this.ab = damp(this.ab || 0, v < .3 && s.idle !== 'formal' ? 1 : 0, 6, dt); if (this.ab > .01) { const q = (.17) * this.ab, F = [sin(this.yaw), 0, cos(this.yaw)]; sk.turn(po, b.upperarm_r, qaxis(F[0], 0, F[2], -q)); sk.turn(po, b.upperarm_l, qaxis(F[0], 0, F[2], q)); } } // hands hang beside a wide skirt, not in it
     if (FORMAL[L.m] && !act) { this.robe = damp(this.robe || 0, s.idle === 'formal' && v < .3 ? 1 : 0, 6, dt); if (this.robe > .01) { const e = this.robe, w = [-.1, .22]; sk.turn(po, b.upperarm_r, qaxis(R[0], 0, R[2], w[0] * e)); sk.turn(po, b.lowerarm_r, qaxis(0, 1, 0, w[1] * e)); } } // the hand rests on the cloth, not in it

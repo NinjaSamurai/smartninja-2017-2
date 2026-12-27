@@ -34,6 +34,10 @@ function journalNotes() {
   if (F('tozo')) n.push("Tōzō swore the crows never had to climb our wall. \"Somebody opened it for them.\"");
   if (F('sakichi')) n.push('Sakichi says Sota was executed at Kuroiwa. A rumour is not a body.');
   if (F('sakichiAmbush')) n.push('Sakichi sold my name to the crows. The masked woman asked him about "a boy with a stitched left ear" — something only Sota, Yuki and I ever knew.');
+  if (F('postYuki') && !F('yukiRevealed')) n.push("Somebody practised with a sword in our storehouse, at night, from the left. Somebody else hung up a lantern for her. The knot is Father's.");
+  if (F('girlBlade') && !F('bladeGiven')) n.push('The smith of Ueno had a short sword waiting, ordered by Father in the spring for "somebody this tall." I am carrying it for her. I do not know where to.');
+  if (F('ledgerSeen') && !F('heads')) n.push('The apothecary of Ueno sold camphor and salt "for a head that has to keep." He asked if it had a mark the family would know. The buyer did not know.');
+  if (F('registerSeen') && !F('pp_mizuno')) n.push('In the land register of Ueno, Kagenuma is struck through in red. The red is older than the fire.');
   if (F('falls')) n.push('A masked woman who fights like Kōka saved me at Akame Falls. She calls herself Tsubaki: camellia.');
   if (F('read_yuki') && !F('yukiRevealed')) n.push('The camellia note is signed in Father\'s alphabet. "Yuki." The crows are very thorough.');
   if (F('ground')) n.push('The ground at our gate: someone waited, and lifted the bar, and set it down so that it would not make a noise. He drags a foot. Then he ran back, and Kuro bit him.');
@@ -643,6 +647,7 @@ async function yukiScene() {
   P.skills.push('camellia'); P.hp = maxHP(); P.ki = maxKi(); give('horoku', 3, true);
   Snd.sfx('level');
   P.active = 'camellia';
+  await bladeScene();
   await say('Yuki', 'And take these — Kōka hōroku. Karasu-jō is old, and its walls are cracked in places. A bomb opens more than one kind of door.');
   await say(`Ren and Yuki learned Tsubaki-otoshi — the Falling Camellia. One perfect cut that strikes every foe in sight. (It waits under ${kn('tech')}.)`);
   Music.play('dungeon');
@@ -887,15 +892,16 @@ async function dreamScene() {
 }
 async function sakichiAmbush() {
   setF('sakichiAmbush');
-  await say('The teahouse door hangs from one hinge. Inside: trays and benches overturned, tea spreading across the floor like a slow tide.');
+  if (!G.map.room) await say('The teahouse door hangs from one hinge.'); else { shot(5.5, 3.2, { d: 9.5, p: 9, y: 12, fy: 1.0, cut: 1, mv: { d: -3.2, y: -10, s: 9 } }); await say('Nobody is talking. The cups are still on the tables, and they are still steaming.'); }
   await say("Two men in black have Sakichi pinned to the wall. One draws a blade across his cheek — slowly, the way you'd sign your name.");
-  await say('Crow Scout', 'You talked to the wrong customer, old man.');
-  await battle(['scout', 'scout'], { intro: 'Crow scouts turn on you!' });
+  await say('Crow Scout', 'You talked to the wrong customer, old man.'); shot(null);
+  await battle(['scout', 'scout'], { replace: ['ts1', 'ts2'], intro: 'Crow scouts turn on you!' });
+  if (G.teaAmb) G.teaAmb = 2;
   await say('Sakichi', 'Heh. My face was never my fortune anyway.');
   await say('Sakichi', 'I owe you the truth, so here it is. After you left, I sold the crows your name. "The Kagenuma boy is alive and asking questions." They pay better than you, and they pay first.');
   await say('Ren', '...');
   await say('Sakichi', "Don't look at me like that. Everyone in this town sells something. I just have a better stall.");
-  if (withYuki()) await say('Sakichi', "Your friend won't come in. No. I would not either.");
+  if (F('tsubakiJoined')) await say('Sakichi', "Your friend won't come in. No. I would not either.");
   await say('Sakichi', 'So — something I never sold anyone. The masked woman, the night she came, asked me one question. "Have you heard of a boy with a stitched left ear?" Then she left silver and walked out.');
   await think('Only three people ever knew about that ear. Sota. Me. And Yuki, who held the lamp.');
   await say('Ren', 'Who is she, Sakichi?');

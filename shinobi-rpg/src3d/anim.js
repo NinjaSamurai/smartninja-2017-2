@@ -55,6 +55,31 @@ export class Skel {
   // attach extra bone i rigidly to a skinned bone: bind-space position/orientation
   attach(i, bone, P, Q) { const m = this.m, o = bone * 12, w = [0, 0, 0]; for (let r = 0; r < 3; r++) w[r] = m[o + r * 4] * P[0] + m[o + r * 4 + 1] * P[1] + m[o + r * 4 + 2] * P[2] + m[o + r * 4 + 3]; const k = bone * 16, inv = this.rig.inv; const iq = qbasis([inv[k], inv[k + 1], inv[k + 2]], [inv[k + 4], inv[k + 5], inv[k + 6]], [inv[k + 8], inv[k + 9], inv[k + 10]]), t = new Float32Array(4), q = new Float32Array(4); qmul(t, 0, this.qw, bone * 4, iq, 0); qmul(q, 0, t, 0, Q, 0); this.setExtra(i, w, q); }
 }
+/* sitting on a floor: nobody in this country owns a chair. The legs are laid out by hand over the breathing of an idle clip.
+   agura = cross-legged, seiza = on the heels, tatehiza = one knee up, the way a guest sits who may have to leave */
+const SEAT = {
+  agura: { h: .150, z: -.10, T: [[.80, -.085, .60], [.80, -.085, .60]], C: [[-.93, -.11, .20], [-.90, -.07, .02]], ft: [.95, .95], hand: [[.29, .27, .20], [-.29, .27, .20]], pitch: .13 },
+  seiza: { h: .285, z: -.16, T: [[.17, -.42, .90], [.17, -.42, .90]], C: [[-.06, -.035, -1], [-.06, -.035, -1]], ft: [1.35, 1.35], hand: [[.085, .335, .235], [-.085, .335, .235]], pitch: .03 },
+  tatehiza: { h: .150, z: -.08, T: [[.62, -.085, .78], [.16, .70, .72]], C: [[-.97, -.10, -.22], [-.02, -.98, -.06]], ft: [.95, .02], hand: [[.27, .27, .20], [-.10, .56, .25]], pitch: .15 } };
+export function seated(cl, rig) {
+  const b = cl.bi, off = rig.off, par = cl.par, sk = new Skel(rig), po = new Pose(), src = cl.c.idle, N = 25, inv = rig.inv, bind = i => { const k = i * 16; return qbasis([inv[k], inv[k + 4], inv[k + 8]], [inv[k + 1], inv[k + 5], inv[k + 9]], [inv[k + 2], inv[k + 6], inv[k + 10]]); };
+  const sb = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]], ortho = (v, d) => { const k = v[0] * d[0] + v[1] * d[1] + v[2] * d[2]; return nrm([v[0] - d[0] * k, v[1] - d[1] * k, v[2] - d[2] * k]); }, cj = q => [-q[0], -q[1], -q[2], q[3]], mu = (p, q) => { const o = [0, 0, 0, 0]; qmul(o, 0, p, 0, q, 0); return o; };
+  const fr = (d, p) => qbasis(cross(d, p), d, p), sc = rig.ks;
+  for (const name in SEAT) {
+    const S = SEAT[name], q = new Float32Array(N * NB * 4), t = new Float32Array(N * 3); for (let f = 0; f < N; f++) {
+      cl.sample('idle', src.d * f / (N - 1) * .9999, po); po.t[1] = (S.h * sc - off[1]) / rig.ks; po.t[0] = 0; po.t[2] = (S.z * sc - off[2]) / rig.ks; const pel = bind(b.pelvis); for (let k = 0; k < 4; k++) po.q[k] = pel[k]; sk.solve(po, 0, 0, 0, 0);
+      const spine = b.spine_01, ne = b.neck_01, la = Math.atan2(sk.pw[ne * 3 + 2] - sk.pw[spine * 3 + 2], sk.pw[ne * 3 + 1] - sk.pw[spine * 3 + 1]); if (!f) S.dl = S.pitch - la; sk.turn(po, spine, qaxis(1, 0, 0, S.dl * .5)); sk.turn(po, b.spine_02, qaxis(1, 0, 0, S.dl * .5));
+      ['l', 'r'].forEach((s, i) => {
+        const m = i ? -1 : 1, T = nrm([S.T[i][0] * m, S.T[i][1], S.T[i][2]]), C = nrm([S.C[i][0] * m, S.C[i][1], S.C[i][2]]), th = b['thigh_' + s], ca = b['calf_' + s], fo = b['foot_' + s], ba = b['ball_' + s];
+        const d0 = nrm(sb(rig.P[ca], rig.P[th])), p0 = ortho([0, 0, 1], d0), d1 = nrm(sb(rig.P[fo], rig.P[ca])), p1 = ortho([0, 0, 1], d1); const Pt = ortho([-C[0], -C[1], -C[2]], T), H = cross(T, Pt), Pc = nrm(cross(H, C));
+        const set = (bn, R) => { const w = mu(R, bind(bn)); sk.qw.set(w, bn * 4); sk.sub(po, bn); }; const Rt = mu(fr(T, Pt), cj(fr(d0, p0))), Rc = mu(fr(C, ortho(Pc, C)), cj(fr(d1, p1))); set(th, Rt); set(ca, Rc); set(fo, mu(qaxis(H[0], H[1], H[2], -S.ft[i]), Rc)); if (ba != null) set(ba, mu(qaxis(H[0], H[1], H[2], -S.ft[i]), Rc));
+      });
+      ['l', 'r'].forEach((s, i) => { const m = i ? -1 : 1, h = S.hand[i], X = i ? [0, 1, 0] : [0, -1, 0]; let Y = nrm([-.38 * m, -.22, .86]); const x = ortho(X, Y), Q = qbasis(x, Y, cross(x, Y)), g = GRIP[s], G = new Float32Array(4), o = [0, 0, 0]; qmul(G, 0, Q, 0, g.q, 0); qrot(Q, 0, g.o[0], g.o[1], g.o[2], o, 0); sk.armIK(po, s, [h[0] * sc + o[0], h[1] * sc + o[1], h[2] * sc + o[2]], G, 1, [m * .8, -.55, -.35]); });
+      for (let i = 0; i < NB; i++) { const p = par[i], o = p < 0 ? [...sk.qw.subarray(i * 4, i * 4 + 4)] : mu(cj([...sk.qw.subarray(p * 4, p * 4 + 4)]), [...sk.qw.subarray(i * 4, i * 4 + 4)]); q.set(o, (f * NB + i) * 4); } t.set(po.t, f * 3);
+    }
+    cl.c[name] = { q, t, n: N, d: src.d * 1.5, loop: true };
+  }
+}
 const T12 = new Float32Array(12);
 export function mat34(o, k, q, i, x, y, z, s) { const a = q[i], b = q[i + 1], c = q[i + 2], w = q[i + 3]; o[k] = (1 - 2 * (b * b + c * c)) * s; o[k + 1] = 2 * (a * b - c * w) * s; o[k + 2] = 2 * (a * c + b * w) * s; o[k + 3] = x; o[k + 4] = 2 * (a * b + c * w) * s; o[k + 5] = (1 - 2 * (a * a + c * c)) * s; o[k + 6] = 2 * (b * c - a * w) * s; o[k + 7] = y; o[k + 8] = 2 * (a * c - b * w) * s; o[k + 9] = 2 * (b * c + a * w) * s; o[k + 10] = (1 - 2 * (a * a + b * b)) * s; o[k + 11] = z; }
 // grip frames in hand-bone space. weapon: +y blade, +z edge. (hand: +y fingers, +z thumb side, palm = -x right / +x left)

@@ -16,6 +16,13 @@ export const ENV = {
   otogi: { zen: C('#5f86b4', .80), hz: C('#e9dccb', .98), sun: D(-104, 34), sunC: C('#ffe0b8', 5.2), sky: C('#9ab6dc', 1.5), hor: C('#cfcac2', 1.08), gnd: C('#77694f', .62), fog: C('#bcc4cc', .72), fd: [.0085, .11, .8], cloud: .34, rays: .8, expo: 1.06, sat: .96, con: 1.05, tint: [1.01, 1, .99], st: [.004, .004, .016], wind: [.95, .3, .85], gA: '#3a3a1a', gB: '#94834a', moss: [.075, .085, .035, .5], bloom: .5, vig: .36, flow: [0, 1, .2, .6], rap: 0 },
   spring: { zen: C('#6f9fd8', .95), hz: C('#ffe6d6', 1.12), sun: D(-115, 42), sunC: C('#ffe4c4', 5.6), sky: C('#a6c8f4', 1.5), hor: C('#f0dce0', 1.15), gnd: C('#7f8a58', .7), fog: C('#e6d6dc', .78), fd: [.007, .12, .8], cloud: .25, rays: .9, expo: 1.0, sat: 1.05, con: 1.0, tint: [1.01, 1.0, 1.0], st: [.008, .002, .012], wind: [.9, .4, .45], gA: '#35501a', gB: '#8fae46', moss: [.09, .13, .04, .5], bloom: .55, vig: .26, flow: [1, .2, .2, .6], rap: 0, leaf: [[.62, .36, .42], [.74, .58, .60], .021] },
 };
+/* inside a house: the sun only through the front lattice and the bars, the sky a grey breath from the paper; everything else is lamps and the hearth */
+const RB = { room: 1, sun: D(206, 40), sunC: C('#ffdcae', 11.5), sky: C('#8c9ab4', 1.35), hor: C('#c9b094', 1.35), gnd: C('#6a4a34', 1.1), fog: C('#0c0a09', .05), fd: [.0022, .2, .2], cloud: 0, rays: 1.5, expo: 1.22, sat: 1.0, con: 1.06, tint: [1.015, 1, .985], st: [.008, .003, .008], wind: [.6, .5, .10], gA: '#2f3f14', gB: '#7f8a3a', moss: [.08, .10, .035, 0], bloom: .55, vig: .42, day: [1.55, 1.42, 1.22] };
+const ROOMS = {
+  day: RB,
+  dawn: Object.assign({}, RB, { sun: D(118, 24), sunC: C('#ffc188', 7.5), sky: C('#8a9ac4', .92), hor: C('#c8a48c', .88), day: [1.25, .98, .78], expo: 1.3, rays: 1.8, part: 'dawn' }),
+  dusk: Object.assign({}, RB, { sun: D(244, 20), sunC: C('#ff9a5a', 8.5), sky: C('#7c80a8', .82), hor: C('#b88468', .84), day: [1.30, .74, .44], expo: 1.32, rays: 1.8, bloom: .65, part: 'dusk' }),
+  night: Object.assign({}, RB, { sun: D(160, 48), sunC: C('#9db4ee', 1.5), sky: C('#5a6c94', .92), hor: C('#6e5c54', .96), gnd: C('#4a3426', .9), day: [.055, .075, .13], expo: 1.5, rays: 1.0, bloom: .8, vig: .42, tint: [1.02, 1, .98], hero: .6, part: 'night' }) };
 /* the same place at another hour: dawn and dusk swing the sun low and east or west, night hands the light to the moon and the lamps */
 const lum = c => c.r * .3 + c.g * .59 + c.b * .11, mixC = (a, b, k) => new THREE.Color().copy(a).lerp(b, k);
 const HOURS = {
@@ -25,11 +32,12 @@ const HOURS = {
 };
 const made = {};
 export function envAt(id, part) {
+  if (id.startsWith('r_')) return ROOMS[part || 'day'] || RB;
   const b = ENV[id], q = part && part !== 'day' ? HOURS[part] : null; if (!q || !b) return b; const key = id + part; if (made[key]) return made[key]; const e = Object.assign({}, b); e.sun = D(q.az, q.el);
   for (const n of ['sunC', 'sky', 'hor', 'fog', 'zen', 'hz']) { const from = b[n] || (n === 'zen' ? mixC(b.sky, b.sky, 0).multiplyScalar(.42) : n === 'hz' ? b.fog : b.sky); e[n] = mixC(from, q[n], q.k); }
   e.gnd = b.gnd.clone().multiplyScalar(q.night ? .62 : .92); e.fd = [b.fd[0] * q.fdk, b.fd[1], b.fd[2]]; e.expo = q.expo * (b.expo > 1.2 ? 1.05 : 1); for (const n of ['sat', 'con', 'tint', 'st', 'rays', 'bloom', 'vig']) e[n] = q[n]; e.cloud = b.cloud * (q.night ? .8 : 1); e.hero = q.night ? .6 : b.hero; e.part = part; return made[key] = e;
 }
 export function applyEnv(e, eng) {
-  U.uSunDir.value.copy(e.sun); U.uSunCol.value.copy(e.sunC); U.uSky.value.copy(e.sky); U.uHor.value.copy(e.hor); U.uGnd.value.copy(e.gnd); U.uFogCol.value.copy(e.fog); U.uFog.value.set(e.fd[0], e.fd[1], 0, e.fd[2]); U.uCloud.value.set(e.holes || .05, e.cloud, 0, e.holes ? 1 : 0); U.uWind.value.set(...new THREE.Vector2(e.wind[0], e.wind[1]).normalize().toArray(), e.wind[2], 0); U.uWet.value = e.wet || 0; WU.uWin.value = e.part === 'night' ? .85 : e.part === 'dusk' ? .42 : e.part === 'dawn' ? .12 : 0;
+  WU.uDay.value.set(...(e.day || [0, 0, 0])); U.uSunDir.value.copy(e.sun); U.uSunCol.value.copy(e.sunC); U.uSky.value.copy(e.sky); U.uHor.value.copy(e.hor); U.uGnd.value.copy(e.gnd); U.uFogCol.value.copy(e.fog); U.uFog.value.set(e.fd[0], e.fd[1], 0, e.fd[2]); U.uCloud.value.set(e.holes || .05, e.cloud, 0, e.holes ? 1 : 0); U.uWind.value.set(...new THREE.Vector2(e.wind[0], e.wind[1]).normalize().toArray(), e.wind[2], 0); U.uWet.value = e.wet || 0; WU.uWin.value = e.part === 'night' ? .85 : e.part === 'dusk' ? .42 : e.part === 'dawn' ? .12 : 0;
   WU.uGrassA.value.set(e.gA); WU.uGrassB.value.set(e.gB); WU.uMoss.value.set(...e.moss); const lf = e.leaf || [[.30, .035, .012], [.42, .19, .03], .042]; WU.uLeafA.value.setRGB(...lf[0]); WU.uLeafB.value.setRGB(...lf[1]); if (eng.world.uLS) eng.world.uLS.value = lf[2]; WU.uWater.value.z = e.rap || 0; eng.uNight.value = e.sunC.b > e.sunC.r ? 1 : 0; eng.skyOn = !e.holes; if (e.zen) { eng.uZen.value.copy(e.zen); eng.uHz.value.copy(e.hz); } else { eng.uZen.value.copy(e.sky).multiplyScalar(eng.uNight.value ? .30 : .42); eng.uHz.value.copy(e.fog).multiplyScalar(1.06); } eng.uKeep.value.set(...(e.keep || [0, 0, 0, 0])); const p = eng.pp; p.rays = e.rays; p.expo = e.expo; p.sat = e.sat; p.contrast = e.con; p.tint.set(...e.tint); p.shadowTint.set(...e.st); p.bloom = e.bloom; p.vig = e.vig; if (e.flow && eng.world.uFlow) { const f = new THREE.Vector2(e.flow[0], e.flow[1]).normalize(); eng.world.uFlow.value.set(f.x, f.y, e.flow[2], e.flow[3]); if (eng.world.uFoam) eng.world.uFoam.value = e.foam == null ? .3 : e.foam; }
 }

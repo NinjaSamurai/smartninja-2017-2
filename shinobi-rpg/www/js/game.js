@@ -43,7 +43,7 @@ function loadMap(id, tx, ty, dir, px, py) {
   return R3.prepare(id);   // builds the 3D scene; await it while the screen is black
 }
 async function warp(id, x, y, dir) {
-  Snd.sfx('door');
+  Snd.sfx(G.map && G.map.room ? 'slide' : 'door');
   await fadeOut(0.3);
   await loadMap(id, x, y, dir);
   await fadeIn(0.35);

@@ -36,7 +36,7 @@ function inArc(ox, oy, dir, tx, ty, r, halfAng) {
 }
 function surfaceAt(x, y) {
   const ch = tileAt(Math.floor(x / 16), Math.floor(y / 16));
-  if ('.f"'.indexOf(ch) >= 0) return 'grass'; if ('SceqG_'.indexOf(ch) >= 0) return 'stone'; if ('F=n'.indexOf(ch) >= 0) return 'wood'; if (ch === '~') return 'water'; return 'dirt';
+  if ('.f"'.indexOf(ch) >= 0) return 'grass'; if ('ScqG_'.indexOf(ch) >= 0) return 'stone'; if ('F='.indexOf(ch) >= 0) return 'wood'; if ('Nn'.indexOf(ch) >= 0) return 'tatami'; if (ch === 'e') return 'carpet'; if (ch === 'z') return 'gravel'; if (ch === 'a') return 'ash'; if (ch === '~') return 'water'; return 'dirt';
 }
 function footstep(a, loud) {
   const s = surfaceAt(a.x, a.y), o = { x: a.x, y: a.y };

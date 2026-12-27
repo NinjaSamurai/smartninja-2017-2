@@ -3,7 +3,7 @@
 function mkCompanion(kind, x, y) {
   const c = { kind, x, y, vx: 0, vy: 0, r: kind === 'kuro' ? 4 : 5, mass: 0.6, dir: 'down', anim: 'idle', af: 0, state: 'follow', t: 0, cool: 0, flash: 0, inv: 0, down: false, starCD: 1, healCD: 6 };
   if (kind === 'kuro') Object.assign(c, { spr: 'kuro', name: 'Kuro', maxhp: Math.round(maxHP() * 0.55), mul: 0.55, speed: 96, lag: 7, reach: 14 });
-  else Object.assign(c, { spr: F('yukiRevealed') ? 'yuki' : 'yuki_mask', name: F('yukiRevealed') ? 'Yuki' : 'Tsubaki', maxhp: Math.round(maxHP() * 0.8), mul: 0.8, speed: 90, lag: 13, reach: 18 });
+  else Object.assign(c, { spr: F('yukiRevealed') ? 'yuki' : 'yuki_mask', name: F('yukiRevealed') ? 'Yuki' : 'Tsubaki', maxhp: Math.round(maxHP() * 0.8), mul: F('bladeGiven') ? 1 : 0.8, speed: 90, lag: 13, reach: 18 });
   c.hp = c.maxhp;
   return c;
 }
@@ -12,7 +12,7 @@ function buildParty() {
   if (G.map.noFollower) return;
   const p = G.pl, bx = p.x - fv(p)[0] * 24, by = p.y - fv(p)[1] * 24;
   if (F('kuroJoined')) G.party.push(mkCompanion('kuro', bx + 10, by));
-  if (F('tsubakiJoined') || F('yukiJoined')) G.party.push(mkCompanion('yuki', bx - 10, by + 4));
+  if ((F('tsubakiJoined') || F('yukiJoined')) && !(G.map.stays && G.map.stays())) G.party.push(mkCompanion('yuki', bx - 10, by + 4));
   for (const c of G.party) if (!boxFreeCircle(c.x, c.y, c.r)) { c.x = p.x; c.y = p.y; }
 }
 function hurtCompanion(c, e, mult) {

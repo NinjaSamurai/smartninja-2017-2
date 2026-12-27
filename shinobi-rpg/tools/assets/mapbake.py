@@ -19,6 +19,8 @@ TH = {
  'cave': dict(base=('dirt', 'gravel', 'river'), path='gravel', wood=('litter',), trees=(), grass=0, seed=71),
  'spring': dict(base=('moss', 'mud', 'dirt'), path='dirt', path2='mud', wood=('litter', 'moss'), trees=(('cedar', .4), ('sakura', .28), ('green', .32)), grass=.95, seed=23),
 }
+ROOMS = ('inn', 'shop', 'tea', 'smith', 'mag', 'home', 'drug', 'mask', 'store')      # interiors: built by rooms.py, the ground is only the beaten earth of the entrance
+TH.update({'r_' + k: dict(base=('tan', 'dirt', 'tan'), path='tan', path2='dirt', wood=('litter',), trees=(), grass=0, seed=300 + 7 * i) for i, k in enumerate(ROOMS)})
 NV = {'cedar': 4, 'pine': 3, 'momiji': 2, 'oak': 2, 'green': 1, 'sakura': 2, 'bamboo': 3, 'dead': 2}
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 class Baker:
@@ -57,6 +59,7 @@ class Baker:
         d = nd.distance_transform_edt(path_ > .5) * CELL; wide = nd.gaussian_filter(nd.grey_dilation(d, size=(2 * SUB + 1, 2 * SUB + 1)), 1.0 / CELL); o = np.where(wide > 1.9, 1.35, wide * .52) + .10 * s.noise(2.6, 71); k = np.exp(-((d - o) / .115) ** 2) * ss(.55, .85, wide); return k * (.55 + .45 * ss(-.6, .3, s.noise(1.9, 72)))
     # ---------------------------------------------------------------- terrain
     def terrain(s):
+        if s.id.startswith('r_'): return s.roomfloor()
         S = s; up = s.up; n1, n2, n3 = s.noise(6, 1), s.noise(1.6, 2), s.noise(.55, 3, 2); solid = s.mask('TPm'); wat = s.mask('~='); cl = s.mask('mW'); tr = s.mask('TPb')
         walk = 1 - np.clip(solid + s.mask('cC#HR'), 0, 1)
         h = .10 * n1 * (1 - up(s.mask('SFeqnc#HR'))) ; din = nd.distance_transform_edt(up(tr) > .5) * CELL; h += ss(0, 3.2, din + .4 * n2) * .75 + ss(2.5, 9, din) * .9
@@ -78,6 +81,9 @@ class Baker:
         lv = np.array([s.lvl((i + .5) / SUB - M) if 0 <= i / SUB - M < s.h else s.lvl(-1 if i / SUB < M else 99) for i in range(s.H)])[:, None]; inside = nd.gaussian_filter(up(s.mask('cFeqntUCKX')), 2) if s.id == 'castle' else 1; h = h + lv * inside; s.hgt = nd.gaussian_filter(h, .7) if not cl.any() else h; s.walkh()
         if s.id in ('castle', 'fortress'):      # under wooden floors the ground stays well below the boards, so that no moss shows at the foot of a wall
             rm = np.isin(s.t, list('cFeqntUCKX')) if s.id == 'castle' else np.isin(s.t, list('cFentUCkKX')) & ((np.arange(s.t.shape[0]) - M)[:, None] < 14); rm = nd.maximum_filter(up(rm * 1.), 5) > .5; low = nd.minimum_filter1d(np.repeat(lv, s.W, 1), 7, axis=0) - .14; s.hgt = np.where(rm, np.minimum(s.hgt, low), s.hgt)
+    def roomfloor(s):
+        import rooms; up = s.up; n2, n3 = s.noise(1.6, 2), s.noise(.45, 3, 2); r = np.zeros(s.t.shape); r[M:M + s.h, M:M + s.w] = [[c in 'FN' for c in q] for q in s.rows]; ra = up(r); d = up(np.pad(np.array([[c == ',' for c in q] for q in s.rows]) * 1., M)); e = nd.gaussian_filter(d, 2.)
+        s.dz = np.zeros((s.H, s.W)); s.ws = np.zeros((s.H, s.W)); s.hgt = np.where(ra > .5, -.10, 0.) + .012 * n3 * e + .010 * n2 * e; s.hgt = np.minimum(s.hgt, .024); s.wlk = np.maximum(s.hgt, 0) + nd.gaussian_filter(nd.maximum_filter(ra, 3) * (rooms.FL + .02), 1.1)
     def walkh(s):
         w = s.hgt.copy(); xs = (np.arange(s.W) + .5) * CELL - M * T; zs = (np.arange(s.H) + .5) * CELL - M * T
         import arch
@@ -169,7 +175,7 @@ class Baker:
                     for j_ in range(r.randint(2, 6)): s.put('fern%d' % r.randint(2), x + r.normal(0, .55) * (j_ > 0), z + r.normal(0, .40) * (j_ > 0), sc=r.uniform(.35, .75) if j_ else r.uniform(.8, 1.25), tilt=(r.normal(0, .2), r.normal(0, .2)))
             fd = s.noise(2.6, 88, 2)      # ferns keep company: drifts of them, and then none
             for x, z in s.poisson('TPb', .95, 9, allow=lambda x, z: s.smp(fd, x, z) > .10): s.put('fern%d' % r.randint(2), x, z, sc=r.uniform(.45, 1.35), tilt=(r.normal(0, .16), r.normal(0, .16)))
-        if s.id != 'cave':      # gravel and stones kicked to the side of the road
+        if s.id != 'cave' and not s.id.startswith('r_'):      # gravel and stones kicked to the side of the road
             for x, z in s.poisson(',.az', .42, 12, allow=lambda x, z: r.rand() < .55 * math.exp(-((s.smp(s.path_, x, z) - .45) / .22) ** 2) + .03): s.put('rs%d' % r.randint(7), x, z, sc=float(np.clip(r.lognormal(-2.3, .45), .05, .3)), tint=r.uniform(.2, .8))
         if (s.t == 'z').any() and s.id == 'grove':
             for x, z in s.poisson('z.,g', .24, 60, allow=lambda x, z: abs(s.smp(s.grav_, x, z) - .42) < .16): s.put('rs%d' % r.randint(7), x, z, y=s.hat(x, z) - .03, sc=r.uniform(.13, .21), tint=r.uniform(.3, .8))
