@@ -34197,7 +34197,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (let dd of wide ? [min6(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.4 ? [4.6, 4] : hs < 0.7 ? first ? [6.2, 5.4, 4.6] : [3, 3.4, 4] : tight ? [2.5, 2.9, 3.5] : first ? [5.6, 4.8, 4.2] : [3.15, 3.6, 4.3]) {
       const d0 = dd;
       dd = wide ? d0 : d0 * (1 + hat * 0.75);
-      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 12 : tight ? 4 : first ? 8 : 5) / DR, q = wide ? 0.5 : l > 0.2 ? min6(first ? 0.32 : tight ? 0.05 : 0.09, (first ? 0.75 : 0.14) / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : hs < 0.4 ? 1 : first ? hs < 0.7 ? 1.38 : 0.92 : hs < 0.7 ? 1 : tight ? 1.34 : 1.27) * hs + (wide ? 0 : hat * 0.42), cx = fx + sin6(yaw) * cos6(p) * dd, cz = fz + cos6(yaw) * cos6(p) * dd, cy = W.hAt(fx, fz) + fy + sin6(p) * dd;
+      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 12 : tight ? 4 : first ? 8 : 5) / DR, q = wide ? 0.5 : l > 0.2 ? min6(first ? 0.32 : tight ? 0.05 : 0.09, (first ? 0.75 : 0.14) / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : hs < 0.4 ? 1 : first ? hs < 0.7 ? 1.38 : 0.92 : hs < 0.7 ? n2.pose && n2.pose !== "sit" ? 1 : 1.36 : tight ? 1.34 : 1.27) * hs + (wide ? 0 : hat * 0.42), cx = fx + sin6(yaw) * cos6(p) * dd, cz = fz + cos6(yaw) * cos6(p) * dd, cy = W.hAt(fx, fz) + fy + sin6(p) * dd;
       const a = clearTo(sx, gy + 1.45 * hs, sz, cx, cy, cz);
       if (a < 1) continue;
       const side = sg * (me ? 1 : -1);
