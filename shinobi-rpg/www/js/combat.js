@@ -162,8 +162,6 @@ function updateFx(dt) {
     if (f.vx != null) { f.x += f.vx * dt; f.y += f.vy * dt; if (f.type === 'puff') { f.vx *= 0.92; f.vy *= 0.92; } }
   }
   G.fx = G.fx.filter(f => f.t < f.life);
-  for (const b of bannerMsgs) b.t += dt;
-  while (bannerMsgs.length && bannerMsgs[0].t > 2.4) bannerMsgs.shift();
 }
 
 /* ---------- map population & scripted fights ---------- */

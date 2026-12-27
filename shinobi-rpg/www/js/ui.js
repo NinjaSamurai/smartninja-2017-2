@@ -39,8 +39,8 @@ const Toasts = {
   // in the field they stand small at the left under the bars, and what was found waits until the fight is over
   hold(t) { return /^(Found|Received|Obtained|Noted)/.test(t.s) && !UI.stack.length && (G.inFight || (G.ents || []).some(e => !e.dead && inCombat(e))); },
   draw() {
-    if (!UI.stack.length && G.mode === 'map') {
-      let n = 0; const y0 = (HUD.bot || 44) + 5; for (const t of this.list) { if (t.held) continue; const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = y0 + n++ * 15.5; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = font(9.8); const w = ctx.measureText(t.s).width;
+    if (G.mode === 'map' && !UI.stack.some(w => w instanceof PauseScreen || w instanceof GoldPanel)) {
+      let n = 0; const y0 = G.busy && !G.inFight ? 9 : (HUD.bot || 44) + 5; for (const t of this.list) { if (t.held) continue; const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = y0 + n++ * 15.5; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = font(9.8); const w = ctx.measureText(t.s).width;
         inkStroke('stroke2', 4, y - 2.4, w + 26, 15.4, INK, .74, .25 + t.t * 5); text(t.s, 12, y, { size: 9.8, color: t.col || BONE }); ctx.restore(); }
       return;
     }

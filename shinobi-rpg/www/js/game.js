@@ -163,7 +163,7 @@ function calm(dt) {
 function mapUpdate(dt) {
   updateNpcs(dt);
   if (G.busy && !G.inFight) calm(dt);
-  if (UI.stack.length) return;
+  if (UI.stack.length) { if (!(UI.top() instanceof PauseScreen)) updateFx(dt); return; }
   updateFx(dt);
   if (G.slowmoT > 0) { G.slowmoT -= dt; if (G.slowmoT <= 0) G.slowmo = 1; }
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
@@ -191,15 +191,15 @@ function drawMap() { R3.drawOverlay(); drawMapUI(); }
 function drawMapUI() {
   if (UI.stack.some(w => w instanceof PauseScreen || w instanceof Letter || w instanceof GoldPanel || w instanceof ChapterCard || w instanceof TechWheel || w instanceof Puzzle || w instanceof WordCall)) return;
   if (!G.busy || G.inFight) drawHUD();
-  const B = G.banner; if (G.inFight && B && B.t < 3) B.t = 9; if (B && B.t < 3.4) {
+  const B = G.banner; if (G.inFight && B && B.t < 3) B.t = 9; if (B && UI.stack.length && B.t > 1.3 && B.t < 2.8) B.t = 2.8; if (B && B.t < 3.4) {
     // the name of a place, written across the top
     const a = clamp(Math.min(B.t * 2, (3.4 - B.t) * 1.8), 0, 1), parts = B.s.split(' — '), main = parts[parts.length - 1], pre = parts.length > 1 ? parts[0] : ''; ctx.save(); ctx.globalAlpha = a;
     ctx.font = font(20, 0, 0, 'm'); const w = ctx.measureText(main).width + main.length * .8; const by = 62; inkStroke('stroke', VW / 2 - w / 2 - 46, by - (pre ? 23 : 10), w + 120, pre ? 60 : 44, INK, .80, .1 + B.t * 1.9);
     if (pre) text(pre, VW / 2, by - 13, { size: 9.5, fam: 'm', align: 'center', color: '#c9b183', ls: 1.5 }); text(main, VW / 2, by, { size: 20, fam: 'm', align: 'center', color: '#f4ead2', ls: .8 }); ctx.restore();
   }
   bannerMsgs.forEach((b, i) => {
-    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.font = font(12.5, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (G.banner && G.banner.t < 3.4 ? 104 : UI.stack.length ? 12 + Toasts.list.length * 19 : 50) + i * 21;
-    inkStroke('stroke', VW / 2 - w / 2 - 24, y - 5, w + 66, 25, INK, .74, .2 + b.t * 5); text(b.s, VW / 2, y, { size: 12.5, fam: 'm', align: 'center', color: b.col || '#f0e2b0' }); ctx.restore();
+    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; const talk = UI.stack.length > 0, sz = talk ? 11 : 12.5; ctx.font = font(sz, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (talk ? 9 + Toasts.list.length * 15.5 : G.banner && G.banner.t < 3.4 ? 104 : 50) + i * 21, cx = talk ? 14 + w / 2 : VW / 2;   // beside a conversation, not on somebody's head
+    inkStroke('stroke', cx - w / 2 - (talk ? 12 : 24), y - 5, w + (talk ? 44 : 66), talk ? 22 : 25, INK, .74, .2 + b.t * 5); text(b.s, cx, y, { size: sz, fam: 'm', align: 'center', color: b.col || '#f0e2b0' }); ctx.restore();
   });
   drawPrompt();
 }
@@ -376,6 +376,7 @@ function update(dt) {
   G.time += dt; if (G.mode === 'map') G.playtime += dt;
   Timers.update(dt); Fade.update(dt); Flash.update(dt); Shake.update(dt); Toasts.update(dt); Parts.update(dt); Snd.update(dt);
   if (G.banner) G.banner.t += dt;
+  for (const b of bannerMsgs) b.t += dt; while (bannerMsgs.length && bannerMsgs[0].t > 2.4) bannerMsgs.shift();
   const top = UI.top(); if (top) top.update(dt);
   if (G.mode === 'map') mapUpdate(dt);
 }
@@ -396,7 +397,7 @@ function draw() {
   else if (G.mode === 'title') drawTitle();
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); }
   Flash.draw(); if (Fade.a > 0) { ctx.globalAlpha = Fade.a; ctx.fillStyle = Fade.col; ctx.fillRect(-1, -1, VW + 2, VH + 2); ctx.globalAlpha = 1; }
-  for (const w of UI.stack) w.draw();
+  for (const w of UI.stack) { w.draw(); if (w.cross) w.cross(); }
   Toasts.draw();
   ctx.restore();
 }

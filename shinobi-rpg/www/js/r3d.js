@@ -31027,7 +31027,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     yuki: { m: "yuki", w: "nin", sh: "nins", st: "one", pal: { 4: "8a8a94", 18: "3a2238", 19: "1a141c" } },
     yuki_mask: { m: "yuki_mask", w: "nin", sh: "nins", st: "one", scarf: "5a1a30", sl: 0.7, pal: { 12: "5a1a30", 18: "3a2238", 19: "1a141c" } },
     sota: { m: "sota", w: "kat", sh: "kats", st: "two", pal: { 18: "24304a", 19: "1c2438" } },
-    gonbei: { m: "gonbei", w: "nin", sh: "nins", st: "one", pal: {} },
+    gonbei: { m: "gonbei" },
     villager: { m: "man" },
     villager2: { m: "man", pal: { 1: "3c4a48", 2: "5a7a70", 3: "b0a890", 4: "2a2a24", 7: "2a2320" } },
     informant: { m: "man", pal: { 1: "3a3844", 2: "62607a", 3: "9a96a4", 4: "8a3a2c" } },
@@ -31044,7 +31044,7 @@ void main(){ vec2 c=position.xy; vU=c; vC=aC; vS=aR.yz; float a=aR.x; vec2 q=vec
     oldwoman: { m: "oldwoman", hunch: 0.62 },
     child: { m: "child" },
     merchant: { m: "merchant" },
-    smith: { m: "smith", w: "hammer", st: "tool", pal: { 19: "6a4a2c", 17: "3a3a40" } },
+    smith: { m: "smith", w: "hammer", st: "tool", pal: { 15: "6e4e34", 19: "6a4a2c", 17: "3a3a40" } },
     priest: { m: "priest" },
     monk_npc: { m: "pilgrim", w: "staff", st: "pole", pal: { 17: "a08040", 19: "5a3c22" } },
     magistrate: { m: "magistrate" },
@@ -33373,6 +33373,10 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
   function speaker(D2) {
     const sk = D2 && D2.por;
     let near = null, nd = 1e9;
+    {
+      const n2 = G.talkN;
+      if (n2 && D2 && D2.name && (n2.as === D2.name || n2.spr === sk) && G.map.npcs.includes(n2) && visibleNpc(n2)) return S3.spk = n2;
+    }
     if (D2 && D2.name) {
       for (const n2 of G.map.npcs) if (n2.as === D2.name && visibleNpc(n2)) {
         const d = hypot6(n2.px - G.pl.x, n2.py - G.pl.y) - (n2 === G.talkN ? 40 : 0);
@@ -34115,6 +34119,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
   }
   var at3 = (n2) => n2 === G.pl ? [ix(n2) * K3, iy(n2) * K3] : n2.px != null ? [n2.px * K3, n2.py * K3] : [n2.x * K3, n2.y * K3];
   var OPPD = { up: "down", down: "up", left: "right", right: "left" };
+  var HATS = { hanzaki: 0.34, priest: 0.2, samurai: 0.1, monk: 0.1 };
   var TINY = { child: 0.62, gunboy: 0.9, kuro: 0.42, dog: 0.42 };
   var tall = (n2) => {
     const q = TINY[n2.spr] || TINY[n2.kind] || 1;
@@ -34134,8 +34139,13 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
       }
       return null;
     }
-    const me = D2.name === "Ren";
+    let me = D2.name === "Ren";
     let n2 = me ? G.pl : speaker(D2);
+    const sink = V4 && V4.who && V4.shot && abs6(tall(V4.who) - V4.hs) > 0.1;
+    if (!n2 && sink) {
+      n2 = V4.who;
+      me = n2 === G.pl;
+    }
     if (!n2 && D2.por && !me) {
       const q = G.pl, v2 = DV[q.dir];
       if (V4 && V4.door) n2 = V4.door;
@@ -34155,8 +34165,8 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     const v = V4 || (S3.cv = { side: 0, n: 0, who: null, last: null, t: 0, idle: 0, shot: null });
     v.idle = 0;
     v.t += dt2;
-    if (v.D === D2) return v.shot;
-    if (v.who === n2 && v.shot && v.think === !!D2.think && !v.wide && (v.hold = (v.hold || 0) + 1) < 4) {
+    if (v.D === D2 && !sink) return v.shot;
+    if (v.who === n2 && !sink && v.shot && v.think === !!D2.think && !v.wide && (v.hold = (v.hold || 0) + 1) < 4) {
       v.D = D2;
       return v.shot;
     }
@@ -34168,11 +34178,11 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     v.D = D2;
     v.think = !!D2.think;
     v.t = 0;
-    const prev = v.who;
     v.who = n2;
+    v.hs = tall(n2);
     if (!me) {
       v.last = n2;
-      if (n2 !== S3.spk) v.door = n2;
+      if (n2 !== S3.spk && !sink) v.door = n2;
     }
     const o = me ? v.last : G.pl;
     const [sx, sz] = at3(n2), W = S3.e.world, hs = tall(n2), gy = W.hAt(sx, sz);
@@ -34183,12 +34193,15 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
     }
     const fa = l > 0.2 ? atan24(ox - sx, oz - sz) : angYaw(n2), wide = v.wide = first && l > 4.2, sun = U.uSunDir.value, sl = hypot6(sun.x, sun.z) || 1;
     let best = null;
-    for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (const dd of wide ? [min6(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.4 ? [4.6, 4] : hs < 0.7 ? first ? [6.2, 5.4, 4.6] : [3, 3.4, 4] : tight ? [2.5, 2.9, 3.5] : first ? [5.6, 4.8, 4.2] : [3.15, 3.6, 4.3]) {
-      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 12 : tight ? 4 : first ? 8 : 5) / DR, q = wide ? 0.5 : l > 0.2 ? min6(first ? 0.32 : tight ? 0.05 : 0.09, (first ? 0.75 : 0.14) / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : hs < 0.4 ? 1 : first ? hs < 0.7 ? 1.38 : 0.92 : tight ? 1.34 : 1.27) * hs, cx = fx + sin6(yaw) * cos6(p) * dd, cz = fz + cos6(yaw) * cos6(p) * dd, cy = W.hAt(fx, fz) + fy + sin6(p) * dd;
+    const hat = HATS[n2.spr] || 0;
+    for (const th of l > 0.2 ? [24, 38, 56, 78, 104] : [22, 40, 65, 95, 130]) for (const sg of [1, -1]) for (let dd of wide ? [min6(13, l * 0.9 + 5.5), l * 0.6 + 5] : hs < 0.4 ? [4.6, 4] : hs < 0.7 ? first ? [6.2, 5.4, 4.6] : [3, 3.4, 4] : tight ? [2.5, 2.9, 3.5] : first ? [5.6, 4.8, 4.2] : [3.15, 3.6, 4.3]) {
+      const d0 = dd;
+      dd = wide ? d0 : d0 * (1 + hat * 0.75);
+      const yaw = fa + sg * th / DR, p = (wide ? 13 : hs < 0.7 ? 12 : tight ? 4 : first ? 8 : 5) / DR, q = wide ? 0.5 : l > 0.2 ? min6(first ? 0.32 : tight ? 0.05 : 0.09, (first ? 0.75 : 0.14) / l) : 0, fx = sx + (ox - sx) * q, fz = sz + (oz - sz) * q, fy = (wide ? 0.9 : hs < 0.4 ? 1 : first ? hs < 0.7 ? 1.38 : 0.92 : hs < 0.7 ? 1 : tight ? 1.34 : 1.27) * hs + (wide ? 0 : hat * 0.42), cx = fx + sin6(yaw) * cos6(p) * dd, cz = fz + cos6(yaw) * cos6(p) * dd, cy = W.hAt(fx, fz) + fy + sin6(p) * dd;
       const a = clearTo(sx, gy + 1.45 * hs, sz, cx, cy, cz);
       if (a < 1) continue;
       const side = sg * (me ? 1 : -1);
-      let sc = -th * 0.01 - (first ? 6.5 - min6(6.5, dd) : abs6(dd - (tight ? 2.5 : 3.1))) * 0.12 + 0.42 * (sin6(yaw) * sun.x + cos6(yaw) * sun.z) / sl + (v.side && side === v.side ? 0.5 : 0);
+      let sc = -th * 0.01 - (first ? 6.5 - min6(6.5, dd) : abs6(d0 - (tight ? 2.5 : 3.1))) * 0.12 + 0.42 * (sin6(yaw) * sun.x + cos6(yaw) * sun.z) / sl + (v.side && side === v.side ? 0.5 : 0);
       if (old) {
         const q3 = abs6(((yaw * DR - old.y) % 360 + 540) % 360 - 180);
         if (q3 < 26 && !(abs6(old.d - dd) > 2.4)) sc -= 0.7;
