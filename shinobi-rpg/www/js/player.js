@@ -38,10 +38,18 @@ function surfaceAt(x, y) {
   const ch = tileAt(Math.floor(x / 16), Math.floor(y / 16));
   if ('.f"'.indexOf(ch) >= 0) return 'grass'; if ('ScqG_'.indexOf(ch) >= 0) return 'stone'; if ('F='.indexOf(ch) >= 0) return 'wood'; if ('Nn'.indexOf(ch) >= 0) return 'tatami'; if (ch === 'e') return 'carpet'; if (ch === 'z') return 'gravel'; if (ch === 'a') return 'ash'; if (ch === '~') return 'water'; return 'dirt';
 }
+const stepHow = (a, loud) => a.isPlayer ? { v: loud === 'sneak' ? .02 : loud === 'run' ? .12 : .07 } : { v: .04, paw: a.kind === 'kuro' || a.kind === 'dog' };
+/* the moment a drawn foot takes the weight (called by the 3D figures) */
+function footfall(a, side, paw) {
+  if (G.mode !== 'map' || a.dead || a.off || a.hidden) return; const p = G.pl, x = a.px != null ? a.px : a.x, y = a.px != null ? a.py : a.y; if (!a.isPlayer && Math.hypot(x - p.x, y - p.y) > 150) return;
+  const t = G.time, near = t - (a._fs == null ? -9 : a._fs) < .14; a._ff = t; if (near) return;
+  if (paw && t - (a._fp || -9) < .085) return; a._fp = t;
+  if (tileAt(Math.floor(x / 16), Math.floor(y / 16)) == null) return;
+  Snd.step(surfaceAt(x, y), Object.assign({ x, y }, paw ? { v: .04, paw: 1 } : stepHow(a, p === a && (a.sneak ? 'sneak' : a.running ? 'run' : 'walk'))));
+}
 function footstep(a, loud) {
   const s = surfaceAt(a.x, a.y), o = { x: a.x, y: a.y };
-  if (a.isPlayer) Snd.step(s, Object.assign(o, { v: loud === 'sneak' ? 0.02 : loud === 'run' ? 0.12 : 0.07 }));
-  else Snd.step(s, Object.assign(o, { v: .04, paw: a.kind === 'kuro' }));
+  if (!(G.time - a._ff < .9)) { a._fs = G.time; Snd.step(s, Object.assign(o, stepHow(a, loud))); }   // nobody draws the feet: the distance walked has to do
   const ch = tileAt(Math.floor(a.x / 16), Math.floor(a.y / 16));
   if (',a'.indexOf(ch) >= 0) addDecal({ kind: 'foot', x: a.x + (a.footSide ? 2 : -2), y: a.y, side: a.footSide, life: 9, col: ch === 'a' ? 'rgba(16,12,10,.45)' : 'rgba(60,38,20,.38)' });
   a.footSide = 1 - (a.footSide || 0);
@@ -67,7 +75,7 @@ function deathblowTarget(p) {
 }
 function startDeathblow(p, e) {
   p.state = 'deathblow'; p.t = 0; p.dbTarget = e; face(p, e.x - p.x, e.y - p.y); p.dbK = e.dbKind; p.inv = 0.8; p.vx = p.vy = 0;
-  G.slowmo = 0.35; G.slowmoT = 0.55; e.state = 'executed'; e.t = 0; e.vx = e.vy = 0;
+  Snd.sfx('swing', { x: p.x, y: p.y, r: .8, v: .8, t: .3 }); G.slowmo = 0.35; G.slowmoT = 0.55; e.state = 'executed'; e.t = 0; e.vx = e.vy = 0;
 }
 function executeDeathblow(p, e) {
   Snd.sfx('deathblow', { x: e.x, y: e.y }); Shake.go(0.35, 4); Flash.go('#ffffff', 0.35);
@@ -153,8 +161,9 @@ function updatePlayer(dt) {
         p.stepped = true; const [dx, dy] = dv, e = p.aimT, gap = e && !e.dead ? Math.hypot(e.x - p.x, e.y - p.y) - 11 - (e.rad - 5) : null;
         const v = gap != null ? clamp(gap * 11, 0, p.combo === 3 ? 230 : 200) : p.combo === 3 ? 95 : 48; p.vx += dx * v; p.vy += dy * v;
       }
+      if (!p.swung && !p.whoosh && p.t >= T1 - (p.combo === 3 ? .085 : .055)) { p.whoosh = true; if (p.combo === 3 && Math.random() < .5) Snd.sfx('effort', { x: p.x, y: p.y, v: .7 }); Snd.sfx(W.wt === 'kama' ? 'throw' : p.combo === 3 ? 'swingHeavy' : 'swing', { x: p.x, y: p.y }); }   // air first: it is loudest when the blade passes
       if (p.t >= T1 && !p.swung) {
-        p.swung = true; if (p.combo === 3 && Math.random() < .5) Snd.sfx('effort', { x: p.x, y: p.y, v: .7 }); Snd.sfx(W.wt === 'kama' ? 'throw' : p.combo === 3 ? 'swingHeavy' : 'swing', { x: p.x, y: p.y });
+        p.swung = true;
         makeNoise(p.x, p.y, 60, 'player');
       }
       if (p.t >= T1 && p.t < T2 + 0.02) {
@@ -225,7 +234,7 @@ function startAttack(p, combo) {
   const [fx, fy] = fv(p); let best = null, bs = 1e9;
   for (const e of G.ents) if (!e.dead) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d > 50 || d < 0.1) continue; const c = (dx * fx + dy * fy) / d; if (c < 0.57) continue; const s = d * (1.6 - c); if (s < bs) { bs = s; best = e; } }
   p.aimT = best; if (best) face(p, best.x - p.x, best.y - p.y); p.thr = false;
-  p.state = 'attack'; p.t = 0; p.combo = combo; p.queued = false; p.swung = false; p.stepped = false; p.tileHit = false; p.hits = new Set(); p.charge = 0; p.charged = false; p.sneak = false;
+  p.state = 'attack'; p.t = 0; p.combo = combo; p.queued = false; p.swung = false; p.whoosh = false; p.stepped = false; p.tileHit = false; p.hits = new Set(); p.charge = 0; p.charged = false; p.sneak = false;
   G.swing = { x: p.x, y: p.y, v: fv(p), t: 0 };
 }
 function startSpin(p, mult) { p.state = 'spin'; p.t = 0; p.tileHit = false; p.hits = new Set(); p.spinMult = mult; p.spinDir = p.dir; p.spinAng = angOf(p); Snd.sfx('spin', { x: p.x, y: p.y }); fxAdd('spin', { x: p.x, y: p.y - 8, life: 0.36 }); makeNoise(p.x, p.y, 90, 'player'); }

@@ -74,14 +74,14 @@ class Dialog extends Widget {
       : /\bcough/i.test(t) ? 'cough' : /\bhe laughs|the man laughs|laughs once/i.test(t) ? 'chuckle' : /\bshe laughs|children laugh|giggl/i.test(t) ? 'giggle' : /\b(sighs|breathes out)\b/i.test(t) ? 'sigh' : /\bcrows?\b.*(call|caw|answer|scream)|answers but the crows/i.test(t) ? 'crow' : /\bthunder/i.test(t) ? 'thunder' : /\bbell (rings|answers|sounds)/i.test(t) ? 'bellSmall' : null;
     if (s) Snd.sfx(s, { t: this.name ? .02 : .45, v: s === 'thunder' ? .5 : .7, pan: .12, late: 1 });
   }
-  finish(v) { UI.lastDlg = { name: this.name, time: G.time }; super.finish(v); }
+  finish(v) { Snd.stop(this.bv, .06); UI.lastDlg = { name: this.name, time: G.time }; super.finish(v); }
   total() { return this.pages[this.pi].join('').length; }
   update(dt) {
     this.t += dt;
     if (this.ch < this.total()) {
       this.ch += dt * (this.italic ? 48 : 58); this.tk += dt;
-      if (this.tk > (this.tn || .05)) { this.tk = 0; this.tn = .16 + Math.random() * .14; Snd.sfx('brush', { v: this.think || !this.name ? .9 : 1.35, r: this.name === 'Ren' ? .94 : 1 }); }   // the page is written while it is read
-      if (Input.take('ok') || Input.take('cancel')) this.ch = this.total();
+      if (this.tk > (this.tn || .05)) { this.tk = 0; this.tn = .17 + Math.random() * .2; this.bv = Snd.sfx('brush', { v: this.think || !this.name ? .9 : 1.35, r: this.name === 'Ren' ? .94 : 1 }); }   // the page is written while it is read
+      if (Input.take('ok') || Input.take('cancel')) this.ch = this.total(); if (this.ch >= this.total()) Snd.stop(this.bv, .09);
     } else if (Input.take('ok') || Input.take('cancel')) {
       this.pi++; Snd.sfx('cursor');
       if (this.pi >= this.pages.length) this.finish(); else this.ch = 0;

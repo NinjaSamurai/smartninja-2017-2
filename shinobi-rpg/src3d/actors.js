@@ -4,6 +4,7 @@ import { mat, depthMat, Sil, U } from './glsl.js';
 import { WU } from './world.js';
 import { Clips, Rig, Skel, Pose, GRIP, NB, NM, sm, damp, wrap, qmul, qrot, qaxis, qaim, footSpeeds, seated } from './anim.js';
 const { sin, cos, abs, min, max, PI, hypot, exp, atan2 } = Math;
+const f_ = (a, b) => (a + b) / 2;
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const BASEPAL = ['c99a78', '2b2f3a', '333b4c', '5a5e68', '3a3230', '6a665e', '24242a', '17120f', '7a1c18', 'a8925e', '2c241e', '1c1c20', '6a1a18', 'a8803c', '7a7466', '4a4238', 'c4c8cc', '4a4a52', '1c1c26', '1a1416'];
 /* ------------------------------------------------ looks: which mesh, colours, weapon and habit a character key uses */
@@ -113,7 +114,7 @@ const REST = { jaw: 0, lu: .07, ld: 0, bi: 0, bo: 0, mo: 0, ey: 0, ep: 0 };
 const pA = new Pose(), pB = new Pose(), pC = new Pose(), pU = new Pose(), pD = new Pose(), q4 = new Float32Array(4), v3 = [0, 0, 0];
 export class Actor {
   constructor(st, key) {
-    this.st = st; this.key = key; const L = this.L = LOOK[key] || LOOK.villager; const cl = this.cl = st.cl; this.rig = st.rig(L.m); this.sk = new Skel(this.rig); this.po = new Pose(); this.snap = new Pose(); this.fade = 1; this.fadeD = .2; this.akey = null; this.ph = Math.random(); this.yaw = 0; this.sp = 0; this.x = null; this.lag = new THREE.Vector4(0, 0, 0, 1); this.lv = [0, 0, 0]; this.lean = [0, 0]; this.look = 0; this.up = 0; this.ikL = 0; this.hit = [0, 0, 0]; this.sw = 0; this.kp = null; this.vis = true; this.rnd = Math.random() * 10; this.trail = null; this.wipe = 0;
+    this.ff = []; this.st = st; this.key = key; const L = this.L = LOOK[key] || LOOK.villager; const cl = this.cl = st.cl; this.rig = st.rig(L.m); this.sk = new Skel(this.rig); this.po = new Pose(); this.snap = new Pose(); this.fade = 1; this.fadeD = .2; this.akey = null; this.ph = Math.random(); this.yaw = 0; this.sp = 0; this.x = null; this.lag = new THREE.Vector4(0, 0, 0, 1); this.lv = [0, 0, 0]; this.lean = [0, 0]; this.look = 0; this.up = 0; this.ikL = 0; this.hit = [0, 0, 0]; this.sw = 0; this.kp = null; this.vis = true; this.rnd = Math.random() * 10; this.trail = null; this.wipe = 0;
     const pal = BASEPAL.slice(); const mp = st.pk.meta.pal && st.pk.meta.pal[L.m]; if (mp) mp.forEach((h, i) => pal[i] = h); for (const k in L.pal || {}) pal[k] = L.pal[k]; this.palU = { value: pal.map(h => new THREE.Vector3(...lin('#' + h))) };
     this.face_ = st.face(L.m); this.fm = st.pk.meta.meshes[L.m].fm; this.fc = { jaw: 0, lu: .06, ld: 0, bi: 0, bo: 0, mo: 0, ey: 0, ep: 0 }; this.ft = { b: Math.random() * 4 + 1, s: 0, x: 0, y: 0, sx: 0, sy: 0, k: 0 };
     const fe = this.fm ? this.fm.eye : [0, 1.55, .08]; this.u = { uFace: this.face_.u, uTie: { value: new THREE.Vector3(0, fe[1] + .085, fe[2] - .165) }, uB: { value: this.sk.m }, uPal: this.palU, uLag: { value: this.lag }, uFx: { value: new THREE.Vector4(0, 1, 0, L.ghost ? .55 : 0) }, uRimC: { value: new THREE.Vector4(.85, .92, 1, key === 'ren' ? 1.7 : .9) } };
@@ -146,6 +147,7 @@ export class Actor {
       rate = min(rate, 2.1); this.ph += rate * dt * (back ? -1 : 1); const idle = s.idle || (this.cbt > .5 ? null : 'idle'); if (c0 == null) { this.idlePose(s, po, idle); if (k > 0) po.blend(cl.sample(c1, 0, pB, this.ph), k); } else { cl.sample(c0, 0, po, this.ph); if (k > 0) po.blend(cl.sample(c1, 0, pB, this.ph), k); if (this.cbt > .02 && v < f2 * 1.1) po.blend(this.stancePose(pC), this.cbt * .55, cl.mUp); }
       if (this.sneakK > .01) { cl.sample('cridle', this.st.t * 0 + U.uTime.value, pC); const kk = sm(.1, .8, v); if (kk > 0) { this.phs = (this.phs || 0) + v / (fs.crwalk * ks) / d.crwalk.d * dt; pC.blend(cl.sample('crwalk', 0, pB, this.phs), kk); } po.blend(pC, this.sneakK); }
     }
+    if (!act && s.who && v > .3) { const sn = this.sneakK > .5, P = fs.at[sn ? 'crwalk' : v < f_(fs.walk, fs.jog) * ks ? 'walk' : v < f_(fs.jog, fs.sprint) * ks ? 'jog' : 'sprint'], ph = sn ? this.phs || 0 : this.ph; for (let j = 0; j < 2; j++) { const f = ((ph - P[j]) % 1 + 1) % 1, o = this.ff[j]; this.ff[j] = f; if (o != null && abs(f - o) > .5) window.footfall && footfall(s.who, j); } } else this.ff = [];
     this.fade = min(1, this.fade + dt / this.fadeD); if (this.fade < 1) { const f = this.fade, k = f * f * (3 - 2 * f); pU.copy(this.snap).blend(po, k); po.copy(pU); }
     // upper-body layer (guarding or aiming while the legs keep walking)
     const up = A && A.upper; this.up = damp(this.up, up ? 1 : 0, 22, dt); if (up) this.lastUp = A; if (this.up > .01 && this.lastUp) { this.clipPose(this.lastUp, pU, s); po.blend(pU, this.up, cl.mUp); }

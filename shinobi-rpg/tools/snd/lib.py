@@ -19,7 +19,7 @@ def load(path, ch=1, a=None, b=None):
     key = os.path.join(CACHE, hashlib.md5(f'{p}|{ch}'.encode()).hexdigest() + '.npy')
     if not os.path.exists(key):
         r = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', str(ch), '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True)
-        x = np.frombuffer(r.stdout, np.float32); x = x.reshape(-1, ch) if ch > 1 else x; np.save(key, x)
+        x = np.frombuffer(r.stdout, np.float32); x = x.reshape(-1, ch) if ch > 1 else x; q = f'{key}.{os.getpid()}.npy'; np.save(q, x); os.replace(q, key)
     x = np.load(key, mmap_mode='r')
     return np.array(x[int((a or 0) * SR): int(b * SR) if b else None], dtype=np.float64)
 

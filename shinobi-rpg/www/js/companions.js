@@ -53,8 +53,8 @@ function updateCompanions(dt) {
       face(c, foe.x - c.x, foe.y - c.y);
       if (!danger && fd < c.reach + 8 && c.cool <= 0) {
         c.cool = c.kind === 'kuro' ? 1.1 : 0.85; c.atkT = 0.25;
-        if (c.kind === 'kuro') { Snd.sfx('growl', { x: c.x, y: c.y }); c.vx += (foe.x - c.x) * 6; c.vy += (foe.y - c.y) * 6; if (!foe.boss && Math.random() < 0.4) { foe.st.stun = Math.max(foe.st.stun || 0, 0.5); num(foe.x, foe.y - 30, 'Pinned', '#e0d090'); } }
-        else { Snd.sfx('swing', { x: c.x, y: c.y }); }
+        if (c.kind === 'kuro') { c.bn = (c.bn || 0) + 1; Snd.sfx(c.bn % 4 === 1 ? 'growl' : 'snap', { x: c.x, y: c.y }); c.vx += (foe.x - c.x) * 6; c.vy += (foe.y - c.y) * 6; if (!foe.boss && Math.random() < 0.4) { foe.st.stun = Math.max(foe.st.stun || 0, 0.5); num(foe.x, foe.y - 30, 'Pinned', '#e0d090'); } }
+        else { Snd.sfx('swing', { x: c.x, y: c.y, skip: .04, v: .8 }); }
         damageEnemy(foe, 1, { atk: Math.round(pAtk() * c.mul) + 2, yuki: true, fromX: c.x, fromY: c.y, posture: 0.8 });
       } else if (c.kind === 'yuki' && fd > 40 && fd < 130 && c.starCD <= 0 && losClear(c, foe)) {
         c.starCD = 2.4; Snd.sfx('throw', { x: c.x, y: c.y }); const a = Math.atan2(foe.y - c.y, foe.x - c.x);

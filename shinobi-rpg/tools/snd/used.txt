@@ -25,6 +25,42 @@ CDDA/sound/CC-Sounds/plmove/walk_t_gravel_6.ogg
 CDDA/sound/CC-Sounds/plmove/walk_t_gravel_7.ogg
 CDDA/sound/CC-Sounds/plmove/walk_t_gravel_8.ogg
 CDDA/sound/CC-Sounds/plmove/walk_t_gravel_9.ogg
+CITH/Samples/nail/cithara_ab4_nail_rr1.wav
+CITH/Samples/nail/cithara_ab4_nail_rr2.wav
+CITH/Samples/nail/cithara_ab4_nail_rr3.wav
+CITH/Samples/nail/cithara_ab4_nail_rr4.wav
+CITH/Samples/nail/cithara_ab5_nail_rr1.wav
+CITH/Samples/nail/cithara_ab5_nail_rr2.wav
+CITH/Samples/nail/cithara_ab5_nail_rr3.wav
+CITH/Samples/nail/cithara_ab5_nail_rr4.wav
+CITH/Samples/nail/cithara_b4_nail_rr1.wav
+CITH/Samples/nail/cithara_b4_nail_rr2.wav
+CITH/Samples/nail/cithara_b4_nail_rr3.wav
+CITH/Samples/nail/cithara_b4_nail_rr4.wav
+CITH/Samples/nail/cithara_db5_nail_rr1.wav
+CITH/Samples/nail/cithara_db5_nail_rr2.wav
+CITH/Samples/nail/cithara_db5_nail_rr3.wav
+CITH/Samples/nail/cithara_db5_nail_rr4.wav
+CITH/Samples/nail/cithara_e4_nail_rr1.wav
+CITH/Samples/nail/cithara_e4_nail_rr2.wav
+CITH/Samples/nail/cithara_e4_nail_rr3.wav
+CITH/Samples/nail/cithara_e4_nail_rr4.wav
+CITH/Samples/nail/cithara_e5_nail_rr1.wav
+CITH/Samples/nail/cithara_e5_nail_rr2.wav
+CITH/Samples/nail/cithara_e5_nail_rr3.wav
+CITH/Samples/nail/cithara_e5_nail_rr4.wav
+CITH/Samples/nail/cithara_eb5_nail_rr1.wav
+CITH/Samples/nail/cithara_eb5_nail_rr2.wav
+CITH/Samples/nail/cithara_eb5_nail_rr3.wav
+CITH/Samples/nail/cithara_eb5_nail_rr4.wav
+CITH/Samples/nail/cithara_gb4_nail_rr1.wav
+CITH/Samples/nail/cithara_gb4_nail_rr2.wav
+CITH/Samples/nail/cithara_gb4_nail_rr3.wav
+CITH/Samples/nail/cithara_gb4_nail_rr4.wav
+CITH/Samples/nail/cithara_gb5_nail_rr1.wav
+CITH/Samples/nail/cithara_gb5_nail_rr2.wav
+CITH/Samples/nail/cithara_gb5_nail_rr3.wav
+CITH/Samples/nail/cithara_gb5_nail_rr4.wav
 EONES/public/sonidos/risa.mp3
 ESC50/audio/1-100032-A-0.wav
 ESC50/audio/1-208757-B-2.wav
@@ -137,11 +173,37 @@ KCELLO/Samples/sus/A2_mp_d.wav
 KCELLO/Samples/sus/C3_mp_d.wav
 KCELLO/Samples/sus/Eb1_mf_d.wav
 KCELLO/Samples/sus/Eb1_mp_d.wav
+KCELLO/Samples/sus/Eb1_p_d.wav
 KCELLO/Samples/sus/Eb2_mp_d.wav
 KCELLO/Samples/sus/Eb3_mp_d.wav
 KCELLO/Samples/sus/Gb1_mf_d.wav
 KCELLO/Samples/sus/Gb1_mp_d.wav
+KCELLO/Samples/sus/Gb1_p_d.wav
 KCELLO/Samples/sus/Gb3_mp_d.wav
+KHORSE/Samples/nail/a3_nail_rr1.wav
+KHORSE/Samples/nail/a3_nail_rr2.wav
+KHORSE/Samples/nail/a3_nail_rr3.wav
+KHORSE/Samples/nail/a3_nail_rr4.wav
+KHORSE/Samples/nail/b3_nail_rr1.wav
+KHORSE/Samples/nail/b3_nail_rr2.wav
+KHORSE/Samples/nail/b3_nail_rr3.wav
+KHORSE/Samples/nail/b3_nail_rr4.wav
+KHORSE/Samples/nail/bb3_nail_rr1.wav
+KHORSE/Samples/nail/bb3_nail_rr2.wav
+KHORSE/Samples/nail/bb3_nail_rr3.wav
+KHORSE/Samples/nail/bb3_nail_rr4.wav
+KHORSE/Samples/nail/c4_nail_rr1.wav
+KHORSE/Samples/nail/c4_nail_rr2.wav
+KHORSE/Samples/nail/c4_nail_rr3.wav
+KHORSE/Samples/nail/c4_nail_rr4.wav
+KHORSE/Samples/nail/d4_nail_rr1.wav
+KHORSE/Samples/nail/d4_nail_rr2.wav
+KHORSE/Samples/nail/d4_nail_rr3.wav
+KHORSE/Samples/nail/d4_nail_rr4.wav
+KHORSE/Samples/nail/db4_nail_rr1.wav
+KHORSE/Samples/nail/db4_nail_rr2.wav
+KHORSE/Samples/nail/db4_nail_rr3.wav
+KHORSE/Samples/nail/db4_nail_rr4.wav
 LAV/100-CC0-SFX/dishes_01.ogg
 LAV/100-CC0-SFX/dishes_03.ogg
 LAV/100-CC0-wood-metal-SFX/wood_breaking_01.ogg
@@ -198,8 +260,8 @@ LAV/Micro Pack - Organic Wooshes/Whistle 3.wav
 LAV/angerdog/angerdog5.ogg
 LAV/bb - Books, Paper, Writing (Jan 2021)/Fine Felt Tip Scribbles 2.wav
 LAV/bb - Books, Paper, Writing (Jan 2021)/Fine Felt Writing 1.wav
-LAV/bb - Books, Paper, Writing (Jan 2021)/Pen Writing 1.wav
-LAV/bb - Books, Paper, Writing (Jan 2021)/Pen Writing 3.wav
+LAV/bb - Books, Paper, Writing (Jan 2021)/Thicc Tip Writing 1.wav
+LAV/bb - Books, Paper, Writing (Jan 2021)/Thicc Tip Writing 2.wav
 MOLEN/content/sounds/audio/footstep/dirt-1.mp3
 MOLEN/content/sounds/audio/footstep/dirt-2.mp3
 MOLEN/content/sounds/audio/footstep/dirt-3.mp3
@@ -259,7 +321,6 @@ VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_A2_vl3_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_B2_vl1_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_B2_vl2_rr1.wav
-VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_B2_vl3_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_C#3_vl1_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_C#3_vl2_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_D3_vl1_rr2.wav
@@ -285,13 +346,13 @@ VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_G3_vl1_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_G3_vl2_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_G3_vl3_rr1.wav
+VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_G4_vl1_rr1.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_G4_vl2_rr2.wav
 VCSL/Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_G4_vl3_rr1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/B1_f_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/B1_ff_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/B1_mf_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/B2_f_1.wav
-VCSL/Chordophones/Zithers/Dan Tranh/Normal/B2_ff_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/B3_f_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/B3_mf_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/B4_mf_1.wav
@@ -321,6 +382,7 @@ VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#2_ff_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#2_mf_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#3_f_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#3_mf_1.wav
+VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#4_f_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#4_mf_1.wav
 VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v2_rr1_Mid.wav
 VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v3_rr1_Mid.wav
@@ -343,6 +405,8 @@ VCSL/Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_bow_17.wav
 VCSL/Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_bow_20.wav
 VCSL/Idiophones/Struck Idiophones/Woodblock/wood_click3_vl1.wav
 VCSL/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav
+VCSL/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav
+VCSL/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav
 VCSL/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav
 VCSL/Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav
 VCSL/Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr1_Sum.wav
@@ -372,7 +436,6 @@ VSCO2/VSCO 1 Percussion/drums/bass/bdrum_ff_1.wav
 VSCO2/VSCO 1 Percussion/drums/bass/bdrum_fff_1.wav
 VSCO2/VSCO 1 Percussion/drums/bass/bdrum_mp_1.wav
 VSCO2/VSCO 1 Percussion/drums/bass/bdrum_muted_ff_1.wav
-VSCO2/VSCO 1 Percussion/drums/bass/bdrum_muted_fff_1.wav
 VSCO2/VSCO 1 Percussion/drums/bass/bdrum_muted_mf_1.wav
 VSCO2/VSCO 1 Percussion/drums/bass/bdrum_muted_mp_1.wav
 VSCO2/VSCO 1 Percussion/drums/other/ethnic/giant/EthnicLargeStick_rimshot_1.wav
@@ -424,6 +487,8 @@ ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/sword-knife-cl
 ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/sword-knife-clash-10.wav
 ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/sword-knife-clash-11.wav
 ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/sword-knife-clash-17.wav
+ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/sword-thermos-scrape-02.wav
+ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/sword-thermos-scrape-04.wav
 ZUU11/fantozzis-footsteps-grasssand-stone/Fantozzi-footsteps/Fantozzi-footsteps/flac/Fantozzi-SandL1.flac
 ZUU11/fantozzis-footsteps-grasssand-stone/Fantozzi-footsteps/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac
 ZUU11/fantozzis-footsteps-grasssand-stone/Fantozzi-footsteps/Fantozzi-footsteps/flac/Fantozzi-SandL3.flac
@@ -459,10 +524,15 @@ ZUU11/punch/qubodupPunch/qubodupPunch/qubodupPunch03.flac
 ZUU11/punch/qubodupPunch/qubodupPunch/qubodupPunch04.flac
 ZUU11/punch/qubodupPunch/qubodupPunch/qubodupPunch05.flac
 ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-01.flac
+ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-02.flac
 ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-03.flac
+ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-04.flac
 ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-05.flac
+ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-06.flac
 ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-07.flac
+ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-08.flac
 ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-09.flac
+ZUU12/12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-10.flac
 ZUU12/15-vocal-male-strainhurtpainjump-sounds/slightscreams/slightscream-01.flac
 ZUU12/15-vocal-male-strainhurtpainjump-sounds/slightscreams/slightscream-03.flac
 ZUU12/20-rustles-dry-leaves/qubodup-rustle/rustle/rustle01.flac
@@ -528,6 +598,7 @@ ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-15.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-16.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-17.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-18.flac
+ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-19.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-20.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-21.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-23.flac
@@ -536,6 +607,7 @@ ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-25.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-28.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-29.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-32.flac
+ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-34.flac
 ZUU12/swish-bamboo-stick-weapon-swhoshes/swoshes/swosh-35.flac
 ZUU2/general-household-sound-effects/sharpeningknives01.wav
 ZUU6/teapot-sounds/boiling.wav
@@ -575,6 +647,7 @@ ZUU8/opening-and-closing-a-map-sounds/snd_use_map.wav
 ZUU8/park-ambiences/park_ambience_birds.wav
 ZUU8/park-ambiences/park_ambience_river.wav
 ZUU8/storm-arwen-2022/storm_arwen_2022.flac
+ZUU8/various-sound-effects/sounds_8/drawer_open.wav
 ZUU9/10-book-page-flips/book_flips_-_starninjas/book_flip.1.ogg
 ZUU9/10-book-page-flips/book_flips_-_starninjas/book_flip.10.ogg
 ZUU9/10-book-page-flips/book_flips_-_starninjas/book_flip.2.ogg
@@ -603,6 +676,7 @@ beixiao/wav/Běixiāo C4 1.wav
 beixiao/wav/Běixiāo D#5 1.wav
 beixiao/wav/Běixiāo D4 1.wav
 beixiao/wav/Běixiāo E4 1.wav
+beixiao/wav/Běixiāo F4 1.wav
 beixiao/wav/Běixiāo G4 1.wav
 npm_com.mavrodiev.asset-library/package/Sounds/Effects/Doors/Door-Creak-Short.ogg
 npm_com.mavrodiev.asset-library/package/Sounds/Effects/Footsteps/Footsteps-Floorboards.ogg
@@ -633,8 +707,16 @@ seseragi/v2/leaves/leaves-rustling-edited-443065.m4a
 seseragi/v2/leaves/rustling-leaves-437356.m4a
 seseragi/v2/oldKyoto/uguisbari-46193-1.m4a
 seseragi/v2/oldKyoto/uguisbari-46193-2.m4a
+seseragi/v2/shakuhachi/shakuhachi-flute-play-486487-1.m4a
+seseragi/v2/shakuhachi/shakuhachi-flute-play-486487-3.m4a
+seseragi/v2/shakuhachi/shakuhachi-flute-play-486487-4.m4a
+seseragi/v2/shakuhachi/shakuhachi-flute-play-486487-5.m4a
+seseragi/v2/shakuhachi/shakuhachi-flute-play-486487-6.m4a
+seseragi/v2/shakuhachi/shakuhachi-flute-play-486487-7.m4a
 seseragi/v2/shrine/japan-kashiwa-shrine-ringing-small-bells-364846-1.m4a
 seseragi/v2/shrine/japan-kashiwa-shrine-ringing-small-bells-364846-2.m4a
+seseragi/v2/singingBowl/singing-bowl-strike-879800.m4a
+seseragi/v2/singingBowl/tibetan-singing-bowl-1-707797.m4a
 seseragi/v2/uguisu/japanese-bush-warbler-uguisu-in-a-city-a-524526-1.m4a
 seseragi/v2/uguisu/japanese-bush-warbler-uguisu-in-a-city-a-524526-2.m4a
 seseragi/v2/uguisu/japanese-bush-warbler-uguisu-in-a-city-a-524526-3.m4a

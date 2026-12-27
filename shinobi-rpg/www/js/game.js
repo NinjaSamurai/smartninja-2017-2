@@ -43,7 +43,7 @@ function loadMap(id, tx, ty, dir, px, py) {
   return R3.prepare(id);   // builds the 3D scene; await it while the screen is black
 }
 async function warp(id, x, y, dir) {
-  Snd.sfx(G.map && G.map.room ? 'slide' : 'door');
+  if (G.map && G.map.room) Snd.sfx('slide'); else if (id === 'castle' || G.mapId === 'castle') Snd.sfx('door');   // from valley to valley there is no door
   await fadeOut(0.3);
   await loadMap(id, x, y, dir);
   await fadeIn(0.35);
@@ -303,7 +303,7 @@ async function gameOver() {
 }
 
 /* ----- title: the logo over the living scene ----- */
-const VERSION = '7.0';
+const VERSION = '8.0';
 function drawTitle() {
   const t = G.time - (Title.t0 || (Title.t0 = G.time)), k = easeOut(t / 1.8), lx = VW * .235; ctx.save();
   const g = ctx.createLinearGradient(0, 0, VW * .62, 0); g.addColorStop(0, 'rgba(8,7,11,.80)'); g.addColorStop(.55, 'rgba(8,7,11,.42)'); g.addColorStop(1, 'rgba(8,7,11,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY);

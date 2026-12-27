@@ -24,8 +24,8 @@ const ROOMS_ = {
 const KIND = {};
 for (const n of 'cursor ok cancel buzz menuOpen menuClose page tab wheel equip equipCloth equipArmor equipCharm item pickup coin buy cantbuy train pointadd save inspect ask brush level fanfare chime stinger resolve heartbeat starDraw heal biwa biwa2'.split(' ')) KIND[n] = { u: 1, p: 1, j: .01 };
 for (const n of 'parry peril hurt deathblow boom gun die gate door slide thunder bell'.split(' ')) KIND[n] = { p: 1, j: .02 };
-for (const n of 'swing swingHeavy slash clash block hit hitArmor crit thud throw starHit roll spin break breakWood cut effort effortF'.split(' ')) KIND[n] = { p: 2, j: .045 };
-Object.assign(KIND.swing, { max: 3 }); KIND.brush.j = .06; KIND.brush.p = 3; KIND.coin.j = .03;
+for (const n of 'swing swingHeavy slash clash block hit hitArmor crit snap thud throw starHit roll spin break breakWood cut effort effortF'.split(' ')) KIND[n] = { p: 2, j: .045 };
+Object.assign(KIND.swing, { max: 3 }); KIND.brush.j = .06; KIND.brush.p = 3; KIND.brush.max = 1; KIND.snap.max = 2; KIND.coin.j = .03;
 const FAR = { gun: 900, boom: 900, bell: 1100, whistle: 700, gate: 700, thunder: 9999, bark: 500, stinger: 9999, dogfar: 9999 };   // how far it carries, px
 const CARRY = { gun: 90, boom: 110, bell: 120, whistle: 90, gate: 80, bark: 60 };                                                     // full level up to here, px (else 40)
 
@@ -132,7 +132,7 @@ const Snd = {
       if (!b || V.dead) { V.end = 0; return; } const ac = this.ac, t = Math.max(at, ac.currentTime); if (t - at > .16 && !o.late) { V.end = 0; return; }   // too late to belong to what is seen
       const src = ac.createBufferSource(), gn = ac.createGain(); src.buffer = b; src.playbackRate.value = (o.r || 1) * (1 + (Math.random() * 2 - 1) * K.j); gn.gain.value = g * dB(s.v[i][2]) * 1.4142; let nd = src;
       if (lp || o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .3; f.frequency.value = o.lp || lp; nd.connect(f); nd = f; }
-      nd.connect(gn); nd = gn; const p = ac.createStereoPanner(); p.pan.value = pan; nd.connect(p); p.connect(o.bus || (K.u && u ? this.ui : far ? this.sfxF : this.sfxB)); src.start(t); V.s = src; V.gn = gn; V.end = t + b.duration / src.playbackRate.value; src.onended = () => { V.end = 0; p.disconnect(); };
+      nd.connect(gn); nd = gn; const p = ac.createStereoPanner(); p.pan.value = pan; nd.connect(p); p.connect(o.bus || (K.u && u ? this.ui : far ? this.sfxF : this.sfxB)); if (o.skip) { gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g * dB(s.v[i][2]) * 1.4142, t + .004); } src.start(t, o.skip || 0); V.s = src; V.gn = gn; V.end = t + b.duration / src.playbackRate.value; src.onended = () => { V.end = 0; p.disconnect(); };
     };
     if (e.b) go(e.b); else e.p.then(go);
     if (n === 'parry' || n === 'deathblow') this.duck(-6, -6, .28, .4); else if (n === 'peril') this.duck(-4, -4, .3, .4); else if ((n === 'boom' || n === 'gun') && g > .3) this.duck(-8, -8, .12, .8); else if (n === 'level' || n === 'fanfare') this.duck(-9, -4, 2.2, 1.6);
@@ -149,7 +149,7 @@ const Snd = {
   step(surface, o = {}) {
     if (!this.ac || !this.idx) return; const m = typeof G !== 'undefined' ? G.map : null, id = m && typeof G !== 'undefined' ? G.mapId : '', wet = m && m.weather === 'rain' && !G.flags.noRain; let s = surface || 'dirt';
     if (s === 'grass' && (id === 'forest' || id === 'pass' || id === 'otogi' || id === 'grove') && Math.random() < .55) s = 'leaves'; if (wet && s === 'dirt') s = 'mud'; if (!this.idx.sfx[s + 'S']) s = 'dirt';
-    const v = o.v || .07, soft = v < .03 || o.paw, g = o.paw ? .5 : v < .03 ? 1 : v < .05 ? .45 : v < .1 ? .71 : 1; this.sfx(s + (soft ? 'S' : 'H'), { x: o.x, y: o.y, v: g, r: o.paw ? 1.3 : 1 });
+    const v = o.v || .07, soft = v < .03 || o.paw, g = o.paw ? .32 : v < .03 ? 1 : v < .05 ? .45 : v < .1 ? .71 : 1; this.sfx(s + (soft ? 'S' : 'H'), { x: o.x, y: o.y, v: g, r: o.paw ? 1.3 : 1 });
   },
 };
 
@@ -245,17 +245,17 @@ const PLACES = {
   town: { beds: [['crowd', -14, 0, 'd'], ['cedar', -20]], water: ['brook', -14], shots: { hen: [1.2, 0, 'd'], birds: [.5, -4, 'd'], horse: [.4, -3, 'd'], dogfar: [.5, 0], bell: [.22, -13], shutter: [.5, -4], cough: [.4, -9], rooster: [.5, 0, 'm'], clappers: [.7, -2, 'n'], chuckle: [.3, -12, 'n'], cricket: [.6, -6, 'n'] }, night: [['night', -20]] },
   pass: { beds: [['cedar', -20]], rain: [['rain', -13]], water: ['river', -13], shots: { birds: [.7, -4, 'd'], rocks: [.4, -4], drip: [1.2, -2], crow: [.2, -6, 'd'] }, slow: 1.3 },
   otogi: { beds: [['wind', -10], ['cedar', -20]], water: ['brook', -14], shots: { crow: [.7, -4, 'd'], rocks: [.8, -4], creak: [.5, -5], owl: [.4, -4, 'n'] }, slow: 1.4 },
-  grove: { beds: [['cedar', -24]], water: ['brook', -15], shots: { drip: [.8, -4], birds: [.35, -6, 'd'], cricket: [1, -3], suzu: [.18, -16], owl: [.3, -6, 'n'] }, slow: 2 },
-  cave: { beds: [['cave', -14]], water: ['brook', -12], fallsAt: 1, shots: { drip: [4, 2], rocks: [.4, -4] } },
+  grove: { beds: [['cedar', -17]], water: ['brook', -15], shots: { drip: [.8, -4], birds: [.35, -6, 'd'], cricket: [1, -3], suzu: [.18, -16], owl: [.3, -6, 'n'] }, slow: 2 },
+  cave: { beds: [['cave', -10]], water: ['brook', -12], fallsAt: 1, shots: { drip: [4, 2], rocks: [.4, -4] } },
   fortress: { beds: [['wind', -13], ['crowd', -27, 500]], shots: { armour: [.8, -5], cough: [.6, -7], horse: [.4, -5], creak: [.6, -5], owl: [.4, -5], shutter: [.3, -7] } },
-  castle: { beds: [['cave', -17], ['wind', -20, 600]], shots: { creak: [1.6, -4], crow: [.35, -11], upstairs: [.35, -5], shutter: [.25, -9] }, slow: 1.6 },
+  castle: { beds: [['cave', -12], ['wind', -17, 1400]], shots: { creak: [1.6, -4], crow: [.35, -11], upstairs: [.35, -5], shutter: [.25, -9] }, slow: 1.6 },
   spring: { beds: [['spring', -11], ['cedar', -20]], water: ['brook', -12], shots: { uguisu: [2, 0], birds: [1, -3], hen: [.4, -4], chop: [.2, -10] } },
   /* rooms: what is in them; the street or the valley stays audible through the wall */
   r_inn: { beds: [['crowd', -20, 900], ['hearth', -15]], shots: { cup: [2, -2], pour: [.7, -2], upstairs: [.8, 0], chuckle: [.6, -7], cough: [.4, -8], creak: [.5, -6] }, song: ['town.e', -9, 1100, 'n'] },
   r_shop: { beds: [['hearth', -24]], shots: { straw: [1, -2], page: [.7, -9], cup: [.4, -5], creak: [.5, -8] } },
   r_tea: { beds: [['kettle', -17], ['hearth', -22]], shots: { cup: [2, 0], pour: [1.2, 0], straw: [.4, -6], birds: [.4, -14, 'd'] } },
   r_smith: { beds: [['fire', -13, 5000]], shots: { bellows: [5, 1], quench: [.35, -6], rocks: [.4, -8] }, fast: 1 },
-  r_mag: { beds: [], shots: { page: [1.2, -7], creak: [.6, -7], armour: [.4, -11], cough: [.3, -11] }, song: ['koto.a', 2, 1500], slow: 1.4 },
+  r_mag: { beds: [['cave', -21]], shots: { page: [1.2, -7], creak: [.6, -7], armour: [.4, -11], cough: [.3, -11] }, song: ['koto.a', 2, 1500], slow: 1.4 },
   r_home: { beds: [['hearth', -14]], shots: { straw: [.8, -3], giggle: [.4, -9, 'd'], cough: [.5, -8], creak: [.6, -6], pestle: [.6, -2] } },
   r_drug: { beds: [['cave', -22]], shots: { creak: [1, -5], straw: [.3, -8] }, slow: 2 },
   r_mask: { beds: [['hearth', -20]], shots: { grindstone: [1, -7], creak: [.8, -5], straw: [.5, -5] }, slow: 1.3 },

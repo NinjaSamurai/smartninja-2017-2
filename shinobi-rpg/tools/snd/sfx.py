@@ -18,6 +18,11 @@ def c(p, thr=-45, **k): return trim(load(p, **k), thr)          # one clean take
 def at(x): return x[max(0, onset(x) - 48):]                    # cut to the attack
 def few(x, s, r=.03): return fade(x[:int(s * SR)], .0005, r)
 def j(st=.7): return rnd.uniform(-st, st)
+def fast(x, ms=4): n = int(ms * SR / 1000); return np.sqrt(np.convolve(x ** 2, np.ones(n) / n, 'same')) + 1e-9
+def solo(x, t60, hold=.03):
+    """one blow stays one blow: nothing after the first stroke may be louder than its own decay"""
+    e = fast(x); t = np.arange(len(x)) / SR; p = e[: int(hold * SR)].max(); cap = p * 10 ** (-3 * np.maximum(0, t - hold) / t60); g = np.minimum(1, cap / e); n = int(.003 * SR); return x * np.convolve(np.pad(g, n, 'edge'), np.hanning(2 * n + 1) / n, 'same')[n:-n]
+def crest(x, t, ln, a=.02, b=.1): k = int(env(x).argmax() - t * SR); x = x[k:] if k > 0 else np.concatenate([np.zeros(-k), x]); return fade(x[: int(ln * SR)], a, b)   # the loudest moment comes after t seconds
 def hum(x): return peq(hp(x, 90), 3200, 2, .8)
 
 
@@ -28,7 +33,7 @@ def _():
     out = []
     for i in range(8):
         a = few(norm(hp(K[i % len(K)], 220, 3)), .34, .1); b = few(norm(hp(S[i + 4], 700, 2)), .3, .1); w = norm(hp(c(BAM % (3 + i * 3), -36), 350, 2)); w = few(w, .3, .1)
-        pa, pb, pw = (env(x).argmax() / SR for x in (a, b, w)); m = max(pa, pb, pw); y = mix((a, -5, m - pa), (b, -9, m - pb), (pitch(w, j(1)), 0, m - pw)); y = shelf(peq(hp(y, 260), 2100, 6, .7), 7500, -2); k = max(0, int(env(y).argmax() - .1 * SR)); out.append(fade(y[k:][:int(.34 * SR)], .02, .09))
+        pa, pb, pw = (env(x).argmax() / SR for x in (a, b, w)); m = max(pa, pb, pw); y = mix((a, -5, m - pa), (b, -9, m - pb), (pitch(w, j(1)), 0, m - pw)); y = shelf(peq(hp(y, 260), 2100, 6, .7), 7500, -2); out.append(crest(y, .06, .3, .025, .1))
     return out
 
 @snd('swingHeavy', -5)
@@ -36,7 +41,7 @@ def _():
     K = takes(TEX + '2_of_2/Axe Swing.wav', -18, 6); out = []
     for i in range(6):
         a = norm(hp(K[i % len(K)], 130, 3)); w = norm(hp(pitch(c(BAM % (5 + i * 6), -40), -4 + j()), 180, 2)); g = few(norm(hp(c(KR + f'cloth{1 + i % 4}.ogg'), 300)), .3)
-        pa, pw = env(a).argmax() / SR, env(w).argmax() / SR; m = max(pa, pw); y = peq(mix((few(a[max(0, int((pa - .2) * SR)):], .45, .15), -5, max(0, .2 - pa) if pa < .2 else 0), (few(w[max(0, int((pw - .2) * SR)):], .42, .15), 0, .2 - min(pw, .2)), (g, -13, .1)), 1100, 5, .7); y = y[max(0, int(env(y).argmax() - .15 * SR)):]; out.append(fade(y[:int(.5 * SR)], .03, .15))
+        pa, pw = env(a).argmax() / SR, env(w).argmax() / SR; m = max(pa, pw); y = peq(mix((few(a[max(0, int((pa - .2) * SR)):], .45, .15), -5, max(0, .2 - pa) if pa < .2 else 0), (few(w[max(0, int((pw - .2) * SR)):], .42, .15), 0, .2 - min(pw, .2)), (few(norm(bp(c(BAM % (9 + i * 5), -36), 800, 2600)), .34, .15), 1, .05), (g, -13, .1)), 1300, 5, .7); out.append(crest(y, .09, .44, .035, .16))
     return out
 
 @snd('slash', -3)
@@ -55,11 +60,23 @@ def blades(n, off=0):
 def _():
     B = blades(8); SC = takes(TEX + '2_of_2/Sabre Sheath Fast.wav', -14, 8); out = []
     for i, b in enumerate(B):
+        s = norm(bp(SC[i % len(SC)], 700, 4500)); ring = decay(norm(bp(at(c(WA + f'sword-knife-clash-{(5, 7, 10, 11, 6, 17, 9, 4)[i]:02d}.wav', -60)), 900, 5000)), .8)[:int(.6 * SR)]; wood = few(norm(lp(at(c(BFH + f'wood_hit_{(1, 3)[i % 2]:02d}.ogg')), 900)), .12)
+        y = mix((solo(shelf(peq(b, 1500, 5, .7), 4500, -9), .45), 0), (few(s, .2, .14), -7, .008), (pitch(ring, -3 + j()), -10, .001), (wood, -7)); out.append(fade(solo(lp(y, 9000), .9, .03), .0005, .22))
+    return out
+def _():
+    B = blades(8); SC = takes(TEX + '2_of_2/Sabre Sheath Fast.wav', -14, 8); out = []
+    for i, b in enumerate(B):
         s = norm(hp(SC[i % len(SC)], 900)); ring = decay(norm(hp(at(c(WA + f'sword-knife-clash-{(5, 7, 10, 11, 6, 17, 9, 4)[i]:02d}.wav', -60)), 1200)), 1.1)[:int(.8 * SR)]; wood = few(norm(lp(at(c(BFH + f'wood_hit_{1 + i % 3:02d}.ogg')), 900)), .15)
         out.append(fade(mix((peq(b, 1700, 3), 0), (few(s, .22, .15), -13, .012), (pitch(ring, -2 + j()), -5, .001), (wood, -8)), .0005, .25))
     return out
 
 @snd('block', -5)
+def _():
+    T = takes(MED + '1_of_2/Axe Spear Haft on Haft.wav', -10, 4) + takes(MED + '1_of_2/Axe Katana Haft on Blade.wav', -8, 4); out = []
+    for i, x in enumerate(T[:7]):
+        x = few(norm(at(hp(x, 120))), .22, .1); x = solo(lp(x, 3400, 2), .16, .02); w = solo(few(norm(lp(at(c(BFH + f'wood_hit_{(1, 3)[i % 2]:02d}.ogg')), 1900)), .16, .08), .2, .015); l = few(norm(at(c(KR + 'dropLeather.ogg'))), .12, .08); kn = few(norm(bp(at(c(WM + f'wood_slam_{1 + i % 3:02d}.ogg')), 500, 2400)), .07, .05)
+        out.append(solo(peq(mix((x, 0), (pitch(w, j(1.5)), -2), (kn, -7), (l, -13, .01)), 900, 4, .8), .3, .025))
+    return out
 def _():
     T = takes(MED + '1_of_2/Axe Spear Haft on Haft.wav', -10, 4) + takes(MED + '1_of_2/Axe Katana Haft on Blade.wav', -8, 4); out = []
     for i, x in enumerate(T[:7]):
@@ -71,6 +88,13 @@ def _():
 def _():
     B = blades(6, 8); out = []
     for i, b in enumerate(B):
+        k = (4, 9, 17, 6, 11, 7)[i]; x = at(c(WA + f'sword-knife-clash-{k:02d}.wav', -60)); r = solo(norm(hp(x, 2200, 3)), 2.6, .012); st = (-1, 0, 1, 0, 2, 1)[i] * .5; r = pitch(r, st); r2 = pitch(r, -4.98); b = solo(b, .16, .01)   # the blade and its fourth below
+        long = fade(warp(r[int(.03 * SR):], .5), .02, .3); long = decay(hp(long, 1700), 3.2)[: int(1.4 * SR)]; tick = few(hp(b, 2500), .03, .02); body = solo(few(norm(bp(b, 420, 2000)), .12, .08), .16, .01); low = decay(norm(bp(pitch(solo(norm(hp(x, 700)), 1.4, .012), -12), 650, 2300)), .7)[: int(.7 * SR)]   # the weight behind the ring
+        y = mix((tick, 1), (b, -4), (body, -1), (fade(low, .0005, .3), -4), (decay(r, 2.6)[: int(1.4 * SR)], 0, .001), (decay(r2, 1.8)[: int(1.3 * SR)], -8, .002), (long, -3, .015)); out.append(fade(peq(y, 3400, 2, .7), .0005, .6))
+    return out
+def _():
+    B = blades(6, 8); out = []
+    for i, b in enumerate(B):
         k = (4, 9, 17, 6, 11, 7)[i]; x = at(c(WA + f'sword-knife-clash-{k:02d}.wav', -60)); r = norm(hp(x, 2200, 3)); st = (-1, 0, 1, 0, 2, 1)[i] * .5; r = pitch(r, st); r2 = pitch(r, -4.98)   # the blade and its fourth below
         long = fade(warp(r[int(.03 * SR):], .5), .02, .3); long = decay(hp(long, 1700), 3.2)[: int(1.4 * SR)]; tick = few(hp(b, 2500), .03, .02); body = few(norm(lp(hp(b, 250), 1500)), .16, .1)
         y = mix((tick, 2), (b, -3), (body, -7), (decay(r, 2.6)[: int(1.4 * SR)], 0, .001), (decay(r2, 1.8)[: int(1.3 * SR)], -8, .002), (long, -3, .015)); out.append(fade(peq(y, 3600, 3, .7), .0005, .6))
@@ -79,7 +103,7 @@ def _():
 # ---------- bodies ----------
 def flesh(i):
     P = ['small_cutting/small_cutting_flesh_2', 'small_stabbing/small_stabbing_flesh_1', 'small_stabbing/small_stabbing_flesh_4', 'small_bash/small_bash_flesh_3', 'small_bash/small_bash_flesh_4', 'default/unarmed_hit_flesh_4', 'default/unarmed_hit_flesh_3', 'big_stabbing/big_stabbing_flesh_2']
-    return few(norm(hp(at(c(CD + 'melee_hit_flesh/' + P[i % 8] + '.ogg')), 140)), .3, .1)
+    x = norm(hp(c(CD + 'melee_hit_flesh/' + P[i % 8] + '.ogg'), 140)); return solo(few(norm(x[max(0, onset(x, .6) - 72):]), .3, .1), .4, .02)
 
 @snd('hit', -2)
 def _():
@@ -87,13 +111,21 @@ def _():
 
 @snd('hitArmor', -2)
 def _():
+    return [solo(fade(mix((solo(few(norm(at(c(KF + f'Plating/platesHit{1 + i}.ogg'))), .4, .2), .5, .02), 0), (few(norm(hp(at(c(TOWEL % (3 + i * 5))), 110)), .25, .1), -2, .003), (few(norm(lp(at(c(BFH + f'wood_hit_{(1, 3)[i % 2]:02d}.ogg')), 1800)), .12, .06), -5), (few(norm(bp(at(c(KF + f'Plating/platesHit{1 + (i + 2) % 6}.ogg')), 900, 3000)), .1, .06), -7, .004)), .0005, .15), .6, .03) for i in range(6)]
+def _():
     return [fade(mix((few(norm(at(c(KF + f'Plating/platesHit{1 + i}.ogg'))), .4, .2), 0), (few(norm(hp(at(c(TOWEL % (3 + i * 5))), 110)), .25, .1), -2, .003), (few(norm(at(c(KR + f'beltHandle{1 + i % 2}.ogg'))), .25), -14, .05), (few(norm(lp(at(c(BFH + f'wood_hit_{1 + i % 3:02d}.ogg')), 1800)), .15), -5)), .0005, .15) for i in range(6)]
 
 @snd('crit', 2)
 def _():
-    B = blades(5, 11); return [fade(mix((few(hp(B[i], 1800), .12, .1), -8), (flesh(i + 1), 0), (few(norm(hp(at(c(TOWEL % (2 + i * 6))), 80)), .3, .12), 0, .004), (few(norm(hp(at(c(DEEP % (1 + i))), 100)), .55, .2), -3, .018), (few(norm(lp(at(c(BD + 'bdrum_muted_ff_1.wav')), 500)), .4, .25), -5, .0)), .0005, .15) for i in range(5)]
+    B = blades(5, 11); return [fade(mix((few(hp(B[i], 1800), .12, .1), -8), (flesh(i + 1), 1), (few(norm(hp(at(c(TOWEL % (2 + i * 6))), 80)), .3, .12), -1, .004), (few(norm(hp(at(c(DEEP % (1 + i))), 100)), .55, .2), -5, .018), (few(norm(lp(at(c(BD + 'bdrum_muted_ff_1.wav')), 500)), .4, .25), -5, .0)), .0005, .15) for i in range(5)]
 
 @snd('deathblow', 4, kbps=80)
+def _():
+    D = takes(TEX + '2_of_2/Katana Draw Fast.wav', -12, 4); out = []   # the cut, then what it did
+    for i in range(4):
+        d = norm(hp(D[i % len(D)], 900)); d = d[max(0, onset(d, .55) - 96):]; cut = solo(few(d, .3, .2), .5, .02); air = crest(norm(bp(c(BAM % (6 + i * 6), -38), 600, 5000)), .012, .22, .002, .14); rip = few(norm(hp(at(c(f'LAV/Micro Pack - CaptSubtle - Melon/Rip and Tear {1 + i % 2}.wav')), 300)), .45, .25); st = few(norm(at(c(CD + f'melee_hit_flesh/big_stabbing/big_stabbing_flesh_{1 + i % 3}.ogg'))), .5, .2)
+        out.append(fade(mix((cut, 1, 0), (air, -3, 0), (st, 0, .03), (rip, -2, .05), (few(norm(at(c(DEEP % (5 + i)))), .6, .2), -6, .055), (few(norm(at(lp(load(BD + 'bdrum_f_1.wav'), 700))), .8, .6), -8, .03), (few(norm(hp(at(c(KR + f'cloth{1 + i}.ogg')), 200)), .5, .2), -12, .5)), .0005, .3))
+    return out
 def _():
     D = takes(TEX + '2_of_2/Katana Draw Fast.wav', -12, 4); out = []
     for i in range(4):
@@ -128,7 +160,7 @@ def _():
 
 @snd('thud', -7)
 def _():
-    return [fade(mix((few(norm(at(c(WA + f'boots-leather-jump-{1 + i % 3:02d}.wav'))), .4, .2), -4), (few(norm(at(c(FLOOR % (1 + i * 2)))), .4, .2), 0, .01), (few(norm(at(c('ZUU11/jump-landing-sound/jumpland.wav'))), .35, .2), -5, .02), (few(norm(hp(c(KR + f'cloth{1 + i % 4}.ogg'), 200)), .4, .2), -10, .06)), .001, .15) for i in range(5)]
+    return [solo(fade(mix((few(norm(at(c(WA + f'boots-leather-jump-{1 + i % 3:02d}.wav'))), .4, .2), -4), (few(norm(at(c(FLOOR % (1 + i * 2)))), .4, .2), 0, .01), (few(norm(at(c('ZUU11/jump-landing-sound/jumpland.wav'))), .35, .2), -5, .02), (few(norm(hp(c(KR + f'cloth{1 + i % 4}.ogg'), 200)), .4, .2), -10, .06), (few(norm(bp(at(c(FLOOR % (2 + i * 2))), 350, 1600)), .14, .08), -5, .004)), .001, .15), .7, .04) for i in range(5)]
 
 @snd('throw', -10)
 def _():
@@ -185,6 +217,12 @@ def crack(i, big=0):  # otsuzumi: dry, hard, high
 def _(): return [fade(mix((norm(few(vox(YELL + f + '.wav', s), .45, .15)), 0), (crack(i), -9)), .002, .1) for i, (f, s) in enumerate((('1yell10', 1), ('2yell10', 1), ('3yell10', 0), ('1yell1', .5), ('yell10', 0)))]
 
 @snd('peril', 1)
+def _():   # steel dragged along steel towards you, over a blade that already rings: nothing in the score sounds like it
+    out = []
+    for i in range(2):
+        a = at(c(WA + f'sword-knife-clash-{(5, 10)[i]:02d}.wav', -60)); r = decay(norm(hp(a, 1300)), .9)[: int(.75 * SR)]; low = pitch(r, -8.5); beat = pitch(r, -8.05); sc = norm(bp(c(WA + f'sword-thermos-scrape-{(2, 4)[i]:02d}.wav', -30), 900, 6500)); n = int(.62 * SR); sc = np.resize(sc, 2 * n); sc = warp(sc, np.linspace(.62, 1.7, n)); sc = sc / np.maximum(env(sc), env(sc).max() * .2) ** .7; sc = norm(sc * np.linspace(.12, 1, n) ** 1.6); edge = few(norm(hp(a, 2500)), .03, .02)
+        out.append(fade(mix((lp(edge, 7000), -3), (lp(low, 5000), 0), (lp(beat, 5000), -3), (lp(r, 6000), -13), (fade(lp(sc, 4200), .01, .025), -2, .0), (few(norm(lp(at(c(KF + 'Plating/platesHit2.ogg')), 700)), .16, .1), -5)), .0005, .1))
+    return out
 def _():
     n = hp(rnd.standard_normal(int(.5 * SR)), 300); w = norm(bp(n, 900, 4200)) * np.linspace(0, 1, len(n)) ** 2.2; w = warp(w, np.linspace(.6, 1.5, int(.42 * SR))); ring = decay(norm(hp(at(c(WA + 'sword-knife-clash-05.wav')), 1800)), .5)[:int(.5 * SR)]
     return [fade(mix((crack(0), 0), (crack(1), -5, .075), (few(norm(at(hp(lp(load(BD + 'bdrum_muted_fff_1.wav'), 1200), 110))), .35, .25), -4), (few(w, .4, .03), -13, .05), (pitch(ring, -7), -15, .01)), .0005, .12)]
@@ -240,11 +278,20 @@ def split(x, gap=.09, thr=-24):
     out.append((s, p)); return [fade(x[max(0, a - 300): b + int(.05 * SR)], .003, .04) for a, b in out]
 
 # ---------- things ----------
-@snd('slide', -9)
+@snd('slide', -10)
+def _():   # paper and light wood on a wooden runner, and the post it meets
+    x = clean(hp(load('SS14/Resources/Audio/Effects/paperdoor_openclose.ogg'), 140), 1.6); h = len(x) // 2; P = [trim(norm(x[:h]), -26), trim(norm(x[h:]), -26)]; out = []
+    for i, (p, st) in enumerate(((0, 0), (1, 0), (0, -2), (1, -1.5))):
+        y = few(pitch(P[p], st), .62, .16); y = shelf(lp(y, 5200), 2600, -5); n = len(y); run = norm(lp(hp(few(pitch(c('ZUU8/various-sound-effects/sounds_8/drawer_open.wav'), -3 - i % 2), .6, .2), 140), 1500)); w = solo(few(norm(lp(at(c(BFH + f'wood_hit_{(1, 3)[i % 2]:02d}.ogg')), 1700)), .16, .1), .22, .015)
+        out.append(fade(mix((y, -3), (run, -9, .01), (w, -1, n / SR - .1)), .03, .12))
+    return out
 def _():
     x = hp(load('SS14/Resources/Audio/Effects/paperdoor_openclose.ogg'), 120); s = split(x, .12, -28); w = [few(norm(at(c(BFH + f'wood_hit_{k:02d}.ogg'))), .15) for k in (1, 3)]
     a, b = norm(x[: len(x) // 2]), norm(x[len(x) // 2:]); d = [norm(hp(c(KR + f'doorOpen_{k}.ogg'), 200)) for k in (1, 2)]
     return [fade(mix((trim(a, -34), 0), (w[0], -9, len(trim(a, -34)) / SR - .1), (few(d[0], .5), -16)), .01, .1), fade(mix((trim(b, -34), 0), (w[1], -7, len(trim(b, -34)) / SR - .12)), .01, .1), fade(mix((pitch(trim(a, -34), -1.5), 0), (w[1], -8, .5)), .01, .1)]
+@snd('snap', -11)
+def _():   # a bite that takes hold: jaws, cloth, no speech
+    B = dogs('bark'); return [fade(mix((few(pitch(lp(norm(at(B[i % len(B)])), 2600), -3), .13, .08), -3), (few(norm(hp(at(c(WET % (2 + i))), 700)), .07, .05), -4, .035), (few(norm(hp(c(KR + f'cloth{1 + i}.ogg'), 300)), .28, .15), -5, .05)), .002, .1) for i in range(4)]
 @snd('door', -9)
 def _(): return [few(norm(hp(c(p), 70)), 1., .3) for p in (KR + 'doorOpen_1.ogg', KR + 'doorOpen_2.ogg', MA + 'Effects/Doors/Door-Creak-Short.ogg', KR + 'doorClose_4.ogg')]
 @snd('gate', -4, kbps=80)
@@ -299,7 +346,13 @@ def _():
 @snd('thunder', -4, 24, 64)
 def _():
     P = ['HUSH/audio/thunder-near-01.mp3', 'HUSH/audio/thunder-near-03.mp3', 'HUSH/audio/thunder-02.mp3', 'HUSH/audio/thunder-03.mp3']; return [fade(few(norm(at(hp(load(p), 30))), 7.5, 4), .02, 4) for p in P]
-@snd('gust', -12, 32, 56)
+@snd('gust', -17, 32, 56)
+def _():
+    G = [(SE + 'leaves/leaves-362253-1.m4a', 0, 6), (SE + 'leaves/leaves-rustling-edited-443065.m4a', 0, 6.5), (SE + 'leaves/rustling-leaves-437356.m4a', 0, 6.5), (SE + 'leaves/leaves-362253-2.m4a', 0, 6)]; out = []
+    for i, (p, a, b) in enumerate(G):
+        x = load(p, 1, a, b); w = load(SE + 'wind/wind-2-390740.m4a', 1, 4 + 7 * i, 4 + 7 * i + len(x) / SR); n = min(len(x), len(w)); x = x[:n]; w = w[:n]; sl = sg.sosfiltfilt(sg.butter(1, 1.2 / (SR / 2), output='sos'), np.abs(x)).clip(np.abs(x).mean() * .2); x = x * (np.abs(x).mean() / sl) ** .8   # one long breath, no bursts
+        out.append(lp(mix((norm(hp(x, 250)), -2), (norm(hp(w, 90)), -4)), 5200) * np.sin(np.pi * np.linspace(0, 1, n)) ** 2)
+    return out
 def _():
     G = [(SE + 'leaves/leaves-362253-1.m4a', 0, 5), (SE + 'leaves/leaves-rustling-edited-443065.m4a', 0, 5.5), (SE + 'leaves/rustling-leaves-437356.m4a', 0, 6), (SE + 'leaves/leaves-362253-2.m4a', 0, 5)]; out = []
     for i, (p, a, b) in enumerate(G): x = load(p, 1, a, b); n = len(x); w = load(SE + 'wind/wind-2-390740.m4a', 1, 4 + 7 * i, 4 + 7 * i + n / SR)[:n]; x = x[:len(w)]; n = len(x); out.append(mix((norm(hp(x, 250)), 0), (norm(hp(w, 90)), -7)) * np.sin(np.pi * np.linspace(0, 1, n)) ** 1.3)
@@ -321,7 +374,7 @@ def _(): return [fade(mix((tok(0, -7 + k), 0), (few(norm(hp(at(c(PS % (1 + k))),
 def _(): return [fade(few(norm(hp(c(PS % k), 350)), .3, .15), .01, .1) for k in (1, 2, 3)]
 @snd('buzz', -13)
 def _():
-    w = few(norm(lp(at(c(BFH + 'wood_hit_02.ogg')), 900)), .13, .09); return [mix((w, 0), (pitch(w, -2), -2, .11)), mix((pitch(w, -1), 0), (pitch(w, -3), -2, .12))]
+    w = few(norm(lp(at(c(BFH + 'wood_hit_03.ogg')), 900)), .1, .08); u = few(norm(bp(at(c(BFH + 'wood_hit_01.ogg')), 500, 2200)), .06, .04); return [mix((w, 0), (u, -3), (pitch(w, -2), -2, .11), (pitch(u, -2), -5, .11)), mix((pitch(w, -1), 0), (pitch(u, -1), -3), (pitch(w, -3), -2, .12), (pitch(u, -3), -5, .12))]
 @snd('menuOpen', -12)
 def _(): return [fade(mix((few(norm(hp(c('ZUU8/opening-and-closing-a-map-sounds/snd_use_map.wav' if k else FL % 10), 300)), .55, .25), 0), (tok(0, -9), -8)), .003, .2) for k in (0, 1)]
 @snd('menuClose', -14)
@@ -362,10 +415,12 @@ def _(): return [fade(mix((few(brush(.1, .7), .55, .1), -2), (few(brush(1.1, 1.5
 def _(): return [few(norm(hp(c(KR + f'cloth{k}.ogg'), 200)), .4, .15) for k in (2, 3, 4)]
 @snd('ask', -12)
 def _(): return [fade(mix((tok(0, -5), 0), (few(norm(hp(c(PS % 3), 350)), .4), -4, .06)), .001, .15)]
-@snd('brush', -20, 32, 56)
-def _():
+@snd('brush', -22, 32, 56)
+def _():   # single strokes of a soft brush: the hair on the paper, not the point of a pen
     out = []
-    for i, (f, a, b) in enumerate((('Fine Felt Tip Scribbles 2', .05, 3.05), ('Fine Felt Writing 1', .3, 5.3), ('Pen Writing 3', .2, 4.8), ('Pen Writing 1', .4, 5.4))): x = hp(load(BK + f + '.wav', 1, a, b), 450); x = lp(peq(x, 2200, 3), 7500); e = env(x); x = x * np.minimum(1, (np.percentile(e, 80) / np.maximum(e, 1e-9)) ** .75); out.append(fade(norm(x, -6), .02, .05))
+    for f, st in (('Thicc Tip Writing 1', -3), ('Fine Felt Tip Scribbles 2', -4), ('Thicc Tip Writing 2', -3), ('Fine Felt Writing 1', -5)):
+        x = hp(load(BK + f + '.wav'), 260); S_ = [q for q in split(x, .03, -15) if .07 < len(q) / SR < .3]; S_ = sorted(S_, key=lambda q: np.abs(np.log(len(q) / SR / .16)))[:4]
+        for q in S_: q = pitch(q, st); e = env(q); q = q * (np.percentile(e, 70) / np.maximum(e, np.percentile(e, 30))) ** .6; q = lp(lp(q, 3600), 4200); n = len(q); p = c(PS % (1 + len(out) % 4)); p = np.resize(lp(hp(p, 300), 2600), n); out.append(norm(fade(mix((norm(q), 0), (norm(p) * np.sin(np.pi * np.linspace(0, 1, n)), -9)), .025, min(.09, n / SR * .5)), -6))
     return out
 
 # ---------- people between the words ----------
@@ -400,17 +455,22 @@ def memo(k, f):
     if k not in _c: _c[k] = f()
     return _c[k]
 G_ = lambda i: (lambda L: L[i % len(L)])(memo('g', grass_)); D_ = lambda i: (lambda L: L[i % len(L)])(memo('d', soil))
-steps('leaves', -10, lambda i: st((few(lp(rust(i), 7000), .2, .12), 0), (press(i), -6)), lambda i: st((few(rust(i + 5), .3, .16), 0), (few(norm(hp(at(c(MO + f'footstep/leaves-{1 + i % 2}.mp3')), 200)), .3, .12), -3), (press(i), -5)))
+steps('leaves', -7.5, lambda i: st((few(lp(rust(i), 7000), .2, .12), 0), (press(i), -6)), lambda i: st((few(rust(i + 5), .3, .16), 0), (few(norm(hp(at(c(MO + f'footstep/leaves-{1 + i % 2}.mp3')), 200)), .3, .12), -3), (press(i), -5)))
 steps('grass', -12, lambda i: st((few(lp(G_(i), 5000), .24, .12), 0), (press(i), -5)), lambda i: st((few(G_(i), .32, .14), 0), (few(rust(i * 2), .2, .1), -13), (press(i), -7)))
-steps('dirt', -11, lambda i: st((few(lp(sand(i), 3200), .18, .1), 0), (press(i), -3)), lambda i: st((few(lp(sand(i), 6500), .24, .12), -1), (few(lp(D_(i), 5000), .22, .1), -3), (press(i), -4)))
+steps('dirt', -11, lambda i: st((few(lp(sand(i), 2000), .17, .1), -2), (press(i), 0)), lambda i: st((few(lp(sand(i), 3800), .22, .12), -2), (few(lp(D_(i), 2600), .22, .1), 0), (press(i), -2)))
 steps('gravel', -8, lambda i: st((few(norm(at(c(CD + f'plmove/walk_t_gravel_{2 + i}.ogg'))), .3, .15), 0)), lambda i: st((few(norm(at(c(CD + f'plmove/walk_t_gravel_{4 + i}.ogg'))), .4, .16), 0), (few(sand(i), .25), -4)))
 steps('ash', -11, lambda i: st((few(lp(sand(i), 2200), .24, .14), 0), (few(rust(i), .12, .08), -15, .02)), lambda i: st((few(lp(sand(i), 3000), .28, .16), 0), (few(norm(hp(at(c(WM + f'wood_cracking_{1 + i % 4:02d}.ogg')), 1500)), .12), -14, .03), (few(lp(D_(i), 1800), .2), -4)))
-steps('stone', -10, lambda i: st((few(lp(rock(i), 3500), .16, .09), 0), (press(i), -4)), lambda i: st((few(lp(rock(i), 7000), .24, .12), 0), (press(i), -6)))
+def grit(i): return few(hp(sand(i + 1), 2600), .11, .08)
+def knock(i, a, b): return few(norm(bp(at(c(BFH + f'wood_hit_{(1, 3)[i % 2]:02d}.ogg')), a, b)), .06, .045)
+steps('stone', -10, lambda i: st((few(lp(rock(i), 5000), .14, .09), 0), (grit(i), -6, .004), (press(i), -8)), lambda i: st((solo(few(lp(rock(i), 8000), .22, .12), .3, .02), 0), (grit(i), -7, .006), (knock(i, 900, 2600), -9), (press(i), -8)))
 def boards(i): return norm(hp(memo('b', lambda: takes(MA + 'Effects/Footsteps/Footsteps-Floorboards.ogg', -14, 24))[i], 70))
-steps('wood', -9, lambda i: st((few(lp(boards(12 + i), 2600), .26, .14), 0), (press(i), -7)), lambda i: st((few(boards(i), .34, .16), 0), (press(i), -9)))
-steps('tatami', -14, lambda i: st((press(i), 0), (few(lp(hp(sand(i), 900), 4500), .14, .09), -12)), lambda i: st((press(i), 0), (few(lp(hp(sand(i), 700), 5500), .2, .12), -7), (few(lp(boards(3 + i), 420), .2), -8)))
+def plank(i): x = shelf(boards(i), 260, -7, False); return solo(norm(x[max(0, onset(x, .45) - 72):]), .35, .025)
+steps('wood', -12, lambda i: st((few(lp(plank(12 + i), 2600), .24, .14), 0), (knock(i, 350, 1100), -9), (press(i), -7)), lambda i: st((few(plank(i), .3, .16), 0), (knock(i, 400, 1500), -1), (press(i), -9)))
+def reed(i): x = bp(rust(i + 2), 1700, 6500); n = min(len(x), int(.2 * SR)); return norm(x[:n] * np.sin(np.pi * np.linspace(0, 1, n)) ** .7)   # rush matting gives way
+steps('tatami', -12, lambda i: st((reed(i), 0), (lp(press(i), 1200), -4)), lambda i: st((reed(i), 0), (lp(press(i), 1500), 0), (few(lp(boards(3 + i), 420), .2), -5)))
 steps('carpet', -16, lambda i: st((lp(press(i), 1800), 0)), lambda i: st((lp(press(i), 2400), 0), (few(lp(boards(5 + i), 300), .2), -7)))
-steps('water', -9, lambda i: st((few(norm(hp(at(c(MO + f'footstep/water-{1 + i % 4}.mp3')), 200)), .35, .2), 0)), lambda i: st((few(norm(hp(at(c(MO + f'footstep/water-deep-{1 + i % 4}.mp3')), 150)), .5, .25), 0), (few(norm(at(c(MO + f'footstep/water-{1 + (i + 1) % 4}.mp3'))), .4, .2), -4)))
+def plunge(x, t=.045): e = env(x, .02) if 0 else np.sqrt(np.convolve(x ** 2, np.ones(960) / 960, 'same')); return fade(x[max(0, int(e.argmax()) - int(t * SR)):], .012, .02)   # the foot goes in at once, the drops come after
+steps('water', -9, lambda i: st((few(norm(hp(at(pitch(c(MO + f'footstep/water-{1 + i % 4}.mp3'), (0, 0, 0, 0, -2.5, 2)[i])), 200)), .35, .2), 0), (few(norm(hp(at(c(MO + f'footstep/water-deep-{1 + (i * 3 + 1) % 4}.mp3')), 400)), .3, .2), -9 if i < 4 else -5, .03)), lambda i: st((few(norm(plunge(hp(pitch(c(MO + f'footstep/water-deep-{1 + i % 4}.mp3'), (0, 0, 0, 0, 2, -2)[i]), 150))), .5, .25), 0), (few(norm(plunge(c(MO + f'footstep/water-{1 + (i * 3 + 1) % 4}.mp3'), .02)), .4, .2), -4)))
 steps('mud', -10, lambda i: st((few(norm(hp(at(c(f'LAV/25-CC0-mud-sfx/mud_{1 + i:02d}.ogg')), 120)), .25, .12), 0)), lambda i: st((few(norm(hp(at(c(f'LAV/25-CC0-mud-sfx/mud_{5 + i:02d}.ogg')), 120)), .32, .14), 0), (press(i), -5)))
 
 # ---------- the world between the player's sounds: single voices for the ambience ----------
@@ -420,7 +480,7 @@ def clean(x, amt=2.2, win=1024):
 def call(p, a, b, f, far=0, am=2.2): x = clean(hp(load(p, 1, max(0, a - .25), b + .25), f, 3), am); x = x[int(min(a, .25) * SR):][:int((b - a) * SR)]; return norm(fade(lp(x, 5500) if far else x, .02, .08))
 JP = 'MOLEN/content/sounds/audio/street/crow-japan-'; WD = 'MOLEN/content/sounds/audio/world/'; UG = 'seseragi/v2/uguisu/japanese-bush-warbler-uguisu-in-a-city-a-524526-'
 @snd('crow', -11, 32, 56)
-def _(): return [call(JP + '1.mp3', a, b, 520, 0, 2.8) for a, b in ((.5, 1.5), (1.95, 2.8), (4.2, 5.1), (6.3, 7.5))] + [call(JP + '2.mp3', 1.5, 2.65, 520, 0, 2.8), call(JP + '2.mp3', 3.5, 4.2, 520, 0, 2.8)]
+def _(): return [call(JP + '1.mp3', a, b, 520, 0, 1.7) for a, b in ((.5, 1.5), (1.95, 2.8), (4.2, 5.1), (6.3, 7.5))] + [call(JP + '2.mp3', 1.5, 2.65, 420, 0, 1.7), call(JP + '2.mp3', 3.5, 4.2, 420, 0, 1.7)]
 @snd('owl', -14, 24, 48)
 def _(): return [norm(fade(hp(load('ANTUM/sounds/sounds_owl_hoot.ogg'), 180), .03, .2)), call(NG + 'owl-2.mp3', .05, 2.45, 200)]
 @snd('birds', -16, 48, 56)

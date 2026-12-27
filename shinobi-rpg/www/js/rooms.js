@@ -11,7 +11,7 @@ Object.assign(NAMECOL, { Girl: '#e8c4b0', Wife: '#e0c0c8', 'Mask Carver': '#d8cc
 
 /* ---------------------------------------------------------------- going in and coming out */
 async function indoors(r) {
-  const id = 'r_' + r, e = MAPS[id].exits[0]; Snd.sfx('slide'); await fadeOut(.26); await loadMap(id, 0, 0, 'up', (e.x + 1) * 16, (e.y - 1) * 16 + 13); G.busy = true; Snd.sfx('slide', { v: .6 }); await fadeIn(.4);
+  const id = 'r_' + r, e = MAPS[id].exits[0]; Snd.sfx('slide'); await fadeOut(.26); await loadMap(id, 0, 0, 'up', (e.x + 1) * 16, (e.y - 1) * 16 + 13); G.busy = true; await fadeIn(.4);
   if (typeof MAPS[id].onEnter === 'function') await MAPS[id].onEnter();
 }
 /* a door on the street: what stands there now replaces what was only a sentence before */

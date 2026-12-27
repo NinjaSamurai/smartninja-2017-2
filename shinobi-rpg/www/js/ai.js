@@ -203,12 +203,11 @@ function enemyAct(e, dt) {
     e.hitDone = true;
     switch (m) {
       case 'slash': case 'heavy': {
-        Snd.sfx(m === 'heavy' ? 'swingHeavy' : 'swing', { x: e.x, y: e.y }); 
         const st = clamp((Math.hypot(t.x - e.x, t.y - e.y) - 17) * 9, 20, m === 'heavy' ? 150 : 120); e.vx += fx * st; e.vy += fy * st;
         e.actT = 0.19; e.recT = m === 'heavy' ? 0.65 : 0.45; break;
       }
       case 'thrust': {
-        Snd.sfx('swing', { x: e.x, y: e.y }); e.vx += fx * 60; e.vy += fy * 60;
+        e.vx += fx * 60; e.vy += fy * 60;
         e.actT = 0.19; e.recT = 0.55; break;
       }
       case 'pounce': { const d = Math.hypot(t.x - e.x, t.y - e.y) || 1; e.lv = [(t.x - e.x) / d, (t.y - e.y) / d]; face(e, e.lv[0], e.lv[1]); e.actT = 0.4; e.recT = 0.5; Snd.sfx(e.beast ? (e.spr === 'boar' ? 'boar' : 'growl') : 'swing', { x: e.x, y: e.y }); break; }
@@ -370,7 +369,8 @@ function updateEnemy(e, dt, vis) {
         if (e.t < e.windT - 0.28) { e.aim = { x: t.x, y: t.y - 8 }; face(e, t.x - e.x, t.y - e.y); }
       } else if (['slash', 'heavy', 'thrust', 'spin'].includes(e.move)) { if (e.t < e.windT * 0.6) face(e, t.x - e.x, t.y - e.y); }
       if (e.move === 'leap' && e.leapTo && e.t < e.windT * 0.7) e.leapTo = { x: t.x, y: t.y };
-      if (e.t >= e.windT) { e.state = 'act'; e.t = 0; e.hit2 = false; e.landed = false; e.hitDone = false; e.bumped = false; }
+      if (e.whoosh !== e.state + e.windT && 'slash heavy thrust'.includes(e.move) && e.t >= e.windT - (e.move === 'heavy' ? .085 : .055)) { e.whoosh = e.state + e.windT; Snd.sfx(e.move === 'heavy' ? 'swingHeavy' : 'swing', { x: e.x, y: e.y }); }
+      if (e.t >= e.windT) { e.whoosh = null; e.state = 'act'; e.t = 0; e.hit2 = false; e.landed = false; e.hitDone = false; e.bumped = false; }
       break;
     }
     case 'act': enemyAct(e, dt); if (e.t >= e.actT) { e.state = 'rec'; e.t = 0; e.z = 0; e.perilous = false; } break;

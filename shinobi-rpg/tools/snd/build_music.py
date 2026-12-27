@@ -10,7 +10,7 @@ def one(n):
     if 'lufs' in meta:
         g = {}
         for k, x in st.items(): g[k] = lufs(x)
-        mn = min(len(x) for x in st.values()); full = sum(st[k][:mn] for k in st if k in meta.get('sum', k0)); ref = meta['lufs'] - lufs(full)
+        sm = [k for k in st if k in meta.get('sum', k0)]; mn = min(len(st[k]) for k in sm); full = sum(st[k][:mn] for k in sm); ref = meta['lufs'] - lufs(full)
         for k in st: st[k] = limit(st[k] * db(ref), -1.2)
     else:
         for k in st: x = st[k]; pk = 20 * np.log10(np.abs(x).max()); st[k] = limit(x * db(min(-16 - loud(x), 2 - pk)), -1.)

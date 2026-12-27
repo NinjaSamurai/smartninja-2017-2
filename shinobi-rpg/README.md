@@ -2,8 +2,8 @@
 
 An offline story RPG set in Iga Province in 1580, the year before Oda Nobunaga's armies came.
 
-**Play it on Android:** install `dist/Kagenuma3D.apk` (Android 5.0 or newer, about 68 MB). It asks for no permissions and needs no internet.
-It updates version 6.0 in place and keeps its saves. Version 5.1 (`dist/Kagenuma.apk`) is a separate app, so saves from it are not carried over.
+**Play it on Android:** install `dist/Kagenuma3D.apk` (Android 5.0 or newer, about 93 MB). It asks for no permissions and needs no internet.
+It updates versions 6.0 and 7.0 in place and keeps its saves. Version 5.1 (`dist/Kagenuma.apk`) is a separate app, so saves from it are not carried over.
 
 **Play it in a browser:** browsers do not let a page opened from disk load its own files, so start a small local server:
 ```
@@ -19,6 +19,15 @@ His sister Yuki's grave holds nothing but a name...
 
 Five chapters and an epilogue: the burned village → Iga Forest → Ueno market town → Akame Falls → Kuroiwa fortress → Karasu-jō, the Crow Castle.
 Two choices near the end change how the epilogue plays out.
+
+## What is new in version 8
+- **All sound rebuilt from recordings.** Version 7 still made its sound in code. Now swords, steps, animals, weather, rooms and every instrument are recordings (all public domain, listed in `SOUND_CREDITS.md`). The score is new: flute, biwa, shamisen, koto, low strings and drums.
+- **Sound follows the place:** eleven kinds of ground under the feet, soft and hard; its own air for every map and every room, by day and by night; echo by the size of the space; a fight, a conversation or a menu pushes the rest back.
+- **Open doors:** nine houses in the village and in Ueno can be entered, with people inside who have something to say.
+- **Shops:** the first touch only selects and describes, the second asks, and nothing is bought without a yes.
+- **Training points** announce themselves quietly while there are any, and every attribute has its own plus button.
+- **Ruins** are easier to search, are marked, and after a while give a hint.
+- **High quality in the forest** costs less again: the picture is drawn a little smaller and rebuilt over several frames.
 
 ## What is new in version 7
 - **Faster picture:** the ground, the shadows of still things and the far trees are drawn once and reused. On the test machine a High frame now costs about a third of what it did in version 6.
@@ -71,5 +80,7 @@ sudo apt-get install aapt apksigner android-sdk-platform-23 dalvik-exchange zipa
 android/build_apk.sh                                # -> dist/Kagenuma3D.apk
 ```
 No Gradle or Android Studio is needed. The first build creates a signing key (`android/kagenuma3d.keystore`, not in git). Keep it: only an APK signed with the same key can update an installed one.
+
+`tools/snd` holds the Python scripts that put the sounds and the music together (`sfx.py`, `beds.py`, `inst.py`, `score.py`, `pack.py`); `node tools/snd/check.mjs` checks that every sound the game asks for is there.
 
 `tools/assets` holds the Python scripts that built the models, textures, maps and portraits. They need the downloaded sources listed in `CREDITS.md`, which are not in this repository.

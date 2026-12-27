@@ -5,24 +5,25 @@ How each sound is put together is written in `tools/snd/sfx.py`, `beds.py`, `ins
 
 | By | Recordings used | Where |
 |---|---|---|
-| Versilian Studios (Sam Gossner) and VCSL contributors | 116 | https://github.com/sgossner/VCSL |
-| qubodup | 92 | https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds, https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds, https://opengameart.org/content/20-rustles-dry-leaves, https://opengameart.org/content/35-wooden-crackshitsdestructions, https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds, https://opengameart.org/content/fantozzis-footsteps-grasssand-stone, https://opengameart.org/content/flare-ignition, https://opengameart.org/content/jump-landing-sound, https://opengameart.org/content/punch, https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes |
+| Versilian Studios (Sam Gossner) and VCSL contributors | 118 | https://github.com/sgossner/VCSL |
+| qubodup | 99 | https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds, https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds, https://opengameart.org/content/20-rustles-dry-leaves, https://opengameart.org/content/35-wooden-crackshitsdestructions, https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds, https://opengameart.org/content/fantozzis-footsteps-grasssand-stone, https://opengameart.org/content/flare-ignition, https://opengameart.org/content/jump-landing-sound, https://opengameart.org/content/punch, https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes |
+| Karoryfer Samples (D. Smolken) and sfzinstruments contributors | 73 | https://github.com/sfzinstruments/Karoryfer.HorsePulse, https://github.com/sfzinstruments/cithara-barbarica, https://github.com/sfzinstruments/karoryfer-bigcat.cello |
 | rubberduck | 41 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx, https://opengameart.org/content/100-cc0-sfx, https://opengameart.org/content/25-cc0-bang-firework-sfx, https://opengameart.org/content/25-cc0-mud-sfx, https://opengameart.org/content/40-cc0-water-splash-slime-sfx, https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx |
 | Kenney | 40 | https://kenney.nl/assets (Foley Sounds), https://kenney.nl/assets/rpg-audio |
-| Vehicle | 27 | https://opengameart.org/content/fantasy-accessory-sfx-library, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx, https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library |
-| Versilian Studios (Sam Gossner, Simon Dalzell et al.) | 27 | https://github.com/sgossner/VSCO-2-CE |
+| Vehicle | 29 | https://opengameart.org/content/fantasy-accessory-sfx-library, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx, https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library |
+| Versilian Studios (Sam Gossner, Simon Dalzell et al.) | 26 | https://github.com/sgossner/VSCO-2-CE |
 | sfzinstruments contributors | 25 | https://github.com/sfzinstruments/guitar-banjo |
 | Ben Burnes | 16 | https://benburnes.itch.io (pack "Micro Pack - CaptSubtle - Melon"), https://benburnes.itch.io (pack "Micro Pack - Organic Wooshes"), https://benburnes.itch.io (pack "bb - Books, Paper, Writing (Jan 2021)") |
 | Zane Little Music | 16 | https://opengameart.org/content/deep-bone-crackbreak-sfx, https://opengameart.org/content/fleshy-bone-breaksnap-sfx |
 | HaelDB | 15 | https://opengameart.org/content/footsteps-leather-cloth-armor, https://opengameart.org/content/male-gruntyelling-sounds |
 | MedicineStorm | 12 | https://opengameart.org/content/medieval-sound-effects-weapon-impacts, https://opengameart.org/content/medieval-sound-effects-weapon-textures |
-| Karoryfer Samples (D. Smolken) and sfzinstruments contributors | 11 | https://github.com/sfzinstruments/karoryfer-bigcat.cello |
 | StarNinjas | 9 | https://opengameart.org/content/10-book-page-flips, https://opengameart.org/content/cave-in |
 | ali-6868 | 8 | https://freesound.org/s/384872/, https://freesound.org/s/384873/, https://freesound.org/s/384874/, https://freesound.org/s/384875/, https://freesound.org/s/384876/, https://freesound.org/s/384877/, https://freesound.org/s/384878/, https://freesound.org/s/384879/ |
 | not named in the package (freesound recordings) | 8 | https://www.npmjs.com/package/game-sound-effects |
+| pattingthestar | 8 | https://opengameart.org/content/raw-b%C4%9Bixi%C4%81o-audio |
 | wolfwoot | 8 | https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg |
 | bart | 7 | https://opengameart.org/content/chain-winch-sounds, https://opengameart.org/content/steam-release-sounds |
-| pattingthestar | 7 | https://opengameart.org/content/raw-b%C4%9Bixi%C4%81o-audio |
+| gonzooka | 6 | https://freesound.org/people/gonzooka/sounds/486487/ |
 | Joseph Sardin (BigSoundBank) | 5 | https://bigsoundbank.com (Big branching fire #1 sound 0987), https://bigsoundbank.com (Thunder #4 sound 3115), https://bigsoundbank.com (Thunder #6 sound 3179), https://bigsoundbank.com/fireplace-2-s0031.html, https://bigsoundbank.com/fireplace-4-s2856.html |
 | BenDrain | 4 | https://freesound.org/people/BenDrain/sounds/487866/, https://freesound.org/people/BenDrain/sounds/487867/, https://freesound.org/people/BenDrain/sounds/487868/, https://freesound.org/people/BenDrain/sounds/487869/ |
 | Bia12 | 4 | https://freesound.org/people/Bia12/sounds/583756/ |
@@ -91,6 +92,7 @@ How each sound is put together is written in `tools/snd/sfx.py`, `beds.py`, `ins
 | keweldog | 1 | http://www.freesound.org/people/keweldog/sounds/181132/ |
 | killyourpepe | 1 | https://freesound.org/s/395192/ |
 | kurt | 1 | https://opengameart.org/content/gunshots |
+| laleksic | 1 | https://opengameart.org/content/various-sound-effects |
 | LittleBigSounds | 1 | http://www.freesound.org/people/LittleBigSounds/sounds/163459/ |
 | madklown | 1 | https://freesound.org/s/184503/ |
 | michael_grinnell | 1 | https://freesound.org/people/michael_grinnell/sounds/464400/ |
@@ -107,6 +109,7 @@ How each sound is put together is written in `tools/snd/sfx.py`, `beds.py`, `ins
 | Pingel | 1 | https://freesound.org/people/Pingel/sounds/2689/ |
 | polipa | 1 | http://www.freesound.org/people/polipa/sounds/117271/ |
 | ptrmax | 1 | https://freesound.org/people/ptrmax/sounds/134720/ |
+| Qvantor | 1 | https://freesound.org/people/Qvantor/sounds/879800/ |
 | sama66 | 1 | https://freesound.org/people/sama66/sounds/462136/ |
 | soundrecorder7 | 1 | https://freesound.org/people/soundrecorder7/sounds/167034/ |
 | Sruddi1 | 1 | https://freesound.org/people/Sruddi1/sounds/34878/ |
@@ -115,6 +118,7 @@ How each sound is put together is written in `tools/snd/sfx.py`, `beds.py`, `ins
 | Suprasummun | 1 | http://www.freesound.org/people/Suprasummun/sounds/180977/ |
 | tec_studio | 1 | https://freesound.org/people/tec_studio/sounds/668647/ |
 | thebardofblasphemy | 1 | https://opengameart.org/content/grunts-male-death-and-pain |
+| TheGreenEyedGhost | 1 | https://freesound.org/people/TheGreenEyedGhost/sounds/707797/ |
 | timothyd4y | 1 | https://freesound.org/people/timothyd4y/sounds/473792/ |
 | Tsorthan Grove | 1 | https://opengameart.org/content/storm-arwen-2022 |
 | unfa | 1 | https://freesound.org/people/unfa/sounds/352143/ |

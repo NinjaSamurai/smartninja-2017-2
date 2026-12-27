@@ -54,11 +54,11 @@ def _():  # late in the year: few insects, slow, and mostly air
 def _():  # voices without words: two layers of the same street, slowed differently, with the consonants taken away
     n = 49.; a = loop(even(hp(st(MO + 'world/crowd-global-451600.mp3'), 220)), n); b = loop(even(warp(hp(st(MO + 'world/crowd-global-451600.mp3'), 220)[:, ::-1], .89)), n); g = loop(tame(hp(st(SE + 'footsteps/crowd-walking-on-gravel-towards-temple-473792.m4a'), 300)), n); q = lambda x: x / np.sqrt((x ** 2).mean()); return lp(q(a) + .8 * q(b), 2300, 2) + .3 * q(g)
 @bed('cave', 2, 40)
-def _(): n = 41.; a = loop(even(st(SE + 'wind/soft-wind-459977.m4a', 6, 30), .9), n); b = loop(even(lp(hp(st('ZUU8/storm-arwen-2022/storm_arwen_2022.flac', 60, 100), 45), 260)), n); q = lambda x: x / np.sqrt((x ** 2).mean()); return lp(q(a) * .6 + q(b), 420, 2) * slow(int(n * SR), .3, 14, 5)
+def _(): n = 41.; a = loop(even(st(SE + 'wind/soft-wind-459977.m4a', 6, 30), .9), n); b = loop(even(lp(hp(st('ZUU8/storm-arwen-2022/storm_arwen_2022.flac', 60, 100), 45), 260)), n); q = lambda x: x / np.sqrt((x ** 2).mean()); c_ = loop(even(peq(peq(hp(lp(warp(st(MO + 'world/wind-conifer-670307.mp3'), .7), 3400), 480), 820, 7, 3), 1500, 5, 3), .9), n); return lp(q(a) * .6 + q(b), 420, 2) * slow(int(n * SR), .3, 14, 5) + .5 * q(c_) * slow(int(n * SR), .45, 10, 6)   # the air in the shafts: the part a telephone can play
 @bed('spring')
 def _(): n = 47.; a = loop(even(hp(st('npm_com.mavrodiev.asset-library/package/Sounds/Soundscape/Bed/Bed-Forest-Birds-Wind.ogg'), 200)), n); b = loop(even(hp(st(PK + 'birds.wav', 40, 130), 900)), n); q = lambda x: x / np.sqrt((x ** 2).mean()); return q(a) + .5 * q(b)
 @bed('kettle', 1, 40)
-def _(): return loop(even(lp(hp(st('ZUU6/teapot-sounds/boiling.wav', 60, 120), 180), 5500)), 27.)
+def _(): x = tame(even(lp(hp(st('ZUU6/teapot-sounds/boiling.wav', 60, 120), 180), 5500), .9, 1.2), 2.2); return np.roll(loop(x, 27.), int(9 * SR), 0)
 
 def run(n):
     USED.clear(); f, ch, kb = B[n]; x = f(); x = hp(x, 32); 

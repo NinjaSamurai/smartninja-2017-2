@@ -21,5 +21,5 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(4) as ex:
         for n, T, m, used in ex.map(one, N):
             if m is None: print('!!', n, T); continue
-            pickle.dump((n, T, m, used), open(f'{out}/{n}.pkl', 'wb')); print(f"{n:11s} x{len(T)} rel {m[0]:4d}  {' '.join('%.2f' % (len(x) / SR) for x, _ in T)} | LU {' '.join('%.0f' % l for _, l in T)} | c {' '.join('%d' % sfx.centroid(x) for x, _ in T)}")
+            pickle.dump((n, T, m, used), open(f'{out}/{n}.pkl', 'wb')); print(f"{n:11s} x{len(T)} rel {m[0]:5g}  {' '.join('%.2f' % (len(x) / SR) for x, _ in T)} | LU {' '.join('%.0f' % l for _, l in T)} | c {' '.join('%d' % sfx.centroid(x) for x, _ in T)}")
     print('%.0f s' % (time.time() - t))

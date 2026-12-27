@@ -7,7 +7,7 @@ export const U = {
   uFogCol: { value: new THREE.Color(.6, .65, .7) }, uFog: { value: new THREE.Vector4(.01, .12, 0, .5) }, uCloud: { value: new THREE.Vector4(.05, .35, .02, .01) },
   uShadow: { value: null }, uShM: { value: new THREE.Matrix4() }, uShP: { value: new THREE.Vector4(1 / 2048, .035, 1, 0) },
   uPL: { value: Array.from({ length: NPL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uPC: { value: Array.from({ length: NPL }, () => new THREE.Vector3()) }, uPN: { value: 0 },
-  uCam: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uHeroS: { value: new THREE.Vector4(0, 0, .1, 0) }, uRes: { value: new THREE.Vector2(1, 1) }, uNoise: { value: null }, uGust: { value: new THREE.Vector4() }, uWet: { value: 0 },
+  uCam: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uHeroS: { value: new THREE.Vector4(0, 0, .1, 0) }, uRes: { value: new THREE.Vector2(1, 1) }, uDj: { value: 0 }, uNoise: { value: null }, uGust: { value: new THREE.Vector4() }, uWet: { value: 0 },
   uBend: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uExpo: { value: 1 }, uFlash: { value: 0 }, uNear: { value: 0 },
 };
 export const HEAD_V = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;
@@ -21,7 +21,7 @@ const UN_F = `precision highp float; precision highp int; precision highp sample
 uniform float uTime; uniform vec4 uWind; uniform vec3 uCam; uniform sampler2D uNoise;
 `;
 const UN_L = `uniform vec3 uSunDir,uSunCol,uSky,uHor,uGnd,uFogCol; uniform vec4 uFog,uCloud,uShP,uHero,uHeroS; uniform sampler2DShadow uShadow; uniform mat4 uShM;
-uniform vec4 uPL[${NPL}]; uniform vec3 uPC[${NPL}]; uniform int uPN; uniform vec2 uRes; uniform float uWet,uFlash;
+uniform vec4 uPL[${NPL}]; uniform vec3 uPC[${NPL}]; uniform int uPN; uniform vec2 uRes; uniform float uWet,uFlash,uDj;
 `;
 // lighting shared by fragment shaders and by vertex-lit foliage
 const LIT = `float sat(float x){return clamp(x,0.,1.);} 
@@ -75,7 +75,7 @@ uniform float uNear;
 float gMark=1.; // written to alpha: 0 where a surface is partly dissolved, the final pass averages the pattern away
 float seenK(vec3 p,float amt){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+min(1.8,uNear*.6),uNear,dc); if(uHeroS.w<0.){ float r=length((gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.)*vec2(1.25,.8))/uHeroS.z; if(dc<dh-.7) k=max(k,smoothstep(1.,.55,r)*amt); } else if(uHeroS.w>0.&&dc<dh-.9&&p.y>uHero.y+1.15){ vec2 q=(gl_FragCoord.xy/uRes-uHeroS.xy)*vec2(uRes.x/uRes.y,1.); q.y*=q.y<0.?1.7:.85; float r=length(q)/uHeroS.z; k=max(k,smoothstep(1.,.5,r)*amt*uHeroS.w*smoothstep(1.15,1.6,p.y-uHero.y)); } return k; }
 bool seen(vec3 p,float amt,float n){ float k=seenK(p,amt); return k>0.&&n<k; }
-void seeThrough(vec3 p,float amt){ float k=seenK(p,amt); if(k>0.){ gMark=0.; if(ign(gl_FragCoord.xy)<k) discard; } }
+void seeThrough(vec3 p,float amt){ float k=seenK(p,amt); if(k>0.){ gMark=0.; if(ign(gl_FragCoord.xy+uDj)<k) discard; } }
 void seeLeaf(vec3 p,float amt,float h){ if(seen(p,amt,h*.9)) discard; }
 vec3 nmap(vec3 n,vec3 p,vec2 uv,vec2 t){ vec3 q0=dFdx(p),q1=dFdy(p); vec2 s0=dFdx(uv),s1=dFdy(uv); vec3 a=cross(q1,n),b=cross(n,q0); vec3 T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); return normalize(n*sqrt(max(1.-dot(t,t),.05))+(T*t.x+B*t.y)*m); }
 `;
