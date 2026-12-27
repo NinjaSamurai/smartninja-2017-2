@@ -41,7 +41,7 @@ function surfaceAt(x, y) {
 function footstep(a, loud) {
   const s = surfaceAt(a.x, a.y), o = { x: a.x, y: a.y };
   if (a.isPlayer) Snd.step(s, Object.assign(o, { v: loud === 'sneak' ? 0.02 : loud === 'run' ? 0.12 : 0.07 }));
-  else if (Math.random() < 0.5) Snd.step(s, Object.assign(o, { v: 0.04 }));
+  else Snd.step(s, Object.assign(o, { v: .04, paw: a.kind === 'kuro' }));
   const ch = tileAt(Math.floor(a.x / 16), Math.floor(a.y / 16));
   if (',a'.indexOf(ch) >= 0) addDecal({ kind: 'foot', x: a.x + (a.footSide ? 2 : -2), y: a.y, side: a.footSide, life: 9, col: ch === 'a' ? 'rgba(16,12,10,.45)' : 'rgba(60,38,20,.38)' });
   a.footSide = 1 - (a.footSide || 0);
@@ -154,7 +154,7 @@ function updatePlayer(dt) {
         const v = gap != null ? clamp(gap * 11, 0, p.combo === 3 ? 230 : 200) : p.combo === 3 ? 95 : 48; p.vx += dx * v; p.vy += dy * v;
       }
       if (p.t >= T1 && !p.swung) {
-        p.swung = true; Snd.sfx(W.wt === 'kama' ? 'throw' : p.combo === 3 ? 'swingHeavy' : 'swing', { x: p.x, y: p.y });
+        p.swung = true; if (p.combo === 3 && Math.random() < .5) Snd.sfx('effort', { x: p.x, y: p.y, v: .7 }); Snd.sfx(W.wt === 'kama' ? 'throw' : p.combo === 3 ? 'swingHeavy' : 'swing', { x: p.x, y: p.y });
         makeNoise(p.x, p.y, 60, 'player');
       }
       if (p.t >= T1 && p.t < T2 + 0.02) {
@@ -238,7 +238,7 @@ function startRoll(p, ax, ay, mag) {
 }
 function deflect(p, r, dir) {
   for (const pr of G.proj) if (pr.owner === 'enemy' && !pr.dead && pr.kind !== 'bullet' && (dir ? inArc(p.x, p.y - 9, dir, pr.x, pr.y, r, 1.3) : Math.hypot(pr.x - p.x, pr.y - p.y + 8) < r)) {
-    pr.dead = true; Snd.sfx('block', { x: pr.x, y: pr.y }); fxAdd('spark', { x: pr.x, y: pr.y, life: 0.25 });
+    pr.dead = true; Snd.sfx('starHit', { x: pr.x, y: pr.y }); fxAdd('spark', { x: pr.x, y: pr.y, life: 0.25 });
   }
 }
 function throwShuriken(p) {

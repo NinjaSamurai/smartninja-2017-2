@@ -241,7 +241,7 @@ class PauseScreen extends Widget {
   equipAt(r, c) {
     const s = ['weapon', 'armor', 'charm'][r], id = gearList(s)[c];
     if (id === undefined) return;
-    if (equipItem(s, id)) { Snd.sfx('equip'); this.pulse = { id: s, t: 0 }; this.say(id ? 'Equipped ' + ITEMS[id].name : 'Charm removed'); }
+    if (equipItem(s, id)) { Snd.sfx(s === 'weapon' ? 'equip' : s === 'charm' ? 'equipCharm' : id === 'kusari' || id === 'domaru' ? 'equipArmor' : 'equipCloth'); this.pulse = { id: s, t: 0 }; this.say(id ? 'Equipped ' + ITEMS[id].name : 'Charm removed'); }
     else Snd.sfx('buzz');
     this.c.gear[1] = Math.max(0, gearList(s).indexOf(P.eq[s]));
   }
@@ -344,7 +344,7 @@ class PauseScreen extends Widget {
     P[k]++; P.pts--; this.spent = this.spent || {}; this.spent[k] = (this.spent[k] || 0) + 1; G.flags.trained = 1;
     if (k === 'end') P.hp = Math.min(maxHP(), P.hp + 5);
     if (k === 'foc') P.ki = Math.min(maxKi(), P.ki + 2);
-    Snd.sfx('train'); this.pulse = { id: k, t: 0 };
+    Snd.sfx(P.pts > 0 ? 'pointadd' : 'train', { r: 1 + .03 * Math.min(6, this.spent[k]) }); this.pulse = { id: k, t: 0 };
   }
   untrain(i) { const k = ['str', 'agi', 'end', 'foc'][i]; if (!this.spent || !this.spent[k]) return; this.spent[k]--; P[k]--; P.pts++; P.hp = Math.min(P.hp, maxHP()); P.ki = Math.min(P.ki, maxKi()); Snd.sfx('cancel'); }
   d_train() {

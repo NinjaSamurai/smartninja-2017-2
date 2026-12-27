@@ -30,7 +30,7 @@ function huh(e) { if (e.beast || (e.huhT && G.time - e.huhT < 4)) return; e.huhT
 function alertEnemy(e, spread = true) {
   if (e.dead || e.state === 'blind' || e.state === 'executed' || e.state === 'broken') return;
   if (!inCombat(e)) {
-    e.state = 'alert'; e.t = 0; e.aware = 1; Snd.sfx(e.beast ? 'growl' : 'alert', { x: e.x, y: e.y });
+    e.state = 'alert'; e.t = 0; e.aware = 1; Snd.sfx(e.beast ? (e.spr === 'boar' ? 'boar' : 'wolf') : 'alert', { x: e.x, y: e.y });
     if (spread) for (const o of G.ents) if (o !== e && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 80 && losClear(o, e)) alertEnemy(o, false);
   }
 }
@@ -96,7 +96,7 @@ function damageEnemy(e, mult, o = {}) {
   fxAdd('spark', { x: e.x + R.f(-3, 3), y: e.y - 8 * e.scale + R.f(-3, 3), life: 0.22 });
   const sx = e.x - fromX, sy = e.y - fromY, sd = Math.hypot(sx, sy) || 1;
   if (!e.beast || e.spr !== 'boar') bloodBurst(e.x, e.y, crit ? 6 : 3, sx, sy);
-  Snd.sfx(crit ? 'crit' : 'hit', { x: e.x, y: e.y }); if (Math.random() < 0.6) Snd.sfx(e.beast ? 'whimper' : 'grunt', { x: e.x, y: e.y });
+  Snd.sfx(crit ? 'crit' : ARMOURED[e.id] ? 'hitArmor' : 'hit', { x: e.x, y: e.y }); if (Math.random() < .55 && e.hp > 0) cry(e);
   if (stealth && e.hp <= 0) banner('Silent kill', '#c0a0ff');
   const kb = e.boss ? 24 : o.heavy ? 125 : 90;
   e.vx = sx / sd * kb; e.vy = sy / sd * kb;
@@ -118,10 +118,13 @@ function damageEnemy(e, mult, o = {}) {
   if (!e.boss && !e.fled && e.hp < e.maxhp * 0.25 && Math.random() < 0.45 && e.state !== 'broken') { e.fled = true; e.state = 'flee'; e.t = 0; e.token = false; }
   return true;
 }
+/* what a cut finds under the cloth, and who cries out */
+const ARMOURED = { ashigaru: 1, guard: 1, hanzaki: 1, elite: 1, tozo: 1 }, WOMEN = {};
+function cry(e) { Snd.sfx(e.beast ? (e.spr === 'boar' ? 'boar' : 'whimper') : WOMEN[e.id] ? 'gruntF' : 'grunt', { x: e.x, y: e.y }); }
 function killEnemy(e) {
   if (e.dead) return;
   e.dead = true; e.t = 0; e.hp = 0; e.move = null; e.aim = null; e.token = false; e.state = 'dying';
-  Snd.sfx('die', { x: e.x, y: e.y }); setTimeout(() => Snd.sfx('thud', { x: e.x, y: e.y }), 380);
+  Snd.sfx(e.beast ? (e.spr === 'boar' ? 'boar' : 'whimper') : WOMEN[e.id] ? 'dieF' : 'die', { x: e.x, y: e.y }); setTimeout(() => Snd.sfx('thud', { x: e.x, y: e.y }), 380);
   for (let i = 0; i < 4; i++) addDecal({ kind: 'blood', x: e.x + R.f(-6, 6), y: e.y + R.f(-3, 4), s: R.i(1, 3), life: 20, col: R.pick(['#5a0c0c', '#6e1010', '#481010']) });
   makeNoise(e.x, e.y, 80, 'death');
   if (e.xp) gainXP(e.xp, async (t) => banner(t, '#f0d070'));
@@ -190,7 +193,7 @@ function beginMove(e, m, t) {
   if (m === 'leap') e.leapTo = { x: t.x, y: t.y };
   if (m === 'shoot') e.aim = { x: t.x, y: t.y - 8 };
   e.perilous = !!PERILOUS[m] || (m === 'spin' && e.boss);
-  if (e.perilous) Snd.sfx('alert', { x: e.x, y: e.y });
+  if (e.perilous) Snd.sfx('peril', { x: e.x, y: e.y }); if (m === 'shoot') Snd.sfx('gunMatch', { x: e.x, y: e.y });
 }
 function enemyAct(e, dt) {
   const t = e.tgt || G.pl, m = e.move;
@@ -208,7 +211,7 @@ function enemyAct(e, dt) {
         Snd.sfx('swing', { x: e.x, y: e.y }); e.vx += fx * 60; e.vy += fy * 60;
         e.actT = 0.19; e.recT = 0.55; break;
       }
-      case 'pounce': { const d = Math.hypot(t.x - e.x, t.y - e.y) || 1; e.lv = [(t.x - e.x) / d, (t.y - e.y) / d]; face(e, e.lv[0], e.lv[1]); e.actT = 0.4; e.recT = 0.5; Snd.sfx(e.beast ? 'growl' : 'swing', { x: e.x, y: e.y }); break; }
+      case 'pounce': { const d = Math.hypot(t.x - e.x, t.y - e.y) || 1; e.lv = [(t.x - e.x) / d, (t.y - e.y) / d]; face(e, e.lv[0], e.lv[1]); e.actT = 0.4; e.recT = 0.5; Snd.sfx(e.beast ? (e.spr === 'boar' ? 'boar' : 'growl') : 'swing', { x: e.x, y: e.y }); break; }
       case 'charge': { const d = Math.hypot(t.x - e.x, t.y - e.y) || 1; e.lv = [(t.x - e.x) / d, (t.y - e.y) / d]; e.actT = 1.4; e.recT = 0.4; break; }
       case 'shoot': {
         Snd.sfx('gun', { x: e.x, y: e.y }); Flash.go('#fff4d0', 0.35); makeNoise(e.x, e.y, 300, 'gun');
@@ -276,7 +279,7 @@ function updateEnemy(e, dt, vis) {
   e.postureT += dt; if (e.postureT > 1.4 && e.state !== 'broken') e.posture = Math.max(0, e.posture - e.postureMax * (e.hp < e.maxhp * 0.5 ? 0.06 : 0.12) * dt);
   if (e.st.poison > 0) { e.st.poison -= dt; e.pt = (e.pt || 0) + dt; if (e.pt >= 1) { e.pt = 0; const d = Math.max(1, Math.min(e.boss ? 40 : 999, Math.round(e.maxhp * 0.06))); e.hp -= d; num(e.x, e.y - 24, d, '#a0e060'); if (e.hp <= 0) { killEnemy(e); return; } } }
   if (e.boss && !e.enraged && e.hp < e.maxhp * 0.5) {
-    e.enraged = true; e.spd *= 1.2; e.cd *= 0.7; Snd.sfx('taiko'); Shake.go(0.4, 3);
+    e.enraged = true; e.spd *= 1.2; e.cd *= 0.7; Snd.sfx('taiko', { v: .8 }); Shake.go(0.4, 3);
     const lines = { tozo: 'Tōzō roars with fury!', hanzaki: 'Hanzaki: "Enough playing."', gensai: 'Gensai: "Isshin taught you well — but he taught ME first."', assassin: "The assassin's eyes narrow.", sota: 'Sota: "Stop looking at me like that!"' };
     banner(lines[e.id] || e.name + ' grows furious!', '#e08060');
   }

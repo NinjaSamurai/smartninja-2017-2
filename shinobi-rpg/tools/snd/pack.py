@@ -3,12 +3,12 @@ import sys, pickle, glob
 from concurrent.futures import ProcessPoolExecutor
 from lib import *
 XF = .04; REF = -18
-CAPS = dict()  # stems that may be mono
+SKIP = {'effortF', 'gasp', 'hammer', 'knockb', 'starDraw', 'woodslide'}  # made, then not needed
 MONO = {'field.b', 'dungeon.c', 'battle.f', 'boss.f', 'boss.s', 'boss.g', 'town.e'}
 KB = {'title.a': 64, 'ending.a': 64, 'battle.a': 64, 'battle.b': 52, 'boss.a': 64, 'boss.k': 64, 'town.a': 64, 'field.c': 52, 'falls.c': 52, 'town.c': 52, 's_whole.a': 48, 's_wholeB.a': 48, 'koto.a': 48}
 
 def esfx(p):
-    n, T, (rel, sr, kb), used = pickle.load(open(p, 'rb')); T = [(opus(x, round(kb * .85)), round(REF + rel - l, 2), round(len(x) / SR, 3)) for x, l in T]; return n, rel, T, used
+    n, T, (rel, sr, kb), used = pickle.load(open(p, 'rb')); T = [(opus(x, round(kb * .85)), round(REF + rel - l, 2), round(len(x) / SR, 3)) for x, l in T]; return n, rel, T, used, sr
 
 def elong(a):
     n, x, kb, bar, loop = a; f = int(XF * SR); N = len(x); C = max(1, round(8 / bar)) * bar if bar else 8.; out = []; k = 0; cs = int(round(C * SR)); edges = list(range(0, N, cs))
@@ -32,10 +32,10 @@ if __name__ == '__main__':
             if key in MONO: x = x.mean(1) * 1.0
             A.append((key, x, KB.get(key, 44 if key in MONO else 56), 240 / bpm if bpm else 0, bool(lo))); idx['long'][key] = dict(bar=round(240 / bpm, 5) if bpm else 0, loop=int(bool(lo)), rest=meta.get('rest', 0), one=meta.get('one', 0))
     with ProcessPoolExecutor(4) as ex:
-        for n, rel, T, u in ex.map(esfx, sorted(glob.glob(sd + '/*.pkl'))):
+        for n, rel, T, u, sr in ex.map(esfx, [p for p in sorted(glob.glob(sd + '/*.pkl')) if os.path.basename(p)[:-4] not in SKIP]):
             used |= set(u); v = []
             for b, g, d in T: v.append([len(blob), len(b), g, d]); blob += b
-            idx['sfx'][n] = dict(r=rel, v=v)
+            idx['sfx'][n] = dict(r=rel, v=v, **({'s': sr} if sr < 48 else {}))
         for n, x, rel in J:
             l = loud(x.astype(float)); e = np.abs(x).max(1); end = len(e) - np.argmax(e[::-1] > 4e-4); x = fade(x[:end + 4800], 0, .1); b = opus(x, 64); idx['sfx'][n] = dict(r=rel, v=[[len(blob), len(b), round(REF + rel - l, 2), round(len(x) / SR, 3)]]); blob += b
         tot = {}

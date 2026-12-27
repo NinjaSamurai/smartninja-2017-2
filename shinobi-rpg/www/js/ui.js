@@ -66,7 +66,13 @@ class Dialog extends Widget {
     this.italic = this.think || !name; this.sz = OPT.text ? 15 : 13; this.lh = OPT.text ? 19.5 : 17.5; this.wide = Math.min(VW - 48, 500);
     const tw = this.pimg ? this.wide - 104 : this.wide - 40, lines = wrap(txt, tw, this.sz, false, this.italic);
     this.pages = []; for (let i = 0; i < lines.length; i += 3) this.pages.push(lines.slice(i, i + 3));
-    this.pi = 0; this.ch = 0; this.tk = 0; const prev = UI.lastDlg; this.same = prev && prev.name === name && G.time - prev.time < 0.35; this.cont = prev && G.time - prev.time < 0.35;
+    this.pi = 0; this.ch = 0; this.tk = 0; this.heard(txt); const prev = UI.lastDlg; this.same = prev && prev.name === name && G.time - prev.time < 0.35; this.cont = prev && G.time - prev.time < 0.35;
+  }
+  /* what the narrator says one can hear, one hears; and a line that begins with a silence begins with a breath */
+  heard(t) {
+    if (this.think) return; const s = this.name ? (/^\.\.\./.test(t) && Math.random() < .45 && !/Kuro|Tsubaki|Yuki|Maid|Girl|Boy|Child|Haru|Kota|Sota/.test(this.name) ? 'sigh' : null)
+      : /\bcough/i.test(t) ? 'cough' : /\bhe laughs|the man laughs|laughs once/i.test(t) ? 'chuckle' : /\bshe laughs|children laugh|giggl/i.test(t) ? 'giggle' : /\b(sighs|breathes out)\b/i.test(t) ? 'sigh' : /\bcrows?\b.*(call|caw|answer|scream)|answers but the crows/i.test(t) ? 'crow' : /\bthunder/i.test(t) ? 'thunder' : /\bbell (rings|answers|sounds)/i.test(t) ? 'bellSmall' : null;
+    if (s) Snd.sfx(s, { t: this.name ? .02 : .45, v: s === 'thunder' ? .5 : .7, pan: .12, late: 1 });
   }
   finish(v) { UI.lastDlg = { name: this.name, time: G.time }; super.finish(v); }
   total() { return this.pages[this.pi].join('').length; }
@@ -74,7 +80,7 @@ class Dialog extends Widget {
     this.t += dt;
     if (this.ch < this.total()) {
       this.ch += dt * (this.italic ? 48 : 58); this.tk += dt;
-      if (this.tk > 0.07) { this.tk = 0; if (this.name && !this.think) Snd.tone(this.name === 'Ren' ? 520 : (NAMECOL[this.name] ? 640 : 580), 0.02, { type: 'triangle', v: 0.022 }); }
+      if (this.tk > (this.tn || .05)) { this.tk = 0; this.tn = .16 + Math.random() * .14; Snd.sfx('brush', { v: this.think || !this.name ? .9 : 1.35, r: this.name === 'Ren' ? .94 : 1 }); }   // the page is written while it is read
       if (Input.take('ok') || Input.take('cancel')) this.ch = this.total();
     } else if (Input.take('ok') || Input.take('cancel')) {
       this.pi++; Snd.sfx('cursor');
@@ -252,7 +258,7 @@ class Deal extends Widget {
   constructor(o) { super(); this.o = o; this.n = 1; this.i = 0; this.t = 0; this.hits = []; }
   max() { return Math.max(1, this.o.max); }
   step(d) { const n = clamp(this.n + d, 1, this.max()); if (n !== this.n) { this.n = n; Snd.sfx('cursor'); } else Snd.sfx('buzz'); }
-  yes() { this.finish(this.n); } no() { Snd.sfx('cancel'); this.finish(0); }
+  yes() { Snd.sfx('ok'); this.finish(this.n); } no() { Snd.sfx('cancel'); this.finish(0); }
   update(dt) {
     this.t += dt; const many = this.o.max > 1;
     if (Input.take('up') || Input.take('down')) { this.i ^= 1; Snd.sfx('cursor'); }
@@ -269,7 +275,7 @@ class Deal extends Widget {
     ONPAPER = op; ctx.restore();
   }
 }
-const deal = o => { Snd.sfx('ok'); return UI.push(new Deal(o)); };
+const deal = o => { Snd.sfx('ask'); return UI.push(new Deal(o)); };
 const owned = id => count(id) + Object.values(P.eq).filter(e => e === id).length;
 async function shop(stock, keeper) {
   const gp = new GoldPanel(); UI.stack.push(gp);
@@ -282,16 +288,16 @@ async function shop(stock, keeper) {
         const list = () => stock.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name, right: ITEMS[id].price, dim: G.gold < ITEMS[id].price, desc: ITEMS[id].desc + '  (You have ' + owned(id) + '.)' }));
         await menu(list(), { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, stock.length), lh: 19, title: 'Buy', desc: true, two: true, foot: foot('buy'), pick: async (i, L) => {
           const id = L.items[i].id, it = ITEMS[id], one = ['weapon', 'armor', 'charm', 'key'].includes(it.type);
-          if (G.gold < it.price) { Snd.sfx('buzz'); toast('Not enough: ' + it.name + ' costs ' + it.price + ' mon', '#f0a080'); return; }
+          if (G.gold < it.price) { Snd.sfx('cantbuy'); toast('Not enough: ' + it.name + ' costs ' + it.price + ' mon', '#f0a080'); return; }
           const n = await deal({ id, verb: 'Buy', price: it.price, max: one ? 1 : Math.min(9, Math.floor(G.gold / it.price)), sub: it.price + ' mon' + (one ? '' : ' each') + '  ·  you have ' + owned(id) }); if (!n) return;
-          G.gold -= it.price * n; give(id, n, true); Snd.sfx('coin'); toast('Bought ' + it.name + (n > 1 ? ' ×' + n : '')); L.items = list(); L.armed = null;
+          G.gold -= it.price * n; give(id, n, true); Snd.sfx('buy'); toast('Bought ' + it.name + (n > 1 ? ' ×' + n : '')); L.items = list(); L.armed = null;
         } });
       } else {
         const list = () => invList(it => it.type !== 'key' && it.price > 0).map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name + ' ×' + count(id), right: Math.floor(ITEMS[id].price / 2), desc: ITEMS[id].desc }));
         if (!list().length) { await say(keeper, "You've nothing I can buy."); continue; }
         await menu(list(), { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, list().length), lh: 19, title: 'Sell', desc: true, two: true, foot: foot('sell'), pick: async (i, L) => {
           const id = L.items[i].id, it = ITEMS[id], pr = Math.floor(it.price / 2), n = await deal({ id, verb: 'Sell', price: pr, max: count(id), sub: pr + ' mon' + (count(id) > 1 ? ' each' : '') + '  ·  you have ' + count(id) }); if (!n) return;
-          takeItem(id, n); G.gold += pr * n; Snd.sfx('coin'); toast('Sold ' + it.name + (n > 1 ? ' ×' + n : '')); L.items = list(); L.i = clamp(L.i, 0, Math.max(0, L.items.length - 1)); L.armed = null; if (!L.items.length) L.finish(-1);
+          takeItem(id, n); G.gold += pr * n; Snd.sfx('buy'); toast('Sold ' + it.name + (n > 1 ? ' ×' + n : '')); L.items = list(); L.i = clamp(L.i, 0, Math.max(0, L.items.length - 1)); L.armed = null; if (!L.items.length) L.finish(-1);
         } });
       }
     }
@@ -381,7 +387,7 @@ cv.addEventListener('pointerdown', e => {
   if (top instanceof Deal) { top.tap(lx, ly); return; }
   if (top instanceof ListMenu) {
     const r = Math.floor((ly - top.y - 7 - (top.o.title ? 18 : 0)) / top.lh), i = top.scroll + r;
-    if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) { const moved = top.i !== i; if (moved) { top.i = i; Snd.sfx('cursor'); if (top.o.onMove) top.o.onMove(i); } if (top.o.two && top.armed !== i) { top.armed = i; if (!moved) Snd.sfx('cursor'); } else hit('ok'); }
+    if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) { const moved = top.i !== i; if (moved) { top.i = i; Snd.sfx(top.o.two ? 'inspect' : 'cursor'); if (top.o.onMove) top.o.onMove(i); } if (top.o.two && top.armed !== i) { top.armed = i; if (!moved) Snd.sfx('inspect'); } else hit('ok'); }
     else if (top.o.cancel !== false && (lx < top.x - 12 || lx > top.x + top.w + 12)) hit('cancel');
     return;
   }

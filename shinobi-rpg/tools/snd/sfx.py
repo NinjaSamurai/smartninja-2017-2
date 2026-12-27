@@ -457,7 +457,7 @@ def _(): S_ = [norm(few(lp(hp(at(c(KF + f'Rocks/stoneDrag{k}.ogg')), 300), 2600)
 @snd('upstairs', -18, 24, 40)
 def _(): return [fade(mix(*[(few(lp(boards(6 + i), 260), .3, .15), 0, .55 * i) for i in range(n)]), .005, .1) for n in (4, 3)]
 @snd('armour', -15)
-def _(): return [few(norm(hp(c(KF + p), 250)), .7, .2) for p in ('Plating/platesHandle1.ogg', 'Plating/platesHandle2.ogg')] + [few(norm(c(KR + 'beltHandle2.ogg')), .4, .15)]
+def _(): return [few(norm(hp(c(KF + p), 250)), .7, .2) for p in ('Plating/platesslide1.ogg', 'Plating/platesSlide3.ogg')] + [few(norm(c(KR + 'beltHandle2.ogg')), .4, .15)]
 @snd('shutter', -14, 32, 48)
 def _(): return [fade(mix((few(norm(lp(hp(at(c(KR + f'doorClose_{k}.ogg')), 90), 2200)), .4, .2), 0), (few(norm(lp(at(c(BFH + 'wood_hit_01.ogg')), 900)), .2), -6, .31)), .002, .15) for k in (1, 4)]
 @snd('rocks', -14, 32, 48)

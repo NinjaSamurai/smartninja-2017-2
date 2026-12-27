@@ -40,7 +40,7 @@ const MAPS = {
     ],
   },
   grove: {
-    name: 'Moon Shrine Grove', music: 'falls', dark: 0.35, darkCol: '#101830', parts: 'fireflies', enc: 'forest', encTiles: '.', spawnN: 3, noSpawn: [[5, 0, 17, 15]],
+    name: 'Moon Shrine Grove', music: 'quiet', dark: 0.35, darkCol: '#101830', parts: 'fireflies', enc: 'forest', encTiles: '.', spawnN: 3, noSpawn: [[5, 0, 17, 15]],
     rows: [
       'TTTTTTTTTTTTTTTTTTTTTTTTTT',
       'TTTTTTTTbbbbbbbbbbbTTTTTTT',

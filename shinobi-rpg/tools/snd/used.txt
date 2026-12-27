@@ -61,6 +61,8 @@ ET58/kenney/Audio/Foley Sounds/Audio/Plating/platesHit4.ogg
 ET58/kenney/Audio/Foley Sounds/Audio/Plating/platesHit5.ogg
 ET58/kenney/Audio/Foley Sounds/Audio/Plating/platesHit6.ogg
 ET58/kenney/Audio/Foley Sounds/Audio/Plating/platesSlide2.ogg
+ET58/kenney/Audio/Foley Sounds/Audio/Plating/platesSlide3.ogg
+ET58/kenney/Audio/Foley Sounds/Audio/Plating/platesslide1.ogg
 ET58/kenney/Audio/Foley Sounds/Audio/Rocks/rockHit1.ogg
 ET58/kenney/Audio/Foley Sounds/Audio/Rocks/stoneDrag1.ogg
 ET58/kenney/Audio/Foley Sounds/Audio/Rocks/stoneDrag2.ogg
@@ -322,7 +324,6 @@ VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#3_mf_1.wav
 VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#4_mf_1.wav
 VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v2_rr1_Mid.wav
 VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v3_rr1_Mid.wav
-VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v2_rr1_Mid.wav
 VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v3_rr1_Mid.wav
 VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit3_v2_rr1_Mid.wav
 VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit3_v3_rr1_Mid.wav
@@ -386,12 +387,8 @@ VSCO2/VSCO 1 Percussion/drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_mf
 ZUU10/202-more-sound-effects/MoreSounds/Cloth/Cloth_04.wav
 ZUU10/breathing-tired/breathing tired.wav
 ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 1/damaged1.wav
-ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 2/attack1.wav
-ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 2/attack2.wav
-ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 2/attack3.wav
 ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 2/damaged2.wav
 ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 2/damaged3.wav
-ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 2/jump1.wav
 ZUU10/female-rpg-voice-starter-pack/RPG Voice Starter Pack/RPG Voice Starter Pack/Type 3/damaged1.wav
 ZUU10/gunshots/Black Powder.wav
 ZUU10/old-man-cough/old-man-cough.flac
@@ -416,8 +413,6 @@ ZUU11/fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/soil-steps-01.wav
 ZUU11/fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/water-drop-01.wav
 ZUU11/fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/water-drop-02.wav
 ZUU11/fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/water-drop-03.wav
-ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/arrow-feathers-01.wav
-ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/arrow-feathers-03.wav
 ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/boots-leather-jump-01.wav
 ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/boots-leather-jump-02.wav
 ZUU11/fantasy-weapons-and-apparel-sfx-library/weapons-apparel/sfx/boots-leather-jump-03.wav
@@ -580,7 +575,6 @@ ZUU8/opening-and-closing-a-map-sounds/snd_use_map.wav
 ZUU8/park-ambiences/park_ambience_birds.wav
 ZUU8/park-ambiences/park_ambience_river.wav
 ZUU8/storm-arwen-2022/storm_arwen_2022.flac
-ZUU8/various-sound-effects/sounds_8/drawer_open.wav
 ZUU9/10-book-page-flips/book_flips_-_starninjas/book_flip.1.ogg
 ZUU9/10-book-page-flips/book_flips_-_starninjas/book_flip.10.ogg
 ZUU9/10-book-page-flips/book_flips_-_starninjas/book_flip.2.ogg
@@ -639,7 +633,6 @@ seseragi/v2/leaves/leaves-rustling-edited-443065.m4a
 seseragi/v2/leaves/rustling-leaves-437356.m4a
 seseragi/v2/oldKyoto/uguisbari-46193-1.m4a
 seseragi/v2/oldKyoto/uguisbari-46193-2.m4a
-seseragi/v2/shishiOdoshi/bamboo-knock-588244.m4a
 seseragi/v2/shrine/japan-kashiwa-shrine-ringing-small-bells-364846-1.m4a
 seseragi/v2/shrine/japan-kashiwa-shrine-ringing-small-bells-364846-2.m4a
 seseragi/v2/uguisu/japanese-bush-warbler-uguisu-in-a-city-a-524526-1.m4a

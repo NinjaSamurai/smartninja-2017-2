@@ -97,7 +97,7 @@ class CipherPuzzle extends Puzzle {
   pick(p, h) {
     if (!F('poem')) { Snd.sfx('buzz'); this.say('Forty-nine squares and not one of them filled in. "If you know the song, you know the squares," Father said. There is a song every child sings.'); return; }
     if (this.i < 0) { Snd.sfx('cursor'); const c = (IROHA[h] || [])[p]; this.say(c ? PARTS[p][1] + ' and ' + HUES[h][1] + ': ' + c[1] + '.' : 'This square was always empty.'); return; } const q = SIGNS[this.sel].s[this.i];
-    if (q[0] === p && q[1] === h) { this.got[this.i] = true; Snd.sfx('ok'); const S = SIGNS[this.sel]; this.i = S.s.findIndex((z, j) => z && !this.got[j]); if (this.i < 0) { setF('read_' + this.sel); Snd.sfx('chime'); this.locked = true; this.lt = 0; } }
+    if (q[0] === p && q[1] === h) { this.got[this.i] = true; Snd.sfx('tile'); const S = SIGNS[this.sel]; this.i = S.s.findIndex((z, j) => z && !this.got[j]); if (this.i < 0) { setF('read_' + this.sel); Snd.sfx('chime'); this.locked = true; this.lt = 0; } }
     else { this.bad = { p, h, t: 0 }; Snd.sfx('buzz'); this.say(q[0] === p ? 'The part is right. The colour is not.' : q[1] === h ? 'The colour is right. The part is not.' : 'No. Look at the two halves of the sign one at a time.'); }
   }
   draw() {

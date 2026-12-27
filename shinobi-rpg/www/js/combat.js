@@ -248,7 +248,7 @@ function breakTile(x, y) {
   const cx = x * 16 + 8, cy = y * 16 + 10;
   const col = ch === '"' ? ['#3f8440', '#2f6a34', '#5aa04a'] : ch === 'U' ? ['#a86a3e', '#7a4a2a', '#c88a5a'] : ['#94683e', '#7a5232', '#5a3c26'];
   for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, sp = R.f(20, 70); G.fx.push({ type: 'puff', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, r: R.f(1, 2.5), col: R.pick(col), t: 0, life: R.f(0.3, 0.6) }); }
-  Snd.sfx(ch === '"' ? 'cut' : 'break', { x: cx, y: cy }); if (ch !== '"') makeNoise(cx, cy, 90, 'player');
+  Snd.sfx(ch === '"' ? 'cut' : ch === 'U' ? 'break' : 'breakWood', { x: cx, y: cy }); if (ch !== '"') makeNoise(cx, cy, 90, 'player');
   const r = Math.random(), chance = ch === '"' ? 0.25 : ch === 'U' ? 0.65 : 0.75;
   if (r < chance) {
     const k = Math.random();
