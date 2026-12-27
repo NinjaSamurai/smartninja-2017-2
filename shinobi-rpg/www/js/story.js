@@ -116,7 +116,7 @@ Object.assign(MAPS.village, {
   ],
   events: [
     { type: 'step', x: 0, y: 14, w: 32, h: 1, cond: () => !F('looters'), run: () => lootersScene() },
-    { type: 'touch', x: 15, y: 5, run: () => homeSearch() },
+    { type: 'touch', x: 12, y: 3, w: 6, h: 3, key: 1, mx: 15.5, my: 6.1, get label() { return F('gonbei') && !F('blade') ? 'Search' : 'Look'; }, run: () => homeSearch() },
     { type: 'touch', x: 4, y: 3, run: async () => { await say('A new grave under a plain wooden marker. "Kagenuma Isshin." The earth is still soft enough to take a handprint.'); await think('You told me to come back. I came back.'); } },
     { type: 'touch', x: 6, y: 3, run: () => say('"Kagenuma Chiyo." Someone has laid a sprig of wild chrysanthemum on the mound, and weighed it down with a stone so the wind can\'t take it.') },
     { type: 'touch', x: 8, y: 3, run: async () => { await say('A small marker: "Kagenuma Yuki, sixteen." No mound. The earth beneath it has never been turned.'); await say('Gonbei cut the letters. He writes our pond with two drops of water instead of three, as if it were frozen. Father teased him about it every winter.'); setF('markerRead'); if (F('gonbei')) await think('A grave with nothing in it but a name. ...Why does that feel like a door left open?'); } },

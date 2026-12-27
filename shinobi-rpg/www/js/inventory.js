@@ -335,17 +335,18 @@ class PauseScreen extends Widget {
     const n = 4;
     if (Input.take('up')) { this.c.train = (this.c.train + n - 1) % n; Snd.sfx('cursor'); }
     if (Input.take('down')) { this.c.train = (this.c.train + 1) % n; Snd.sfx('cursor'); }
-    if (Input.take('ok')) this.trainAt(this.c.train);
+    if (Input.take('ok') || Input.take('right')) this.trainAt(this.c.train); else if (Input.take('left')) this.untrain(this.c.train);
     else if (Input.take('cancel')) this.close();
   }
   trainAt(i) {
     const k = ['str', 'agi', 'end', 'foc'][i];
     if (P.pts <= 0) { Snd.sfx('buzz'); this.say('No training points. Each level grants two.'); return; }
-    P[k]++; P.pts--;
+    P[k]++; P.pts--; this.spent = this.spent || {}; this.spent[k] = (this.spent[k] || 0) + 1; G.flags.trained = 1;
     if (k === 'end') P.hp = Math.min(maxHP(), P.hp + 5);
     if (k === 'foc') P.ki = Math.min(maxKi(), P.ki + 2);
     Snd.sfx('train'); this.pulse = { id: k, t: 0 };
   }
+  untrain(i) { const k = ['str', 'agi', 'end', 'foc'][i]; if (!this.spent || !this.spent[k]) return; this.spent[k]--; P[k]--; P.pts++; P.hp = Math.min(P.hp, maxHP()); P.ki = Math.min(P.ki, maxKi()); Snd.sfx('cancel'); }
   d_train() {
     const x0 = 10, y0 = 37, h = VH - y0 - 6, lw = 132;
     uiPanel(x0, y0, lw, h, 'Kagenuma Ren', '影');
@@ -359,7 +360,7 @@ class PauseScreen extends Widget {
     // stat training
     const rx = x0 + lw + 6, rw = VW - rx - 10;
     uiPanel(rx, y0, rw, h, 'Training', '修行');
-    text(P.pts ? 'Training points  ◆ ' + P.pts : 'No training points — they come with each new level.', rx + 12, y0 + 12, { size: 10, bold: !!P.pts, color: P.pts ? '#f0d070' : UIC.dim });
+    text(P.pts ? P.pts + (P.pts > 1 ? ' training points to spend' : ' training point to spend') : 'No training points. Each new level brings two.', rx + 12, y0 + 11, { size: P.pts ? 11.5 : 10, bold: !!P.pts, color: P.pts ? '#f0d070' : UIC.dim }); if (P.pts) uiDia(rx + 6, y0 + 17.5, 3.4 + Math.sin(this.t * 4) * .7, VERM2);
     const keys = ['str', 'agi', 'end', 'foc'], kan = ['力', '速', '耐', '気'];
     keys.forEach((k, j) => {
       const y = y0 + 32 + j * 46, sel = j === this.c.train, bonus = stat(k) - P[k];
@@ -367,14 +368,17 @@ class PauseScreen extends Widget {
       if (pk > 0) { ctx.fillStyle = 'rgba(240,208,112,' + 0.25 * pk + ')'; rrect(rx + 8, y - 4, rw - 16, 40, 3); ctx.fill(); }
       uiSeal('stat', rx + 24, y + 12, 11, true, kan[j]);
       text(STAT_INFO[k][1], rx + 42, y, { size: 10, bold: true, color: sel ? UIC.gold2 : UIC.txt });
-      text(String(stat(k)), rx + rw - 14, y - 1, { size: 12, bold: true, align: 'right', color: UIC.gold2 });
-      if (bonus) text((bonus > 0 ? '+' : '') + bonus + ' gear', rx + rw - 38, y + 1, { size: 8.5, align: 'right', color: bonus > 0 ? UIC.good : UIC.bad });
-      uiBar(rx + 42, y + 14, rw - 60, 3, P[k], 40, '#b08a3a');
+      const sp = this.spent && this.spent[k] || 0, bx = rx + rw - 42, by = y + .5, on = P.pts > 0, bw = rw - 64;      // one press on the seal spends one point
+      if (on || sp) { inkImg('tile', bx, by, 32, 32, on ? '#a5301f' : '#5a4c44', on ? .95 : .5); const pu = on && sel ? 1 + Math.sin(this.t * 5) * .06 : 1; ctx.fillStyle = on ? '#fff0d2' : '#a89a88'; ctx.fillRect(bx + 16 - 7 * pu, by + 14.7, 14 * pu, 2.6); ctx.fillRect(bx + 14.7, by + 16 - 7 * pu, 2.6, 14 * pu); }
+      if (sp) { ctx.fillStyle = inkOf(UIC.sub); ctx.fillRect(bx - 21, by + 15, 11, 2.2); }
+      text(String(stat(k)), bx - (sp ? 30 : 12), y + 5, { size: 14, bold: true, align: 'right', color: UIC.gold2 });
+      if (bonus) text((bonus > 0 ? '+' : '') + bonus + ' gear', bx - (sp ? 54 : 36), y + 1, { size: 8.5, align: 'right', color: bonus > 0 ? UIC.good : UIC.bad });
+      uiBar(rx + 42, y + 14, bw - 78, 3, P[k], 40, '#b08a3a');
       text(STAT_INFO[k][2], rx + 42, y + 21, { size: 9.2, color: UIC.sub });
-      this.hit(rx + 8, y - 4, rw - 16, 40, second => { if (this.c.train === j && second) this.trainAt(j); else { this.c.train = j; Snd.sfx('cursor'); } });
+      this.hit(rx + 8, y - 4, bw - 24, 40, () => { this.c.train = j; Snd.sfx('cursor'); }); if (on) this.hit(bx - 5, y - 5, 44, 44, () => { this.c.train = j; this.trainAt(j); }); if (sp) this.hit(bx - 32, y - 5, 27, 44, () => { this.c.train = j; this.untrain(j); });
       if (sel) this.target(rx + 8, y - 4, rw - 16, 40);
     });
-    if (P.pts) text((Input.touch && !Input.padOn ? 'tap again to train' : kn('ok') + '  train'), rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: UIC.gold });
+    if (P.pts || this.spent && Object.values(this.spent).some(v => v)) text(onTouch() ? (P.pts ? 'Press + to spend a point.' : 'Press − to take a point back.') : kn('ok') + '  spend a point   ·   ←  take it back', rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: UIC.gold });
   }
 
   /* ----- journal ----- */
@@ -589,6 +593,7 @@ class PauseScreen extends Widget {
     INV_TABS.forEach(([id, k, nm], i) => {
       const x = x0 + i * tw, on = i === this.tab; ctx.font = font(9.5, 0, 0, 'm'); const lab = ctx.measureText(nm).width > tw - 6 ? ({ Treasures: 'Relics', Training: 'Train', Journal: 'Notes', Settings: 'Setup' }[nm] || nm) : nm;
       text(k, x + tw / 2, y + .5, { size: 11, fam: 'b', align: 'center', color: on ? '#fff2d6' : '#a89a7f' }); text(lab, x + tw / 2, y + 11.6, { size: 9.5, fam: 'm', align: 'center', color: on ? '#fbeccb' : '#a89a7f' });
+      if (id === 'train' && P.pts) ptsSeal(x + tw - 9, y + 5, 6.4, this.t);
       this.hits.push({ x, y, w: tw, h: 24, ox: 0, fn: () => this.setTab(i) });
     });
     const cx = VW - 24; ctx.strokeStyle = '#d8c79c'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + 4, y + 7); ctx.lineTo(cx + 12, y + 15); ctx.moveTo(cx + 12, y + 7); ctx.lineTo(cx + 4, y + 15); ctx.stroke(); ctx.lineCap = 'butt'; this.hits.push({ x: cx - 2, y, w: 22, h: 24, ox: 0, fn: () => this.close() });
@@ -639,6 +644,8 @@ class PauseScreen extends Widget {
   }
 }
 
+/* the small red seal that says: there are points to spend */
+function ptsSeal(x, y, r, t) { const k = 1 + Math.sin(t * 4) * .07; ctx.save(); ctx.fillStyle = '#c23a26'; ctx.strokeStyle = 'rgba(20,10,8,.7)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); text(String(P.pts), x, y - r * .78, { size: r * 1.45, bold: true, align: 'center', color: '#fff2d6', shadow: false }); }
 async function openMenu(tab) { await UI.push(new PauseScreen(tab)); }
 
 cv.addEventListener('pointerdown', e => {

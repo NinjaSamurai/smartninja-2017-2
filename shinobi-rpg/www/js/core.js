@@ -131,7 +131,7 @@ function applyTouchOpt() {
     knob.style.transform = 'translate(' + dx * s + 'px,' + dy * s + 'px)';
   };
   dpad.addEventListener('pointerdown', e => { pid = e.pointerId; try { dpad.setPointerCapture(pid); } catch (_) {} move(e); e.preventDefault(); });
-  if (zone) zone.addEventListener('pointerdown', e => { if (pid != null) return; pid = e.pointerId; place(e.clientX, e.clientY); try { dpad.setPointerCapture(pid); } catch (_) {} dpad.classList.add('live'); move(e); e.preventDefault(); });
+  if (zone) zone.addEventListener('pointerdown', e => { if (pid != null || typeof hudTap !== 'undefined' && hudTap(e)) return; pid = e.pointerId; place(e.clientX, e.clientY); try { dpad.setPointerCapture(pid); } catch (_) {} dpad.classList.add('live'); move(e); e.preventDefault(); });
   dpad.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
   const up = e => { if (e.pointerId === pid) { pid = null; setDir(null); Input.analog = false; Input.ax = Input.ay = 0; knob.style.transform = ''; dpad.classList.remove('live'); goHome(); } };
   dpad.addEventListener('pointerup', up); dpad.addEventListener('pointercancel', up);

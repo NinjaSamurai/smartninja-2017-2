@@ -39,8 +39,8 @@ const Toasts = {
   // in the field they stand small at the left under the bars, and what was found waits until the fight is over
   hold(t) { return /^(Found|Received|Obtained|Noted)/.test(t.s) && !UI.stack.length && (G.inFight || (G.ents || []).some(e => !e.dead && inCombat(e))); },
   draw() {
-    if (G.mode === 'map' && !UI.stack.some(w => w instanceof PauseScreen || w instanceof GoldPanel)) {
-      let n = 0; const y0 = G.busy && !G.inFight ? 9 : (HUD.bot || 44) + 5; for (const t of this.list) { if (t.held) continue; const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = y0 + n++ * 15.5; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = font(9.8); const w = ctx.measureText(t.s).width;
+    if (G.mode === 'map' && !UI.stack.some(w => w instanceof PauseScreen)) {
+      let n = 0; const y0 = UI.stack.some(w => w instanceof GoldPanel) ? 36 : G.busy && !G.inFight ? 9 : (HUD.bot || 44) + 5; for (const t of this.list) { if (t.held) continue; const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = y0 + n++ * 15.5; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = font(9.8); const w = ctx.measureText(t.s).width;
         inkStroke('stroke2', 4, y - 2.4, w + 26, 15.4, INK, .74, .25 + t.t * 5); text(t.s, 12, y, { size: 9.8, color: t.col || BONE }); ctx.restore(); }
       return;
     }
@@ -118,7 +118,7 @@ class ListMenu extends Widget {
     if (this.o.lr) { if (Input.take('left')) { this.finish({ lr: -1, i: this.i }); return; } if (Input.take('right')) { this.finish({ lr: 1, i: this.i }); return; } }
     if (this.i < this.scroll) this.scroll = this.i;
     if (this.i >= this.scroll + this.rows) this.scroll = this.i - this.rows + 1;
-    if (Input.take('ok')) { if (this.items[this.i].disabled) { Snd.sfx('buzz'); } else { Snd.sfx('ok'); this.finish(this.i); } }
+    if (Input.take('ok')) { if (this.o.pick) this.o.pick(this.i, this); else if (this.items[this.i].disabled) { Snd.sfx('buzz'); } else { Snd.sfx('ok'); this.finish(this.i); } }
     else if ((this.o.cancel !== false) && (Input.take('cancel') || (this.o.menuCloses && Input.take('menu')))) { Snd.sfx('cancel'); this.finish(-1); }
   }
   draw() {
@@ -130,13 +130,14 @@ class ListMenu extends Widget {
       const q = this.scroll + r, it = this.items[q]; if (!it) break; const on = q === this.i, sel = on && UI.top() === this, ctr = this.o.bare;
       if (on) { if (this.li !== this.i) { this.li = this.i; this.lt = G.time; } const f = clamp((G.time - this.lt) * 7, .3, 1); ctr ? inkStroke('stroke', x + w * .06, yy - 3.5, w * 1.0, lh + 3, sel ? VERM : '#5a2a24', .88, f) : rowStroke(x, yy - 2.4, w, lh + 1.6, sel ? '#9c2c1e' : '#7a5a48', .95, f); }
       let lx = x + 13; if (it.icon) { ctx.drawImage(it.icon, lx - 5, yy - 1.5, lh + .5, lh + .5); lx += lh + .5; }
-      const c = it.disabled ? '#77706a' : (it.color || (on ? '#fff3d8' : BONE));
+      const c = it.dim && on ? '#e8b9a6' : it.disabled || it.dim ? '#77706a' : (it.color || (on ? '#fff3d8' : BONE));
       if (ctr) text(it.label + (it.right != null ? '  ·  ' + it.right : ''), x + w / 2, yy + .5, { size: 13, align: 'center', color: c, ls: .4 });
-      else { text(it.label, lx, yy + 1, { size: 11.5, color: c, raw: on }); if (it.right != null) text(String(it.right), x + w - 11, yy + 1, { size: 11.5, align: 'right', color: on ? '#ffe2a6' : it.disabled ? '#77706a' : GOLDT, raw: on }); }
+      else { text(it.label, lx, yy + 1, { size: 11.5, color: c, raw: on }); if (it.right != null) text(String(it.right), x + w - 11, yy + 1, { size: 11.5, align: 'right', color: it.dim ? (on ? '#f0a890' : '#a8563e') : on ? '#ffe2a6' : it.disabled ? '#77706a' : GOLDT, raw: on }); }
       yy += lh;
     }
     if (this.scroll > 0) uiTri(x + w - 9, y + 7, 3, 'u'); if (this.scroll + this.rows < this.items.length) uiTri(x + w - 9, y + h - 7, 3, 'd');
     if (this.o.desc) { const it = this.items[this.i]; if (it && it.desc) { ONPAPER = true; washi(12, 216, VW - 24, 46); wrap(it.desc, VW - 54, 11.5).slice(0, 2).forEach((l, i) => text(l, 26, 222.5 + i * 16, { size: 11.5 })); } }
+    if (this.o.foot && UI.top() === this) { const s = this.o.foot(this), op2 = ONPAPER; ONPAPER = false; ctx.font = font(10); const fw = ctx.measureText(s).width; inkStroke('stroke', x + w / 2 - fw / 2 - 16, y + h + 5, fw + 48, 19, INK, .78); text(s, x + w / 2, y + h + 8.5, { size: 10, align: 'center', color: GOLDT }); ONPAPER = op2; }
     ONPAPER = op; if (this.o.draw) this.o.draw(this); ctx.restore();
   }
 }
@@ -237,7 +238,7 @@ function takeItem(id, n = 1) { G.inv[id] = Math.max(0, count(id) - n); if (!G.in
 function addGold(n) { G.gold += n; if (n > 0) { toast('Received ' + n + ' mon'); Snd.sfx('coin'); } }
 const TYPE_ORDER = ['use', 'battle', 'weapon', 'armor', 'charm', 'key'];
 function invList(filter) {
-  return Object.keys(G.inv).filter(id => G.inv[id] > 0 && (!filter || filter(ITEMS[id]))).sort((a, b) => TYPE_ORDER.indexOf(ITEMS[a].type) - TYPE_ORDER.indexOf(ITEMS[b].type));
+  return Object.keys(G.inv).filter(id => G.inv[id] > 0 && ITEMS[id] && (!filter || filter(ITEMS[id]))).sort((a, b) => TYPE_ORDER.indexOf(ITEMS[a].type) - TYPE_ORDER.indexOf(ITEMS[b].type));
 }
 
 function fmtTime(t) { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return h + ':' + String(m).padStart(2, '0'); }
@@ -246,30 +247,52 @@ function fmtTime(t) { t = Math.floor(t); const h = Math.floor(t / 3600), m = Mat
 class GoldPanel extends Widget { draw() { inkStroke('stroke', 6, 6, 150, 26, INK, .85); drawMon(24, 18.5, 6.5); text(G.gold + ' mon', 37, 12, { size: 12, color: GOLDT }); } }
 /* a mon: the round coin with a square hole */
 function drawMon(x, y, r) { ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(.4, .5, r + .5, 0, 7); ctx.fill(); ctx.fillStyle = '#c08f42'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.rect(r * .3, -r * .3, -r * .6, r * .6); ctx.fill('evenodd'); ctx.strokeStyle = '#ecca82'; ctx.lineWidth = r * .14; ctx.beginPath(); ctx.arc(0, 0, r * .84, 2.6, 5.4); ctx.stroke(); ctx.strokeStyle = '#6e4a1c'; ctx.beginPath(); ctx.arc(0, 0, r * .84, 5.6, 8.6); ctx.stroke(); ctx.strokeRect(-r * .34, -r * .34, r * .68, r * .68); ctx.restore(); }
+/* "Buy this?" — always asked, with the price, what is owned, and how many. Resolves to a number, 0 = no */
+class Deal extends Widget {
+  constructor(o) { super(); this.o = o; this.n = 1; this.i = 0; this.t = 0; this.hits = []; }
+  max() { return Math.max(1, this.o.max); }
+  step(d) { const n = clamp(this.n + d, 1, this.max()); if (n !== this.n) { this.n = n; Snd.sfx('cursor'); } else Snd.sfx('buzz'); }
+  yes() { this.finish(this.n); } no() { Snd.sfx('cancel'); this.finish(0); }
+  update(dt) {
+    this.t += dt; const many = this.o.max > 1;
+    if (Input.take('up') || Input.take('down')) { this.i ^= 1; Snd.sfx('cursor'); }
+    if (Input.take('left')) { if (many) this.step(-1); } if (Input.take('right')) { if (many) this.step(1); }
+    if (Input.take('ok')) this.i ? this.no() : this.yes(); else if (Input.take('cancel') || Input.take('menu')) this.no();
+  }
+  tap(lx, ly) { if (this.t < .28) return; for (const h of this.hits) if (lx >= h[0] && lx < h[0] + h[2] && ly >= h[1] && ly < h[1] + h[3]) { h[4](); return; } if (lx < this.bx || lx > this.bx + this.bw || ly < this.by || ly > this.by + this.bh) this.no(); }
+  draw() {
+    const o = this.o, k = easeOut(this.t / .16), it = ITEMS[o.id], many = o.max > 1, w = 236, h = many ? 119 : 93, x = (VW - w) / 2, y = 44 + (1 - k) * 6; this.bx = x; this.by = y; this.bw = w; this.bh = h; this.hits = [];
+    ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = 'rgba(6,5,8,.46)'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); const op = ONPAPER; ONPAPER = true; washi(x, y, w, h);
+    ctx.drawImage(itemIcon(o.id), x + 12, y + 11, 34, 34); text(o.verb + ' ' + it.name + '?', x + 54, y + 13, { size: 13, fam: 'm', color: GOLDT }); text(o.sub, x + 54, y + 31, { size: 10, color: BONE });
+    let yy = y + 56; if (many) { const cx = x + w / 2; for (const [d, bx, g] of [[-1, cx - 46, '−'], [1, cx + 22, '+']]) { const on = d < 0 ? this.n > 1 : this.n < o.max; inkImg('enso', bx, yy - 5, 24, 24, VERM, on ? .95 : .3); text(g, bx + 12, yy - 1.5, { size: 14, bold: true, align: 'center', color: on ? BONE : '#77706a' }); this.hits.push([bx - 8, yy - 11, 40, 36, () => this.step(d)]); } text(String(this.n), cx, yy - 1, { size: 15, bold: true, align: 'center' }); yy += 26; }
+    const tot = o.price * this.n; ['Yes, ' + o.verb.toLowerCase() + '  ·  ' + tot + ' mon', 'No'].forEach((l, q) => { const on = q === this.i, bw = q ? 60 : 138, bx = q ? x + w - bw - 14 : x + 14; if (on) inkStroke('stroke', bx - 6, yy - 1, bw + 30, 25, '#9c2c1e', .95); text(l, bx + bw / 2, yy + 5, { size: 12, align: 'center', color: on ? '#fff3d8' : BONE, raw: on }); this.hits.push([bx - 6, yy - 6, bw + 12, 34, () => q ? this.no() : this.yes()]); });
+    ONPAPER = op; ctx.restore();
+  }
+}
+const deal = o => { Snd.sfx('ok'); return UI.push(new Deal(o)); };
+const owned = id => count(id) + Object.values(P.eq).filter(e => e === id).length;
 async function shop(stock, keeper) {
   const gp = new GoldPanel(); UI.stack.push(gp);
+  const foot = verb => () => (onTouch() ? 'Tap to look  ·  tap again to ' + verb : kn('ok') + '  ' + verb + '   ·   ' + kn('cancel') + '  back');
   try {
     while (true) {
       const c = await ask(keeper, 'What can I do for you?', ['Buy', 'Sell', 'Leave']);
       if (c === 2 || c < 0) { await say(keeper, 'Safe travels.'); return; }
       if (c === 0) {
-        let idx = 0;
-        while (true) {
-          const list = stock.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name, right: ITEMS[id].price, disabled: G.gold < ITEMS[id].price, desc: ITEMS[id].desc + '  (Owned: ' + (count(id) + Object.values(P.eq).filter(e => e === id).length) + ')' }));
-          const i = await menu(list, { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, list.length), lh: 19, title: 'Buy', desc: true, index: idx });
-          if (i < 0) break; idx = i;
-          const id = list[i].id; G.gold -= ITEMS[id].price; give(id, 1, true); Snd.sfx('coin'); toast('Bought ' + ITEMS[id].name);
-        }
+        const list = () => stock.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name, right: ITEMS[id].price, dim: G.gold < ITEMS[id].price, desc: ITEMS[id].desc + '  (You have ' + owned(id) + '.)' }));
+        await menu(list(), { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, stock.length), lh: 19, title: 'Buy', desc: true, two: true, foot: foot('buy'), pick: async (i, L) => {
+          const id = L.items[i].id, it = ITEMS[id], one = ['weapon', 'armor', 'charm', 'key'].includes(it.type);
+          if (G.gold < it.price) { Snd.sfx('buzz'); toast('Not enough: ' + it.name + ' costs ' + it.price + ' mon', '#f0a080'); return; }
+          const n = await deal({ id, verb: 'Buy', price: it.price, max: one ? 1 : Math.min(9, Math.floor(G.gold / it.price)), sub: it.price + ' mon' + (one ? '' : ' each') + '  ·  you have ' + owned(id) }); if (!n) return;
+          G.gold -= it.price * n; give(id, n, true); Snd.sfx('coin'); toast('Bought ' + it.name + (n > 1 ? ' ×' + n : '')); L.items = list(); L.armed = null;
+        } });
       } else {
-        let idx = 0;
-        while (true) {
-          const ids = invList(it => it.type !== 'key' && it.price > 0);
-          if (!ids.length) { await say(keeper, "You've nothing I can buy."); break; }
-          const list = ids.map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name + ' ×' + count(id), right: Math.floor(ITEMS[id].price / 2), desc: ITEMS[id].desc }));
-          const i = await menu(list, { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, list.length), lh: 19, title: 'Sell', desc: true, index: Math.min(idx, list.length - 1) });
-          if (i < 0) break; idx = i;
-          const id = list[i].id; takeItem(id); G.gold += Math.floor(ITEMS[id].price / 2); Snd.sfx('coin');
-        }
+        const list = () => invList(it => it.type !== 'key' && it.price > 0).map(id => ({ id, icon: itemIcon(id), label: ITEMS[id].name + ' ×' + count(id), right: Math.floor(ITEMS[id].price / 2), desc: ITEMS[id].desc }));
+        if (!list().length) { await say(keeper, "You've nothing I can buy."); continue; }
+        await menu(list(), { x: VW / 2 - 90, y: 14, w: 250, rows: Math.min(9, list().length), lh: 19, title: 'Sell', desc: true, two: true, foot: foot('sell'), pick: async (i, L) => {
+          const id = L.items[i].id, it = ITEMS[id], pr = Math.floor(it.price / 2), n = await deal({ id, verb: 'Sell', price: pr, max: count(id), sub: pr + ' mon' + (count(id) > 1 ? ' each' : '') + '  ·  you have ' + count(id) }); if (!n) return;
+          takeItem(id, n); G.gold += pr * n; Snd.sfx('coin'); toast('Sold ' + it.name + (n > 1 ? ' ×' + n : '')); L.items = list(); L.i = clamp(L.i, 0, Math.max(0, L.items.length - 1)); L.armed = null; if (!L.items.length) L.finish(-1);
+        } });
       }
     }
   } finally { UI.remove(gp); }
@@ -355,9 +378,10 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointerdown', e => {
   const top = UI.top(); if (!top || top.passive || top instanceof TechWheel || top instanceof PauseScreen || top instanceof Puzzle || top instanceof WordCall) return;
   const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE, hit = a => { Input.pr[a] = true; };
+  if (top instanceof Deal) { top.tap(lx, ly); return; }
   if (top instanceof ListMenu) {
     const r = Math.floor((ly - top.y - 7 - (top.o.title ? 18 : 0)) / top.lh), i = top.scroll + r;
-    if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) { if (top.i !== i) { top.i = i; Snd.sfx('cursor'); if (top.o.onMove) top.o.onMove(i); } hit('ok'); }
+    if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) { const moved = top.i !== i; if (moved) { top.i = i; Snd.sfx('cursor'); if (top.o.onMove) top.o.onMove(i); } if (top.o.two && top.armed !== i) { top.armed = i; if (!moved) Snd.sfx('cursor'); } else hit('ok'); }
     else if (top.o.cancel !== false && (lx < top.x - 12 || lx > top.x + top.w + 12)) hit('cancel');
     return;
   }

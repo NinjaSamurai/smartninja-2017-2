@@ -224,7 +224,7 @@ async function battle(ids, o = {}) {
 }
 
 async function gainXP(xp, sayFn) {
-  sayFn = sayFn || (t => say(t));
+  sayFn = sayFn || (t => say(t)); const lv0 = P.lv;
   P.xp += xp;
   while (P.xp >= xpNext(P.lv)) {
     P.xp -= xpNext(P.lv); P.lv++;
@@ -238,6 +238,7 @@ async function gainXP(xp, sayFn) {
       Snd.sfx('item'); await sayFn('Learned ' + SKILLS[id].name + '!');
     }
   }
+  if (P.lv > lv0 && !G.flags.trained) G.flags.trainAsk = 1;      // the first time, somebody has to say that points are spent by hand
 }
 
 /* ---------- breakables, pushing, bombs, caltrops ---------- */

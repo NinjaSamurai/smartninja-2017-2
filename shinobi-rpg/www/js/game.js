@@ -201,7 +201,7 @@ function drawMapUI() {
     const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; const talk = UI.stack.length > 0, sz = talk ? 11 : 12.5; ctx.font = font(sz, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (talk ? 9 + Toasts.list.length * 15.5 : G.banner && G.banner.t < 3.4 ? 104 : 50) + i * 21, cx = talk ? 14 + w / 2 : VW / 2;   // beside a conversation, not on somebody's head
     inkStroke('stroke', cx - w / 2 - (talk ? 12 : 24), y - 5, w + (talk ? 44 : 66), talk ? 22 : 25, INK, .74, .2 + b.t * 5); text(b.s, cx, y, { size: sz, fam: 'm', align: 'center', color: b.col || '#f0e2b0' }); ctx.restore();
   });
-  drawPrompt();
+  drawNudge(); drawKeys(); drawPrompt();
 }
 /* what A does right here */
 function drawPrompt() {
@@ -213,6 +213,10 @@ function drawPrompt() {
 let TG = null, TA = null;
 /* the big button says what it will do: strike, or whatever lies in front of you */
 function touchAct(l) { if (l === TA) return; TA = l; const b = document.getElementById('btnA'); if (b) { b.firstElementChild.textContent = l ? '手' : '斬'; b.lastElementChild.textContent = l || 'Strike'; } }
+/* a tap on the line about training points opens the page where they are spent */
+function hudTap(e) { const h = HUD.pts; if (!h || G.mode !== 'map' || UI.stack.length || G.busy || G.inFight) return false; const lx = (e.clientX * UIR - OX) / SCALE, ly = (e.clientY * UIR - OY) / SCALE; if (lx >= h[0] - OX && lx < h[0] + h[2] && ly >= h[1] && ly < h[1] + h[3]) { run(() => openMenu('train')); return true; } return false; }
+cv.addEventListener('pointerdown', hudTap);
+let TP = -1; function touchPts() { if (TP === P.pts) return; TP = P.pts; const b = document.getElementById('btnM'); if (b) { b.dataset.n = P.pts > 0 ? P.pts : ''; b.lastElementChild.textContent = P.pts || ''; } }
 function touchGlyph() { const a = P.active, g = a ? (GLYPH[a] || (TOOLS[a] && TOOLS[a].glyph) || (ITEMS[a] ? '薬' : '術')) : '術'; if (g !== TG) { TG = g; const e = document.querySelector('#btnT span'); if (e) e.textContent = g; } }
 const HUD = { a: 1, hp: null, lag: 0, stA: 0, last: 0, gold: null, gt: 0 };
 function drawHUD() {
@@ -232,9 +236,11 @@ function drawHUD() {
   const tags = []; if (p.poisonT > 0) tags.push(['毒', 'poisoned', '#b4cc6a']); if (p.smokeT > 0) tags.push(['煙', 'in smoke', '#cfccc8']); if (p.blindT > 0) tags.push(['盲', 'blinded', '#e6d28c']);
   for (const t of tags) { text(t[0], 19, ty, { size: 13, fam: 'b', align: 'center', color: t[2] }); text(t[1], 35, ty + 2, { size: 9.5, italic: true, color: t[2] }); ty += 16; }
   for (const c of G.party || []) { const kc = c.kind === 'kuro' ? '#d9b36c' : '#dc8198'; ctx.font = font(9.5, 0, 0, 'm'); inkStroke('stroke2', 4, ty - .6, 66 + Math.max(40, ctx.measureText(c.name).width + 7), 14.4, '#0b0a0d', .78); text(c.name, 12, ty + 1, { size: 9.5, fam: 'm', color: c.down ? '#a89c90' : '#f1e4c8' }); ctx.font = font(9.5, 0, 0, 'm'); const w = 12 + Math.max(40, ctx.measureText(c.name).width + 7); ctx.fillStyle = 'rgba(8,7,9,.72)'; ctx.fillRect(w - .5, ty + 5.4, 43, 3.6); ctx.fillStyle = c.down ? '#6a4a44' : kc; ctx.fillRect(w, ty + 5.9, 42 * clamp(c.hp / c.maxhp, 0, 1), 2.6); if (c.down) text('down', w + 47, ty + 1.5, { size: 8.5, italic: true, color: '#b09a8c' }); ty += 14; }
+  // points waiting to be spent: one quiet line that can be tapped
+  H.pts = null; if (P.pts > 0 && !G.inFight && !G.busy) { const s = P.pts + (P.pts > 1 ? ' training points' : ' training point'), age = H.ptN === P.pts ? now - H.ptT : (H.ptN = P.pts, H.ptT = now, 0), glow = age < 6 ? .5 + .5 * Math.sin(now * 5) : 0; ctx.font = font(10); const w = ctx.measureText(s).width; ty += 3; inkStroke('stroke', 2, ty - 2, w + 62, 19, age < 6 ? '#7c2216' : '#2a1512', .9); ptsSeal(18, ty + 7, 6, now); ctx.globalAlpha *= .86 + .14 * glow; text(s, 29, ty + 1.6, { size: 10, color: '#f7dfa8' }); H.pts = [0, ty - 7, w + 54, 30]; ty += 20; } else if (!P.pts) H.ptN = 0;
   H.bot = ty; ctx.restore();
   // right side: money, and what T holds
-  if (Input.touch) touchGlyph(); if (H.gold !== G.gold) { H.gold = G.gold; H.gt = now; } const mr = Input.touch ? 46 : 0, ga = now - H.gt < 4 || !calm || H.idle < 3 ? 1 : .42; ctx.save(); ctx.globalAlpha = Math.max(H.a, ga * (now - H.gt < 4 ? 1 : 0)); const rx = VW - 12 - mr;
+  if (Input.touch) { touchGlyph(); touchPts(); } if (H.gold !== G.gold) { H.gold = G.gold; H.gt = now; } const mr = Input.touch ? 46 : 0, ga = now - H.gt < 4 || !calm || H.idle < 3 ? 1 : .42; ctx.save(); ctx.globalAlpha = Math.max(H.a, ga * (now - H.gt < 4 ? 1 : 0)); const rx = VW - 12 - mr;
   const tl = isActiveItem(P.active) ? (TOOLS[P.active] || ITEMS[P.active]) : null, sk = P.active && !tl ? SKILLS[P.active] : null, can = tl ? count(P.active) > 0 : sk ? P.ki >= sk.ki : false, s = 30;
   if (tl || sk) { ctx.save(); ctx.globalAlpha *= can ? 1 : .55; if (tl) ctx.drawImage(itemIcon(P.active), rx - s, 6, s, s); else techSeal(P.active, rx - s / 2, 21, s, true); ctx.restore(); text(tl ? '×' + count(P.active) : sk.ki + ' Ki', rx - s / 2, 35, { size: 9, bold: true, align: 'center', color: tl ? GOLDT : KIC }); if (!onTouch()) uiBadge(kn('tech'), rx - s - 1.5, 4.5, '#7a241c'); }
   else { inkImg('tile', rx - s, 6, s, s, null, .25); text(kb('tech'), rx - s / 2, onTouch() ? 13 : 14, { size: onTouch() ? 13 : 11, bold: !onTouch(), fam: onTouch() ? 'b' : 't', align: 'center', color: '#a89a7c' }); }

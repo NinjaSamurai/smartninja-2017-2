@@ -262,4 +262,20 @@ out('bale', g, False)
 g = G(233)     # half a billet of firewood, standing. The split face looks towards -z, the bark towards +z
 g.grid(lambda u, v: np.stack([np.cos(u * math.pi) * .088, v * .30, np.sin(u * math.pi) * .088], -1), 12, 3, 'cedar', flip=True, tint=(.46, .32, .22))
 g.quad((.088, 0, 0), (-.088, 0, 0), (-.088, .30, 0), (.088, .30, 0), 'cedar', tint=(1.7, 1.35, .90)); g.grid(lambda u, v: np.stack([np.cos(u * math.pi) * .088 * v, np.full_like(u, .30), np.sin(u * math.pi) * .088 * v], -1), 12, 2, 'flat', flip=False, tint=(.60, .44, .25), rough=.9); out('half', g, False)
+g = G(240)     # what the fire left of the shrine room: a stone pit under a scorched lintel, the rope still on it
+CH = np.array((.085, .066, .058))
+for x, z, r_ in [(-.62 + .31 * i, -.46, .17) for i in range(5)] + [(-.62 + .31 * i, .46, .17) for i in range(5)] + [(m * .66, -.23 + .23 * i, .16) for m in (-1, 1) for i in range(3)]: g.stone((x + g.r.normal(0, .015), .075, z + g.r.normal(0, .015)), r_ * g.r.uniform(.92, 1.08), np.array((1.12, 1.08, 1.0)) * g.r.uniform(.85, 1.1), 'rock', .62, 11, 7)
+g.quad((-.54, .035, .36), (.54, .035, .36), (.54, .035, -.36), (-.54, .035, -.36), 'flat', sub=.3, tint=(.012, .010, .010), rough=1.)
+g.box((.10, .065, -.02), (.46, .07, .30), 'linen', .03, tint=(.34, .27, .15), ry=.18); [g.beam((.10 + .16 * k - .03, .104, -.17 + .02 * k), (.10 + .16 * k + .03, .104, .15 + .02 * k), .022, .010, 'linen', tint=(.62, .54, .36), ch=.002) for k in (-1, 1)]      # oiled cloth, tied twice
+g.beam((-.60, .15, .30), (-.02, .23, .42), .34, .045, 'cedar', tint=CH * 1.5, ch=.006)     # the lid, pushed aside
+for m, h in ((-1, 1.52), (1, 1.46)):
+    g.cyl((m * .82, 0, -.52), (m * .80, h, -.52), .068, .056, 9, 'cedar', tint=CH * (1.2 if m < 0 else 1.0), seg=3); g.stone((m * .82, .03, -.52), .15, (1.0, .98, .92), 'rock', .5, 9, 5)
+g.beam((-1.02, 1.42, -.52), (1.02, 1.37, -.52), .13, .10, 'cedar', tint=CH * 1.25, ch=.014); g.beam((-1.10, 1.555, -.52), (.55, 1.515, -.52), .19, .075, 'cedar', tint=CH, ch=.014)
+rp = [np.array((-.76 + 1.52 * t, 1.33 - .19 * math.sin(math.pi * t), -.43)) for t in np.linspace(0, 1, 15)]
+for i, (a, b) in enumerate(zip(rp[:-1], rp[1:])): r_ = .020 + .026 * math.sin(math.pi * (i + .5) / 14); g.cyl(tuple(a), tuple(b), r_, r_, 8, 'thatch', caps=False, tint=np.array((1.35, 1.12, .70)) * (.55 if i > 10 else 1.) * (1 + .12 * (i % 2)))
+for i in (3, 7, 11):      # paper that did not burn, and one that nearly did
+    x, y, z = rp[i]; c = (1.35, 1.32, 1.22) if i != 11 else (.62, .50, .36); L = 3 if i != 11 else 2
+    for k in range(L): g.box((x + (.030 if k % 2 else -.030), y - .075 - k * .088, z + .03 + .004 * k), (.082, .098, .004), 'linen', .001, tint=np.array(c) * (1 - .05 * k), rough=.95)
+[g.stone((g.r.normal(0, .8), .02, g.r.uniform(.5, .85)), g.r.uniform(.03, .07), np.array((.11, .10, .10)) * g.r.uniform(.7, 1.3), 'flat', .8, 6, 4) for _ in range(22)]
+g.lathe([(.05, 0), (.062, .02), (.06, .055), (.05, .055), (.045, .02), (0, .018)], (-.30, .19, .40), 14, 'flat', tint=(.55, .56, .52), rough=.35); out('altar', g)
 pk.write(f'{O}/props.kgp'); print('\n', os.path.getsize(f'{O}/props.kgp') // 1024, 'KB')

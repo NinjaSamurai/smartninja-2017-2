@@ -22,6 +22,8 @@ const DRAW = {
   bench(S, q, X, y, Z) { S.pr.add('bench', X, y, Z, { ry: .05 }); },
   slip(S, q, X, y, Z, r) { S.pr.add('slip', X, y + (q.h || 0), Z, { ry: .5 + r }); DRAW.glint(S, q, X, y + (q.h || 0), Z, r); },
   offer(S, q, X, y, Z) { S.pr.add('offer', X, y, Z, { ry: PI }); },
+  // what is left of the shrine room: a stone pit under a scorched lintel with a rope on it, and thin white smoke that stands up straight
+  altar(S, q, X, y, Z, r, dt) { S.pr.add('altar', X, y, Z); if (!q.lit || !q.lit()) return; S.ps.rate('al' + r, 3.2 * S.e.Q.parts, dt, () => S.ps.add({ k: 'smoke', x: X + R0(-.12, .12), y: y + .35, z: Z - .1, vx: 0, vy: R0(.8, 1.15), vz: 0, wd: .35, w: R0(.12, .22), gr: 2.4, c: [.92, .92, .90], a: .34, life: R0(3.2, 5), rot: R0(0, 6), rv: R0(-.3, .3), fi: .4 })); S.glow(X, y + .5, Z + .1, 1.5, [1.35, 1.0, .55], .30 + .08 * sin(S.time * 1.7)); DRAW.glint(S, q, X - .22, y + .2, Z + .22, r); DRAW.glint(S, q, X + .25, y + .25, Z + .1, r + .7); S.LL.push({ id: 'al' + r, x: X, y: y + 1.1, z: Z + .5, r: 5.5, c: [3.2, 2.3, 1.2], f: .05, pri: -3 }); },
   shrine(S, q, X, y, Z) { S.pr.add('shrine', X, y, Z, { ry: PI }); },
   jizo(S, q, X, y, Z) { S.pr.add('jizo', X, y, Z); },
   camstone(S, q, X, y, Z) { S.pr.add('camstone', X, y, Z, { ry: .3 }); },

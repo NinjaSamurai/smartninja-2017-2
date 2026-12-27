@@ -280,13 +280,17 @@ class Dress:
         wall(X + .05, Z + .05, min(w * .62, 3.4), r.uniform(1.25, 1.75), 'x', sd); wall(X + .05, Z + .15, min(d * .8, 1.7), r.uniform(1.0, 1.4), 'z', sd + 1)
         bigpost(X + .05, Z + .05, r.uniform(2.0, 2.6), (.02, -.03)); bigpost(X + w - .1, Z + .1, r.uniform(1.3, 2.3), (.10, .02)); bigpost(X + w - .15, Z + d - .1, r.uniform(.4, .9), (-.1, .05)); big and bigpost(X + w * .5, Z + .1, 1.9, (-.05, .04))
         # the roof: slabs of thatch, the frame that carried them lying across
-        slump(X + w * .56, Z + d * .58, w * .84, d * .98, .52 if not big else .62, r.uniform(-.08, .08), sd + 2); slump(X + w * .30, Z + d * .86, w * .42, d * .55, .34, r.uniform(-.4, .4), sd + 3)
+        home = s.id == 'village' and big and x1 - x0 == 6; hx, hz = 15.5 * T, 5.72 * T      # the family's: the roof came down round the shrine room and left its south side open
+        if home: slump(X + w * .22, Z + d * .56, w * .50, d * 1.0, .60, .10, sd + 2); slump(X + w * .87, Z + d * .52, w * .38, d * 1.02, .56, -.12, sd + 3); slump(X + w * .55, Z + d * .20, w * .62, d * .46, .46, .03, sd + 4)
+        else: slump(X + w * .56, Z + d * .58, w * .84, d * .98, .52 if not big else .62, r.uniform(-.08, .08), sd + 2); slump(X + w * .30, Z + d * .86, w * .42, d * .55, .34, r.uniform(-.4, .4), sd + 3)
         for i in range(3 + int(w / 1.3)):
-            t = (i + .5) / (3 + int(w / 1.3)); cx_, cz_ = X + w * (.12 + .80 * t), Z + d * r.uniform(.35, .72); an = (.9 if i % 2 else -.75) + r.normal(0, .22); l = r.uniform(1.5, 2.5); dx, dz = math.sin(an) * l / 2, math.cos(an) * l / 2; ya, yb = r.uniform(.05, .20), r.uniform(.72, 1.25); (i % 2) and (ya, yb); log((cx_ - dx, yb, cz_ - dz), (cx_ + dx, ya, cz_ + dz), r.uniform(.10, .15), r.uniform(.8, 1.3))
-        a, b = N((X + w * .06, .50, Z + d * .60)), N((X + w * .98, .98, Z + d * .42)); log(a, b, .20)
+            t = (i + .5) / (3 + int(w / 1.3)); cx_, cz_ = X + w * (.12 + .80 * t), Z + d * r.uniform(.35, .72); an = (.9 if i % 2 else -.75) + r.normal(0, .22); l = r.uniform(1.5, 2.5); dx, dz = math.sin(an) * l / 2, math.cos(an) * l / 2; ya, yb = r.uniform(.05, .20), r.uniform(.72, 1.25); 
+            if home and abs(cx_ - hx) < 1.9: cz_ = Z + .9; dx, dz = dx * 1.2, dz * .35
+            log((cx_ - dx, yb, cz_ - dz), (cx_ + dx, ya, cz_ + dz), r.uniform(.10, .15), r.uniform(.8, 1.3))
+        a, b = N((X + w * .06, .50, Z + d * .60)), N((X + w * .98, .98, Z + d * .42)); b = N((X + w * .80, .92, Z + .75)) if home else b; a = N((X + w * .06, .50, Z + 1.5)) if home else a; log(a, b, .20)
         for m in (0, 1): c = N((X + w * (.30 + .42 * m), 0, Z + d * .5)); top_ = c + (.10 + .1 * m, 1.95 - .5 * m, -.05); log(c + (-.05, .1, .95), top_ + (0, .10, -.12), .12); log(c + (.12, .1, -.80), top_ + (0, .02, .10), .11)      # a pair of rafters that never let go of each other
         for i in range(int(w * d / 3)):
-            x, z = X + r.uniform(-.7, w + .7), Z + r.uniform(-.5, d + .7); a = r.rand() * 3.14; l = r.uniform(.4, 1.1); log((x - math.cos(a) * l / 2, .05, z - math.sin(a) * l / 2), (x + math.cos(a) * l / 2, .07, z + math.sin(a) * l / 2), r.uniform(.05, .09), r.uniform(.8, 1.5))
+            x, z = X + r.uniform(-.7, w + .7), Z + r.uniform(-.5, d + .7); x += 2.2 * np.sign(x - hx) if home and abs(x - hx) < 1.3 and abs(z - hz) < 1.2 else 0; a = r.rand() * 3.14; l = r.uniform(.4, 1.1); log((x - math.cos(a) * l / 2, .05, z - math.sin(a) * l / 2), (x + math.cos(a) * l / 2, .07, z + math.sin(a) * l / 2), r.uniform(.05, .09), r.uniform(.8, 1.5))
         # and one thing the fire walked around
         k_ = (x0 + y0) % 4; ox, oz = X + w - .35, Z + d + .10
         if k_ == 0: g.lathe([(.20, 0), (.27, .05), (.24, .18), (.21, .30), (.27, .46), (.29, .50), (.24, .50), (.16, .34), (0, .30)], (ox, 0, oz), 18, 'cedar', tint=(1.25, 1.05, .85)); g.beam((ox - .05, .48, oz), (ox + .30, .74, oz - .22), .05, None, 'cedar', tint=(1.2, 1.0, .8)); g.beam((ox + .22, .55, oz - .34), (ox + .38, .93, oz - .10), .10, None, 'cedar', tint=(1.2, 1.0, .8))      # rice mortar and mallet

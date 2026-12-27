@@ -208,14 +208,41 @@ function worldTile(tx, ty) {
   const id = G.mapId; for (const k in G.map.chests || {}) { const f = 'cs_' + id + '_' + k.replace(',', '_'); if (F(f)) continue; const [x, y] = k.split(',').map(Number); if (Math.hypot(x - tx, y - ty) < 7) setF(f); }
   if (typeof placeTile === 'function') placeTile(id, tx, ty);
 }
+/* when the way forward has not been found for a while, Ren remembers what was said, and the wind helps without being asked */
+const Nudge = { o: '', t: 0, n: 0, s: null, st: 0 };
+const NUDGES = [
+  [() => !F('looters'), 'village', 'Voices. Up the path, between the burned houses.'],
+  [() => !F('gonbei'), 'village', 'Somebody coughed. East, past the well, where the old storehouse still stands.'],
+  [() => !F('blade'), 'village', 'Our own house. The widest ruin, straight up from the gate. The shrine room was in the middle, where the smoke is thin and white.'],
+  [() => F('blade') && !F('kuroJoined'), 'village', 'Gonbei said Kuro is under the storehouse. East, by the pond.'],
+];
+const WAYN = (dx, dy) => { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)); return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(a + 8) % 8]; };
+function nudgeText() {
+  for (const [c, m, t] of NUDGES) if (m === G.mapId && c()) return [t, m === 'village' && !F('kuroJoined') ? 38 : 60];
+  if (!(SKY_MAPS[G.mapId] || G.mapId === 'grove')) return null; const q = leadPoint(); if (!q) return null; const dx = q[0] - G.pl.x, dy = q[1] - G.pl.y; if (Math.hypot(dx, dy) < 60) return null;
+  return [objective().split(/(?<=\.) /)[0] + ' The wind goes ' + WAYN(dx, dy) + '.', 170];
+}
+function nudgeTick(dt) {
+  const N = Nudge, o = objective() + G.mapId; if (N.s && (N.st += dt) > 9) N.s = null; if (N.o !== o) { N.o = o; N.t = 0; N.n = 0; N.s = null; } if (G.busy || G.inFight || UI.stack.length || OPT.wind === 2 || G.ents.some(e => !e.dead && inCombat(e))) return; N.t += dt;
+  const q = N.t > 30 ? nudgeText() : null; if (!q || N.t < q[1] * (N.n ? 1.6 : 1)) return; N.t = 0; N.n++; N.s = q[0]; N.st = 0; Lead.cd = 0; Lead.t = 3; const l = leadPoint(); if (l) { const dx = l[0] - G.pl.x, dy = l[1] - G.pl.y, d = Math.hypot(dx, dy); if (d > 20) { Lead.d = [dx / d, dy / d]; Lead.on = 5; Lead.cd = 11; if (typeof Amb !== 'undefined' && Amb.gust) Amb.gust(); } }
+}
+/* the remembered line: small, at the bottom, in the way of nothing */
+function drawNudge() { const N = Nudge; if (!N.s || G.busy || UI.stack.length || G.inFight) return; const a = clamp(Math.min(N.st * 1.6, (9 - N.st) * 1.4), 0, 1), L = wrap(N.s, 250, 11.5, false, true), y0 = VH - 22 - L.length * 15, w = Math.max(...L.map(l => (ctx.font = font(11.5, 0, 1), ctx.measureText(l).width))); ctx.save(); ctx.globalAlpha = a; inkStroke('stroke', VW / 2 - w / 2 - 30, y0 - 9, w + 86, L.length * 15 + 18, INK, .74, .2 + N.st * 1.4); L.forEach((l, i) => text(l, VW / 2, y0 + i * 15, { size: 11.5, italic: true, align: 'center', color: '#c8d6f4' })); ctx.restore(); }
+/* a small light over what the story needs, seen from a distance, gone when the hand is on it */
+function drawKeys() {
+  if (G.busy || G.inFight || UI.stack.length || typeof R3 === 'undefined' || !R3.toScreen) return; const p = G.pl;
+  for (const e of G.map.events || []) { if (!e.key || (e.cond && !e.cond()) || e.label === 'Look') continue; const x = (e.mx != null ? e.mx : e.x + (e.w || 1) / 2) * 16, y = (e.my != null ? e.my : e.y + .6) * 16, d = Math.hypot(x - p.x, y - p.y); if (d > 210 || d < 60 && interactTarget()) continue; const [sx, sy] = R3.toScreen(x, y, 1.75 + Math.sin(G.time * 2.2) * .07), a = clamp((210 - d) / 50, 0, 1); ctx.save(); ctx.globalAlpha = a; inkImg('wash', sx - 15, sy - 15, 30, 30, INK, .8); inkImg('enso', sx - 11, sy - 11, 22, 22, VERM2, .95); text('探', sx, sy - 7.6, { size: 11, fam: 'b', align: 'center', color: '#fff0d2' }); ctx.restore(); }
+}
 /* stand still, and something in the wood knows */
 const Lead = { t: 0, on: 0, cd: 0, d: null, kd: null };
 function worldTick(dt) {
   const p = G.pl, L = Lead; L.cd = Math.max(0, L.cd - dt); const still = !G.busy && !G.inFight && p.state === 'normal' && Math.hypot(p.vx, p.vy) < 3 && !UI.stack.length && !G.ents.some(e => !e.dead && inCombat(e)); L.t = still ? L.t + dt : 0;
+  if (G.flags.trainAsk && P.pts > 0 && !G.busy && !G.inFight && !UI.stack.length && !G.ents.some(e => !e.dead && inCombat(e))) { delete G.flags.trainAsk; run(async () => { const c = await ask(null, 'You have learned something from this. Training points are spent by hand, in the satchel, under Training.', ['Spend them now', 'Later']); if (c === 0) await openMenu('train'); }); }
   if (L.on > 0) { L.on -= dt; if (L.on <= 0) L.d = null; }
   if (still && L.t > 2.6 && L.cd <= 0 && OPT.wind !== 2) {
     L.cd = 11; const q = SKY_MAPS[G.mapId] || G.mapId === 'grove' ? leadPoint() : null; if (q) { const dx = q[0] - p.x, dy = q[1] - p.y, l = Math.hypot(dx, dy); if (l > 20) { L.d = [dx / l, dy / l]; L.on = 5; if (typeof Amb !== 'undefined' && Amb.gust) Amb.gust(); if (!F('windSaid') && F('blade')) { setF('windSaid'); run(() => think("Father used to say: when you don't know, stop. Something in the wood always does.")); } } }
     const k = (G.party || []).find(c => c.kind === 'kuro' && !c.down), s = k && !G.digFound ? nearSecret(400) : null; if (s && Math.hypot(s[0] - p.x, s[1] - p.y) > 40) { const dx = s[0] - p.x, dy = s[1] - p.y, l = Math.hypot(dx, dy); L.kd = { x: p.x + dx / l * Math.min(62, l), y: p.y + dy / l * Math.min(62, l), t: 4.2, dx, dy }; Snd.sfx('sniff', { x: k.x, y: k.y }); }
   }
+  nudgeTick(dt);
   if (L.kd && ((L.kd.t -= dt) <= 0 || !still)) L.kd = null; if (typeof placeTick === 'function') placeTick(dt);
 }

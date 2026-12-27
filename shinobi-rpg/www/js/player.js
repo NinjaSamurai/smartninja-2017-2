@@ -270,6 +270,8 @@ function interactAt(p, [dx, dy]) {
   if (ch === 'C' && chest) return R('Open', .75, () => run(() => openChest(tx, ty, chest)));
   if (ch === 'j') return R('Pray', 1.05, () => run(shrine));
   if (ch === 'L') return G.map.lit && G.map.lit[tx + ',' + ty] ? null : R('Light', 1.2, () => lanternTouch(tx, ty));
+  // nobody should have to stand on the one right tile: a thing within a step of the hand counts too
+  { let b = null, bd = 25; for (const e of G.map.events) { if (e.type !== 'touch' || (e.cond && !e.cond())) continue; const cx = clamp(qx, e.x * 16 + 4, (e.x + (e.w || 1)) * 16 - 4), cy = clamp(qy, e.y * 16 + 4, (e.y + (e.h || 1)) * 16 - 4), ex = cx - p.x, ey = cy - p.y + 4, l = Math.hypot(ex, ey) || 1; if ((ex * dx + ey * dy) / l < .25) continue; const d = Math.hypot(cx - qx, cy - qy); if (d < bd) { bd = d; b = [e, cx, cy]; } } if (b) return { label: b[0].label || 'Examine', x: b[0].mx != null ? b[0].mx * 16 : b[1], y: b[0].my != null ? b[0].my * 16 : b[2] + 2, h: 1, go: () => run(b[0].run) }; }
   if (ch === 't' && papersHeld().length) return R('Fire', 1.3, () => run(burnPapers));
   if (G.map.touchTiles && G.map.touchTiles[ch]) return R('Examine', 1.1, () => run(G.map.touchTiles[ch]));
   if (GENERIC_LOOK[ch]) return R('Look', 1.1, () => run(() => say(GENERIC_LOOK[ch])));
