@@ -45,7 +45,7 @@ vec3 place(vec3 p,out vec3 nrm,vec3 n,float sway){ float c=cos(aI0.w),s=sin(aI0.
 // the see-through disc is judged once per leaf card, so that no card is ever cut along an arc
 const LEAFU = 'uniform vec4 uHero,uHeroS; uniform vec2 uRes;\n', LEAFK = `uniform float uNear;
 float leafK(vec3 p,vec4 cp){ float dc=distance(uCam,p), dh=distance(uCam,uHero.xyz), k=0.; if(uNear>0.) k=smoothstep(uNear+min(1.8,uNear*.6),uNear,dc); if(uHeroS.w!=0.&&cp.w>0.){ vec2 q=(cp.xy/cp.w*.5+.5-uHeroS.xy)*vec2(uRes.x/uRes.y,1.);
-  if(uHeroS.w<0.){ if(dc<dh-.7) k=max(k,smoothstep(1.,.55,length(q*vec2(1.25,.8))/uHeroS.z)); } else if(dc<dh-.9&&p.y>uHero.y+1.15){ q.y*=q.y<0.?1.7:.85; k=max(k,smoothstep(1.,.5,length(q)/uHeroS.z)*uHeroS.w*smoothstep(1.15,1.6,p.y-uHero.y)); } } return k; }
+  if(uHeroS.w<0.){ vec3 hd=uHero.xyz+vec3(0.,uHero.w,0.); dh=distance(uCam,hd); if(dc<dh+.3) k=max(k,smoothstep(1.,.55,length(q*vec2(1.25,.8))/uHeroS.z)); k=max(k,smoothstep(1.1,.6,distance(p,hd))); } else if(dc<dh-.9&&p.y>uHero.y+1.15){ q.y*=q.y<0.?1.7:.85; k=max(k,smoothstep(1.,.5,length(q)/uHeroS.z)*uHeroS.w*smoothstep(1.15,1.6,p.y-uHero.y)); } } return k; }
 `;
 const leafV = INST + LEAFK + `in vec3 position; in vec3 normal; in vec2 uv; in vec4 color; out vec3 vP; out vec3 vN; out vec2 vU; out vec3 vC; out float vH; flat out float vF; flat out float vK;
 #ifndef DEPTH
@@ -57,7 +57,9 @@ void main(){ vec3 n; vec3 p=place(position,n,normal,color.g*aI1.x); vF=aF; vP=p;
 #endif
 }`;
 const leafF = `uniform sampler2D uFol,uFoln; uniform vec4 uSeason; uniform float uSpr; uniform vec3 uTintA,uTintB; uniform float uTrans; in vec3 vP; in vec3 vN; in vec2 vU; in vec3 vC; in float vH; flat in float vF; flat in float vK; in vec4 vG; in vec4 vL;
-void main(){ vec2 px=vU*vec2(textureSize(uFol,0)); if(vF>0.||vK>0.){ /* the crown thins out evenly, leaf by leaf, never bough by bough */ float h=fract(sin(dot(floor(px/11.),vec2(12.9898,78.233))+vH*17.)*43758.5453); if(h<max(vF,vK*1.05)*1.02) discard; } vec4 t=texture(uFol,vU); vec2 dx=dFdx(px),dy=dFdy(px); float ml=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=t.a*(1.+ml*.28); a=(a-.45)/max(fwidth(a),1e-4)+.5; if(a<.12) discard;
+// in a dialogue the leaves between the lens and the face give way one by one, however large the card they hang on
+float faceK(){ if(uHeroS.w>=0.) return 0.; vec3 h=uHero.xyz+vec3(0.,uHero.w,0.)-uCam, p=vP-uCam; float t=clamp(dot(p,h)/dot(h,h),0.,1.05); return smoothstep(.95,.5,length((p-h*t)*vec3(1.,.8,1.))); }
+void main(){ vec2 px=vU*vec2(textureSize(uFol,0)); float kk=max(vK,faceK()); if(vF>0.||kk>0.){ /* the crown thins out evenly, leaf by leaf, never bough by bough */ float h=fract(sin(dot(floor(px/11.),vec2(12.9898,78.233))+vH*17.)*43758.5453); if(h<max(vF,kk*1.05)*1.02) discard; } vec4 t=texture(uFol,vU); vec2 dx=dFdx(px),dy=dFdy(px); float ml=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=t.a*(1.+ml*.28); a=(a-.45)/max(fwidth(a),1e-4)+.5; if(a<.12) discard;
   vec4 nt=texture(uFoln,vU); vec3 N=normalize(vN); vec3 n=nmap(N,vP,vU,(nt.rg*2.-1.)*.8); vec3 v=normalize(uCam-vP); 
   vec3 alb=t.rgb*t.rgb*mix(uTintA,uTintB,vC.y); if(uSpr*uSeason.w>.5) alb=mix(alb,vec3(.50,1.,.22)*dot(alb,vec3(.4,.5,.1))*1.15,smoothstep(-.01,.03,alb.r-alb.g)); /* no autumn leaves in the spring epilogue */ Surf s=surf(); s.alb=alb; s.n=n; s.gn=N; s.rough=.62; s.spec=.55; s.ao=vC.r*mix(.55,1.,nt.b); s.sss=uTrans; s.sssc=vec3(1.05,1.0,.55); vec3 c=sunlit(s,v,vL.a)+alb*vL.rgb*mix(1.,s.ao,.5); oCol=vec4(c*vG.a+vG.rgb,clamp(a,0.,1.)); }`;
 const leafDF = `uniform sampler2D uFol; in vec2 vU; void main(){ if(texture(uFol,vU).a<.42) discard; oCol=vec4(1.); }`;
