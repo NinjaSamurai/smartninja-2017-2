@@ -205,6 +205,10 @@ class Kit2(Kit):
         ax = abs(s.B.j('upperarm_l')[0]); hx = abs(s.B.j('hand_l')[0])
         for p in s.parts:
             if p.name == name: x = (np.abs(np.asarray(p.V)[:, 0]) - ax) / (hx - ax); m = (x > .03) & (x < to); p.F = [f for f in p.F if not all(m[i] for i in f)]
+    def intohakama(s):
+        """the jacket is tucked into the hakama: what lies below the sash cannot be seen and must not come through"""
+        for p in s.parts:
+            if p.name == 'jacket': V = np.asarray(p.V); m = (V[:, 1] < s.yW - .028) & (np.abs(V[:, 0]) < abs(s.B.j('upperarm_l')[0]) + .06); p.F = [f for f in p.F if not any(m[i] for i in f)]
     def throat(s, slot, mat='linen', off=.007):
         """a cloth closed up to the jaw, under the armour"""
         P = s.B.V; k = np.minimum.reduce([s.yN + .055 - P[:, 1], P[:, 1] - (s.yC - .06), .13 - np.abs(P[:, 0])]); k = np.where(s.wHead + (s.tArm * (s.arm > .4) > .02) < .85, k, -1)
@@ -265,9 +269,9 @@ class Kit2(Kit):
         s.clumps(slot, R, 'bangs', split=3)
     def pouch(s, slot, th=-.9, y=None, size=.045):
         y = y or s.yW - .035; ob = s.outer_bvh(); d = V3(math.sin(th), 0, math.cos(th)); c = V3(0, y, s.B.j('spine_01')[2]); r = s.rad(c, d, ob, .3); p = c + d * (r + size * .42); V, F = lathe([(0, -size), (size * .75, -size * .85), (size, -size * .2), (size * .9, size * .5), (size * .55, size * .8), (0, size * .85)], 12, sx=1, sz=.62); a = th; V = np.c_[V[:, 0] * math.cos(a) + V[:, 2] * math.sin(a), V[:, 1], -V[:, 0] * math.sin(a) + V[:, 2] * math.cos(a)] + p; s.add(V, F, 'leather', slot, 'pelvis', name='pouch')
-    def apron(s, slot, y0=.30, length=.42, w=.30, bib=False):
+    def apron(s, slot, y0=.30, length=.42, w=.30, bib=False, mat='linen'):
         ob = s.outer_bvh(); top = s.yW + (.27 if bib else .02); V = []; nu, nv = 13, 16
         for j in range(nv):
             y = lerp(top, s.yW - length, j / (nv - 1))
             for i in range(nu): a = lerp(-1, 1, i / (nu - 1)) * (w * (.55 if y > s.yW + .05 else 1.0)) / .30; d = V3(math.sin(a), 0, math.cos(a)); r = s.rad(V3(0, max(y, s.yW - .12), s.B.j('pelvis')[2]), d, ob, .34); V.append(V3(0, y, s.B.j('pelvis')[2]) + d * (r + .012 + .02 * smoothstep(s.yW, s.yW - length, y) * 0 + .03 * j / nv))
-        F = [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu - 1)]; V = laplace(np.array(V), edges(F), 5); W = s.skirtW(V, F, None, 20); up_ = V[:, 1] > s.yW; W[up_] = s.bodyW(V[up_]); W = laplace(W, edges(F), 8); s.add(V, F, 'leather', slot, W=W, two=True, name='apron', sway=np.repeat(np.linspace(0, 1, nv) ** 2, nu) * .4)
+        F = [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu - 1)]; V = laplace(np.array(V), edges(F), 5); W = s.skirtW(V, F, None, 20); up_ = V[:, 1] > s.yW; W[up_] = s.bodyW(V[up_]); W = laplace(W, edges(F), 8); s.add(V, F, mat, slot, W=W, two=True, name='apron', sway=np.repeat(np.linspace(0, 1, nv) ** 2, nu) * .4)

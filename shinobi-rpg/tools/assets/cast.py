@@ -24,9 +24,9 @@ def sota(c):
 def gonbei(c):
     c.skin(forearm=True); c.brows(7, .0078, -.1, thick=1.3); c.pants(1, .05, .60); c.jacket(2, collar=3, sleeve=.62, loose=.045, hem=.24); c.belt(4, h=.06, knot='front'); c.wraps(5, .50); c.tabi(6, 9, straps=10); c.hair(7, .009, front=.92, temple=.76); c.topknot(7, 8); c.beard(7, .115, 34, .0072); c.band(5, .70, .040, off=.012); c.pouch(10, .9)
 def man(c):
-    c.skin(forearm=True); c.brows(7); c.pants(1, .05, .72, thigh=.024); c.jacket(2, collar=3, sleeve=.70, loose=.05, hem=.26, cuffpin=False, wide=.03); c.belt(4, h=.055, knot='back'); feet(c); c.hair(7, .009, shave=True); c.topknot(7, 8); c.locks(7, n=24, h=1) if False else None
+    c.skin(forearm=True); c.brows(7); c.pants(1, .05, .72, thigh=.024); c.jacket(2, collar=3, sleeve=.70, loose=.05, hem=.26, cuffpin=False, wide=.03); c.belt(4, h=.055, knot='front'); feet(c); c.hair(7, .009, shave=True); c.topknot(7, 8); c.locks(7, n=24, h=1) if False else None
 def merchant(c):
-    c.skin(); c.brows(7); c.jacket(2, collar=3, sleeve=.88, loose=.045, cuffpin=False, wide=.05, hem=.032, skirt=.004); c.robe(2, .92); c.belt(4, h=.07, th=.014, knot='back'); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.coat(15, .62, .42, .085, .034, 'linen', trim=3, wide=.085, sl_loose=.07); c.tuck('jacket', .50); c.pouch(13, .8, size=.05)
+    c.skin(); c.brows(7); c.jacket(2, collar=3, sleeve=.88, loose=.045, cuffpin=False, wide=.05, hem=.032, skirt=.004); c.robe(2, .92); c.belt(4, h=.07, th=.014, knot='back'); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.apron(15, length=.52, w=.23); c.pouch(13, .85, size=.05)
 def woman(c):
     c.skin(); c.brows(7, .0042, .08, .615); c.jacket(2, collar=3, sleeve=.84, loose=.055, cuffpin=False, wide=.075, hem=.032, skirt=.004, open_=.045, vdepth=.15); c.robe(2, .97, .02); c.belt(4, h=.064, th=.014, mat='silk', knot='front'); c.tabi(6, 9, straps=8); c.hair(7, .012, front=.86, tie=(math.pi, .33), groove=.0030); c.sagegami(7, 13); c.locks(7, off=.0155, tie_h=.33, n=70, w=.0078); c.crownlocks(7); c.clumps(7, [(c.onscalp(q * 1.05, .74, .006), [(q * .010, -.014, .012), (q * .013, -.045, .010), (q * .013, -.062, .010)], .0078) for q in (-1, 1)], 'side')
 def low_hair(c, gap=1.05, l=.062): c.hair(7, .012, front=.86, tie=(math.pi, .33), groove=.0030); c.sagegami(7, 13); c.locks(7, off=.0155, tie_h=.33, n=70, w=.0078); c.crownlocks(7); c.clumps(7, [(c.onscalp(q * gap, .74, .006), [(q * .010, -.014, .012), (q * .013, -.045 * l / .062, .010), (q * .013, -l, .010)], .0078) for q in (-1, 1)], 'side')
@@ -37,13 +37,13 @@ def mother(c):      # on the road with a covered basket: a cloth over the hair, 
 def innkeep(c):      # rounder and older than the others, sleeves tied back, an apron, a cloth round the head
     c.skin(forearm=True); c.brows(7, .0046, .0, .615); c.jacket(2, collar=3, sleeve=.70, loose=.055, cuffpin=False, wide=.055, hem=.032, skirt=.004, open_=.045, vdepth=.14); c.robe(2, .96, .02); c.belt(4, h=.060, th=.014, mat='linen', knot='front'); c.apron(15, length=.44, w=.22); c.tabi(6, 9, straps=8); low_hair(c); c.band(8, .72, .052, off=.016)
 def miko(c):      # white kosode, red hakama, the hair down the back
-    c.skin(); c.brows(7, .0044, .06, .615); c.hakama(1, .085, .955); c.jacket(2, collar=3, sleeve=.92, loose=.055, cuffpin=False, wide=.085, hem=.030, skirt=.002, open_=.045, vdepth=.14); c.belt(4, h=.05, th=.012, knot='front'); c.tabi(6, 9, straps=8); low_hair(c)
+    c.skin(); c.brows(7, .0044, .06, .615); c.hakama(1, .085, .955); c.jacket(2, collar=3, sleeve=.88, loose=.055, cuffpin=False, wide=.075, hem=.030, skirt=.002, open_=.045, vdepth=.14); c.belt(4, h=.05, th=.012, knot='front'); c.intohakama(); c.tabi(6, 9, straps=8); low_hair(c)
 def youth(c):      # sixteen, in somebody else's armour
     c.skin(); c.brows(7, .0050, .0); c.pants(1, .062); c.jacket(2, collar=3, sleeve=.88, loose=.060); c.belt(4, h=.05); c.cuirass(11, None, lames=5, off=.024); c.kusazuri(11, 12, 5, .20, 3, .08); c.wraps(5, .52, .95, off=.009); c.wraps(5, .74, .97, 'arm', turns=4, off=.010); c.tabi(6, 9, straps=10); c.hair(7, .010); c.shorthair(7, 40, .050, .011, 6, .8); c.bangs(7, 5, .055, 9, .0075, .8); c.jingasa(11, 13)
 def hoshi(c):      # a biwa priest: shaved, blind, a black robe gone brown at the folds
     c.skin(); c.brows(7, .0050, -.10); c.jacket(2, collar=3, sleeve=.94, loose=.065, cuffpin=False, wide=.13, hem=.05); c.robe(2, .92, .03); c.belt(4, h=.05, mat='cord', knot='front'); c.tabi(0, 9, straps=8); beads(c)
 def clerk(c):
-    c.skin(); c.brows(7, .0056, .06); c.hakama(1, .075, .93); c.jacket(2, collar=3, sleeve=.88, loose=.050, cuffpin=False, wide=.075, hem=.030, skirt=.002); c.belt(4, h=.045, knot='front'); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.stache(7, .0026, 9, .008, .018)
+    c.skin(); c.brows(7, .0056, .06); c.hakama(1, .075, .93); c.jacket(2, collar=3, sleeve=.88, loose=.050, cuffpin=False, wide=.075, hem=.030, skirt=.002); c.belt(4, h=.045, knot='front'); c.intohakama(); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.stache(7, .0026, 9, .008, .018)
 def oldwoman(c):
     c.skin(); c.brows(7, .0045, -.05); c.jacket(2, collar=3, sleeve=.80, loose=.05, cuffpin=False, wide=.07, hem=.08); c.robe(2, .92, .01); c.belt(4, h=.11, mat='linen', knot='front'); c.tabi(6, 9, straps=10); c.hair(7, .012); c.hood(14, .022, (.05, .80), 1.18, drape=.012, face=False); c.apron(15, length=.50, w=.22)
 def child(c):
@@ -51,9 +51,9 @@ def child(c):
 def smith(c):
     c.skin(arms=True, torso=True); c.brows(7, .0075, .15, thick=1.2); c.pants(1, .06, .80); c.belt(4, h=.09, knot='back'); feet(c, True, False); c.apron(15, length=.46, w=.24, bib=True); c.wraps(5, .74, .96, 'arm', turns=5, off=.008); c.hair(7, .009, front=.86); c.topknot(7, 8); c.band(3, .76, .036); c.beard(7, .035, 30, .0062)
 def priest(c):
-    c.skin(); c.brows(7, .006, 0); c.hakama(1, .10, .96); c.jacket(2, collar=3, sleeve=.92, loose=.07, cuffpin=False, wide=.11, hem=.030, skirt=.002, mat='silk'); c.belt(4, h=.05, knot='front'); c.tabi(6, 9, straps=3); c.hair(7, .008); c.eboshi(14); c.beard(7, .06, 14, .006, False)
+    c.skin(); c.brows(7, .006, 0); c.hakama(1, .10, .96); c.jacket(2, collar=3, sleeve=.90, loose=.055, cuffpin=False, wide=.085, hem=.030, skirt=.002, mat='linen'); c.belt(4, h=.05, knot='front'); c.intohakama(); c.tabi(6, 9, straps=3); c.hair(7, .008); c.eboshi(14); c.beard(7, .06, 14, .006, False)
 def kasaman(c):
-    c.skin(); c.brows(7); c.hakama(1, .09, .92); c.jacket(2, collar=3, sleeve=.80, loose=.06, cuffpin=False, wide=.10, hem=.10); c.belt(4, h=.07, knot='left'); feet(c, True, True); c.hair(7, .010); c.ponytail(7, 8, .70, .16, .022, n=7); c.kasa(14, .27, .13, -.10, 10); c.beard(7, .030, 22, .0055)
+    c.skin(); c.brows(7); c.hakama(1, .09, .92); c.jacket(2, collar=3, sleeve=.80, loose=.06, cuffpin=False, wide=.10, hem=.10); c.belt(4, h=.07, knot='left'); c.intohakama(); feet(c, True, True); c.hair(7, .010); c.ponytail(7, 8, .70, .16, .022, n=7); c.kasa(14, .27, .13, -.10, 10); c.beard(7, .030, 22, .0055)
 def pilgrim(c):
     c.skin(); c.brows(7); c.jacket(2, collar=3, sleeve=.90, loose=.065, cuffpin=False, wide=.13, hem=.08); c.robe(2, .88, .03); c.belt(4, h=.05, mat='cord', knot='front'); feet(c, True, True); c.kasa(14, .29, .15, -.08, 10); c.beard(7, .05, 24, .006); beads(c)
 def beads(c):
@@ -64,7 +64,7 @@ def beads(c):
         vf.append(lathe([(0, -.009), (.0075, -.005), (.0095, 0), (.0075, .005), (0, .009)], 7, np.array(p[0]) + V3(0, 0, .010)))
     V, F = merge(*vf); c.add(V, F, 'wood', 8, W=c.bodyW(V), name='beads')
 def magistrate(c):
-    c.skin(); c.brows(7, .0068, .15); c.hakama(1, .11, .97); c.jacket(2, collar=3, sleeve=.90, loose=.055, cuffpin=False, wide=.13, hem=.06, mat='silk'); c.belt(4, h=.07, knot='front', mat='silk'); c.coat(1, .06, .06, .08, .028, 'silk', sim=False); c.wings(1); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.beard(7, .02, 0, .005, False); c.stache(7, .0036, 12, .012, .026)
+    c.skin(); c.brows(7, .0068, .15); c.hakama(1, .11, .97); c.jacket(2, collar=3, sleeve=.88, loose=.050, cuffpin=False, wide=.085, hem=.030, skirt=.002, mat='silk'); c.belt(4, h=.07, knot='front', mat='silk'); c.intohakama(); c.coat(1, .06, .06, .08, .028, 'silk', sim=False); c.wings(1); c.tabi(6, 9, straps=8); c.hair(7, .009, shave=True); c.topknot(7, 8); c.beard(7, .02, 0, .005, False); c.stache(7, .0036, 12, .012, .026)
 def ashigaru(c):
     c.skin(); c.brows(7); c.pants(1, .055); c.jacket(2, collar=3, sleeve=.64, loose=.045); c.belt(4, h=.05); c.cuirass(11, None, lames=5, off=.012); c.kusazuri(11, 12, 5, .20, 3, .07); c.wraps(5, .52, .95, off=.007); c.plates(11, .54, .93, 'leg', .016, 4); c.wraps(5, .60, .97, 'arm', turns=5, off=.009); c.plates(11, .64, .95, 'arm', .015, 4); c.tabi(6, 9, straps=10); c.hair(7, .009); c.jingasa(11, 13); c.band(3, .70, .03, tails=False, off=.010)
 def bandit(c):
@@ -82,7 +82,7 @@ def monk(c):
 def hanzaki(c):
     c.skin(cap=.80); c.brows(7); c.pants(1, .08); c.jacket(2, collar=3, sleeve=.58, loose=.06); c.wraps(2, .50, .97, 'arm', turns=5, off=.010); c.belt(4, h=.08, knot='front'); c.cuirass(11, 12, lames=8, off=.022, ridge=.009, bulge=.030); c.kusazuri(11, 12, 7, .33, 5, .13); c.plates(11, .52, .95, 'arm', .022, 4); c.sode(11, 12, .22, .27, 6, .055); c.plates(11, .46, .94, 'leg', .022, 5); c.tabi(6, 9, straps=10); c.kabuto(11, 13, 12, 13, 'horns', 5, .138); c.menpo(8, .41, .014, stache=5); c.fur(15, c.yC + .06, n=170, L=.10, w=.022, arms=.10); c.throat(2)
 def gensai(c):
-    c.skin(); c.brows(7, .008, .35, thick=1.2); c.hakama(1, .10, .93); c.jacket(2, collar=3, sleeve=.66, loose=.055, mat='silk'); c.wraps(2, .58, .97, 'arm', turns=5, off=.009); c.belt(4, h=.07, knot='front', mat='silk'); c.cuirass(11, 12, lames=7, off=.015); c.kusazuri(11, 12, 7, .24, 4, .11); c.sode(11, 12, .17, .20, 5); c.plates(11, .62, .95, 'arm', .017, 4); feet(c, True, True); c.coat(15, .04, .66, .115, .044, 'silk', trim=13, sim=False); c.hair(7, .012, front=.87); c.ponytail(7, 8, .86, .30, .028, n=11); c.locks(7); c.beard(7, .055, 16, .006, False); c.stache(7, .0040, 15, .040, .030)
+    c.skin(); c.brows(7, .008, .35, thick=1.2); c.hakama(1, .10, .93); c.jacket(2, collar=3, sleeve=.66, loose=.055, mat='silk'); c.wraps(2, .58, .97, 'arm', turns=5, off=.009); c.belt(4, h=.07, knot='front', mat='silk'); c.intohakama(); c.cuirass(11, 12, lames=7, off=.015); c.kusazuri(11, 12, 7, .24, 4, .11); c.sode(11, 12, .17, .20, 5); c.plates(11, .62, .95, 'arm', .017, 4); feet(c, True, True); c.coat(15, .04, .66, .115, .044, 'silk', trim=13, sim=False); c.hair(7, .012, front=.87); c.ponytail(7, 8, .86, .30, .028, n=11); c.locks(7); c.beard(7, .055, 16, .006, False); c.stache(7, .0040, 15, .040, .030)
 CAST = {  # mesh: (builder, body, palette)
  'ren': (ren, dict(height=1.74, gender=1, muscle=.62, weight=.42), pal(_1='262b3a', _2='2f3a52', _3='565c6a', _4='4a2420', _5='6e6a62', _6='1d1d22', _8='8c1f1a', _11='22242a')),
  'yuki': (yuki, dict(height=1.63, gender=0, muscle=.55, weight=.38), pal(_0='cfa284', _1='2c2030', _2='4a2a44', _3='b8a8ac', _4='9c2430', _5='5c5058', _6='1f1a22', _8='a82430')),
