@@ -21,7 +21,7 @@ Five chapters and an epilogue: the burned village → Iga Forest → Ueno market
 Two choices near the end change how the epilogue plays out.
 
 ## What is new in version 7
-- **Faster picture:** the ground, the shadows of still things and the far trees are drawn once and reused. On the test machine a High frame now costs roughly a quarter to a third of what it did in version 6.
+- **Faster picture:** the ground, the shadows of still things and the far trees are drawn once and reused. On the test machine a High frame now costs about a third of what it did in version 6.
 - **New faces, hands and clothes** for the whole cast, with expressions that follow the words, blinking and eye movement. The scarf is a real cloth simulation that stays outside the body.
 - **Calmer leaves and grass:** treetops move as one mass and hold still between frames.
 - **A more open world:** a new valley with the Otogi pass road, roadside encounters, lookouts with a painted map of Iga, a stone Jizō road for quick travel, day and night, places you find by looking instead of by markers.
