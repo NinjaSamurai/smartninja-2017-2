@@ -101,7 +101,8 @@ function pollGamepad() {
 
 // what the button for an action is called on the device in hand
 const KEYN = { ok: 'Z', cancel: 'X', shuriken: 'C', tech: 'V', wheel: 'R', menu: 'Esc' }, PADN = { ok: 'A', cancel: 'B', shuriken: 'X', tech: 'Y', wheel: 'LB', menu: 'Start' };
-const kn = a => Input.padOn ? PADN[a] : Input.touch ? ({ ok: 'A', cancel: 'B', shuriken: 'S', tech: 'T', wheel: '輪', menu: '☰' })[a] : KEYN[a];
+const TOUCHN = { ok: 'Strike', cancel: 'Dodge', shuriken: 'Throw', tech: 'Art', wheel: 'Choose', menu: 'the satchel' }, TOUCHK = { ok: '斬', cancel: '避', shuriken: '投', tech: '術', wheel: '輪', menu: '袋' };
+const onTouch = () => Input.touch && !Input.padOn, kn = a => Input.padOn ? PADN[a] : Input.touch ? TOUCHN[a] : KEYN[a], kb = a => onTouch() ? TOUCHK[a] : kn(a);
 
 function applyTouchOpt() {
   const t = document.getElementById('touch'); if (!t) return;

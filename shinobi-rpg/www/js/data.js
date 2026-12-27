@@ -44,13 +44,13 @@ const ITEMS = {
   war_fan: { name: "Tōzō's War Fan", type: 'key', desc: "The bandit chief's iron war fan, painted with a demon crest. Proof of his death." },
   permit: { name: 'Barrier Pass', type: 'key', desc: 'A kasho, a barrier pass, under Magistrate Mizuno\'s seal. Opens Ueno\'s mountain gate.' },
   camellia: { name: 'Red Camellia', type: 'key', read: 'camellia', desc: 'A fresh red camellia from the masked woman. A strip of paper is knotted around the stem, in a hand that rushes its long strokes.' },
-  orders: { name: "Gensai's Orders", type: 'key', read: 'orders', desc: 'A letter sealed with a three-legged crow, taken from Hanzaki\'s body. Signed only "G."' },
+  orders: { name: "Gensai's Orders", type: 'key', read: 'orders', desc: 'A letter sealed with a three-legged crow, taken from Hanzaki\'s body. No name under it, only a brushed cipher.' },
   iron_sand: { name: 'Sacred Iron Sand', type: 'key', desc: 'Satetsu — black iron sand, blessed and wrapped in paper. The raw soul of a sword.' },
   lost_charm: { name: "Kota's Charm", type: 'key', desc: 'A small wooden charm carved with a child\'s name: "Kota".' },
 };
 
 const SKILLS = {
-  shuriken: { name: 'Bō-shuriken', lv: 1, ki: 2, target: 'one', desc: 'Throw iron spikes (X / S button). 1 Ki each.' },
+  shuriken: { name: 'Bō-shuriken', lv: 1, ki: 2, target: 'one', desc: 'Throw iron spikes. 1 Ki each.' },
   breath: { name: 'Kokyū-hō', lv: 3, ki: 4, target: 'self', field: true, desc: 'Breath control. Stand still a moment to restore 35% of max HP.' },
   smoke: { name: 'Kemuri-dama', lv: 4, ki: 4, target: 'self', desc: 'Smoke bomb. Enemies lose track of you — strike them unaware for a silent kill.' },
   blind: { name: 'Metsubushi', lv: 6, ki: 4, target: 'one', desc: 'Blinding powder thrown in a cone. Blinded foes stagger about helplessly.' },

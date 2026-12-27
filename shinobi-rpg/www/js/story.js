@@ -85,8 +85,8 @@ async function readDoc(id, sub) {
     await letter([
       `Hanzaki — Move the boy to Karasu-jō at once. He takes the poppy well. In a month he will answer to the name I give him.`,
       `Display the decoy's head. Let Iga believe the Kagenuma line is finished. If the eldest comes, do not kill him. Bring him to me. I want to see our father's face when he understands.`,
-      `And find the girl. She was seen near Akame. She must not reach the boy before I do. — G.`,
-    ], { seal: '烏' });
+      `And find the girl. She was seen near Akame. She must not reach the boy before I do.`,
+    ], { seal: '烏', kao: 'gensai' });
     await think('"Our father"...?');
   }
 }
@@ -143,7 +143,7 @@ async function lootersScene() {
   await say('Bandit', '...Company.');
   await say('Ren', 'That house belongs to Kagenuma Isshin.');
   await say('Looter', "Belonged. Fire doesn't read the name on the gate. Neither do I.");
-  await say(`${kn('ok')} strikes; three taps make a combo. ${kn('cancel')} with a direction rolls, and holding it guards. An enemy that glints is about to swing: roll, or raise your guard at the last moment to parry.`);
+  await say(`${onTouch() ? 'The big button' : kn('ok')} strikes; three taps make a combo. ${kn('cancel')} with a direction rolls, and holding it guards. An enemy that glints is about to swing: roll, or raise your guard at the last moment to parry.`);
   await battle(['looter', 'looter'], { replace: ['looter1', 'looter2'], intro: 'The looters draw their knives!' });
   setF('looters');
   await think("Scavengers. Whoever did this didn't stay to steal.");
@@ -180,7 +180,7 @@ async function gonbeiTalk() {
     await say('Ren', 'Rest, Gonbei. I am going to bring Sota home.');
     await say('Gonbei', '...Yes. Bring him home.');
     await say('He says it like a man setting down something heavy he has carried a long way.');
-    await say(`Face people and things and press ${kn('ok')} to talk or look closer. ${kn('menu')} opens your satchel: items, gear, map and more.`);
+    await say(`Face people and things and press ${onTouch() ? 'the big button' : kn('ok')} to talk or look closer. ${onTouch() ? 'The three strokes in the corner open' : kn('menu') + ' opens'} your satchel: items, gear, map and more.`);
     return;
   }
   const c = await ask('Gonbei', F('blade') ? 'Go, young master. I will keep the graves. Will you rest a while first?' : 'The shrine room was at the heart of the house. Look there.', ['Rest here', 'Talk', 'Leave']);
@@ -644,7 +644,7 @@ async function yukiScene() {
   Snd.sfx('level');
   P.active = 'camellia';
   await say('Yuki', 'And take these — Kōka hōroku. Karasu-jō is old, and its walls are cracked in places. A bomb opens more than one kind of door.');
-  await say('Ren and Yuki learned Tsubaki-otoshi — the Falling Camellia. One perfect cut that strikes every foe in sight. (Set to your T button.)');
+  await say(`Ren and Yuki learned Tsubaki-otoshi — the Falling Camellia. One perfect cut that strikes every foe in sight. (It waits under ${kn('tech')}.)`);
   Music.play('dungeon');
 }
 async function finalScene() {
@@ -872,7 +872,7 @@ async function kuroScene(chasing) {
   setF('kuroJoined'); Snd.sfx('bark');
   G.party = G.party || []; G.party.push(mkCompanion('kuro', G.pl.x + 10, G.pl.y + 6));
   toast('Kuro joined you!', '#d8c890');
-  await say(`Kuro bites and pins enemies, growls at foes you have not spotted, and sniffs out buried things. When he sits and barks, stand beside him and press ${kn('ok')}.`);
+  await say(`Kuro bites and pins enemies, growls at foes you have not spotted, and sniffs out buried things. When he sits and barks, stand beside him and press ${onTouch() ? 'the big button' : kn('ok')}.`);
 }
 async function dreamScene() {
   Music.play('camp');

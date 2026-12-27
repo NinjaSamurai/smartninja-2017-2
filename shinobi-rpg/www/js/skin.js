@@ -25,6 +25,11 @@ function inkStroke(name, x, y, w, h, col, a, to) {
   const c = Skin.tint(name, col); if (!c) return; const g0 = ctx.globalAlpha; ctx.globalAlpha = g0 * (a == null ? 1 : a); const k = to == null ? 1 : clamp(to, 0, 1); if (k <= 0) { ctx.globalAlpha = g0; return; }
   if (k < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 1, y - h, w * k + 1, h * 3); ctx.clip(); } ctx.drawImage(c, x, y, w, h); if (k < 1) ctx.restore(); ctx.globalAlpha = g0;
 }
+/* a stroke that carries a word: the solid first half is stretched under all of it, the frayed half only runs out behind */
+function inkBar(x, y, w, h, col, a) {
+  const c = Skin.tint('stroke', col); if (!c) return; const g0 = ctx.globalAlpha, q = c.width * .44, tail = Math.min(17, w * .25); w = Math.round((x + w) * SCALE + OX) / SCALE - OX / SCALE - x; ctx.globalAlpha = g0 * (a == null ? 1 : a);
+  ctx.drawImage(c, 0, 0, q, c.height, x, y, w, h); ctx.drawImage(c, q, 0, c.width - q, c.height, x + w, y, tail, h); ctx.globalAlpha = g0;
+}
 /* seal stamp with a brushed character */
 function inkSeal(ch, cx, cy, s, col, tcol) { inkImg('seal', cx - s / 2, cy - s / 2, s, s, col || VERM); if (ch) text(ch, cx, cy - s * .43, { size: s * .74, fam: 'b', align: 'center', color: tcol || '#f6ead0', raw: 1, shadow: false }); }
 /* paper sheet: corners keep their size */

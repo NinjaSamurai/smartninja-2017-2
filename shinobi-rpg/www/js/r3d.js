@@ -28788,7 +28788,7 @@ void main(){ vec3 p=position,n=normal; vH=p.y; vE=0.;
   if(aM.w>0.&&aM.w<200.){ vec3 w=windAt(p); float k=aM.w/100.; p.xz+=w.xz*k*.42; p.z+=k*(.05*sin(uTime*2.3+p.x*3.1+p.y*2.)+.02*sin(uTime*5.1+p.x*7.)); p.y+=k*length(w.xz)*.05; }
   vP=p; vN=n; vU=uv; vM=aM.xyz; vE+=aM.w==200.?uWin:aM.w>200.?(aM.w-199.)/55.:0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
   var archF = `uniform sampler2DArray uB,uBn; uniform sampler2D uSign,uMisc; uniform float uGlow; uniform vec4 uMap; in vec3 vP; in vec3 vN; in vec2 vU; in vec4 vC; flat in vec3 vM; in float vE; in float vH;
-uniform vec4 uRf[2]; uniform vec2 uRk[2];
+uniform vec4 uRf[2]; uniform vec2 uRk[2]; uniform float uWin;
 void main(){ float lift=0.;
   #ifndef INST
   for(int i=0;i<2;i++) if(uRk[i].y>0.&&vP.x>uRf[i].x&&vP.z>uRf[i].y&&vP.x<uRf[i].z&&vP.z<uRf[i].w){ lift=uRk[i].y; if(vP.y>uRk[i].x&&ign(gl_FragCoord.xy)<lift*1.01) discard; } // the whole roof comes off the house he walks behind
@@ -28798,7 +28798,7 @@ void main(){ float lift=0.;
   float g=smoothstep(.55,.0,vP.y+(texture(uNoise,vP.xz*.6).g-.5)*.5); if(vM.x<31.5&&N.y<.6) a*=mix(vec3(1.),vec3(.62,.60,.52),g*.8); // rising damp and dirt
   #endif
   float wet=uWet*smoothstep(.2,.9,N.y); r=mix(r,.25,wet*.7); a*=1.-.35*wet;
-  Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=max(r,.08); s.metal=vM.z/255.; s.ao=ao*vC.a; s.spec=.8; vec3 c=shade(s,vP,normalize(uCam-vP),1.); c+=a*(uHor*.55+uSky*.35+uSunCol*.05)*lift*ao*vC.a; if(vE>0.){ float fl=.86+.14*sin(uTime*9.+vP.x*3.+vP.z*2.)*sin(uTime*5.3+vP.z*4.); c+=a*vec3(1.,.60,.26)*vE*fl*uGlow; } oCol=vec4(fog(c,vP),gMark); }`;
+  Surf s=surf(); s.alb=a; s.n=n; s.gn=N; s.rough=max(r,.08); s.metal=vM.z/255.; s.ao=ao*vC.a; s.spec=.8; vec3 c=shade(s,vP,normalize(uCam-vP),1.); c+=a*(uHor*.55+uSky*.35+uSunCol*.05+vec3(1.,.56,.26)*uWin*1.9)*lift*ao*vC.a; if(vE>0.){ float fl=.86+.14*sin(uTime*9.+vP.x*3.+vP.z*2.)*sin(uTime*5.3+vP.z*4.); c+=a*vec3(1.,.60,.26)*vE*fl*uGlow; } oCol=vec4(fog(c,vP),gMark); }`;
   var World = class {
     constructor(eng) {
       this.e = eng;
@@ -31532,7 +31532,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
       if (SKIRT[L.m] && !act && s.idle !== "arms") {
         this.ab = damp(this.ab || 0, v < 0.3 && s.idle !== "formal" ? 1 : 0, 6, dt2);
         if (this.ab > 0.01) {
-          const q = (window.__ab || 0.17) * this.ab, F2 = [sin4(this.yaw), 0, cos4(this.yaw)];
+          const q = 0.17 * this.ab, F2 = [sin4(this.yaw), 0, cos4(this.yaw)];
           sk.turn(po, b.upperarm_r, qaxis(F2[0], 0, F2[2], -q));
           sk.turn(po, b.upperarm_l, qaxis(F2[0], 0, F2[2], q));
         }
@@ -32667,7 +32667,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
   // src3d/overlay.js
   function installOverlay(S4) {
     const { sin: sin7, cos: cos7, min: min7, max: max7, PI: PI7, round } = Math;
-    const cl = (v) => max7(0, min7(1, v));
+    const cl = (v) => max7(0, min7(1, v)), underHud = (x, y2) => y2 < 46 && (x < 200 || x > VW - 150);
     const pill = (x, y2, w, h, v, c, bg) => {
       ctx.fillStyle = bg || "rgba(8,7,9,.62)";
       ctx.fillRect(x - w / 2 - 0.5, y2 - 0.5, w + 1, h + 1);
@@ -32752,7 +32752,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
         if (e.dead) continue;
         const m = this.st.act.get("e" + this.idOf(e)), hh = (m ? m.rig.h : 1.05) * (e.pose ? 0.8 : 1) + (e.z || 0) * 0.05;
         const [ex, top] = sp(e.x, e.y, hh + 0.3);
-        if (ex < -30 || ex > VW + 30 || top < -30 || top > VH + 30) continue;
+        if (ex < -30 || ex > VW + 30 || top < -30 || top > VH + 30 || underHud(ex, top)) continue;
         if (e.state === "alert") mark(ex, top, "#ff4a2c", 1 + 0.35 * max7(0, 1 - e.t * 5));
         else if (e.state === "suspicious" || e.aware > 0.05 && !inCombat(e)) eye(ex, top - 5, cl(e.aware), e.aware > 0.6);
         else if (e.state === "search") eye(ex, top - 5, 0.55 + 0.2 * sin7(t2 * 4), false);
@@ -33536,6 +33536,7 @@ float nv=1.-max(dot(N,v),0.); if(uFx.x>0.) col=mix(col*(1.+uFx.x*2.2),vec3(1.30,
       s.mood = n2 === near && D2 ? null : TEMPER[n2.spr];
       if (n2 === near && D2) says(s, D2, n2.spr);
       if (n2.spr === "dead" || n2.pose === "dead") {
+        s.hideW = true;
         s.mood = "dead";
         s.talk = 0;
         s.act = { k: "lie", c: h < 0.5 ? "death1" : "death2", t: 9 };

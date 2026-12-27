@@ -31,7 +31,7 @@ function uiSlot(x, y, s, on, sel) {
 /* sc keeps the old meaning: 1 = 16 units */
 function uiIcon(id, cx, cy, sc, dim) { const s = 16 * sc, g0 = ctx.globalAlpha; ctx.globalAlpha = g0 * (dim ? .15 : 1); ctx.drawImage(itemArt(id), cx - s / 2, cy - s / 2, s, s); ctx.globalAlpha = g0; }
 function uiSeal(id, cx, cy, r, on, glyph) { if (id === 'gear' || id === 'stat') { inkImg('enso', cx - r * 1.25, cy - r * 1.25, r * 2.5, r * 2.5, VERM, .95); text(glyph, cx, cy - r * .70, { size: r * 1.2, fam: 'b', align: 'center', color: BONE }); return; } techSeal(id, cx, cy, r * 2.75, on, glyph); }
-function uiBadge(ch, x, y, col) { ctx.fillStyle = 'rgba(20,10,10,.35)'; ctx.fillRect(x + .4, y + .6, 9.6, 9.6); ctx.fillStyle = col || VERM; rrect(x, y, 9.6, 9.6, 1); ctx.fill(); text(ch, x + 5, y + .8, { size: 9.2, bold: true, align: 'center', color: '#fff4dc', raw: 1, shadow: false }); }
+function uiBadge(ch, x, y, col) { const kj = /[^\x00-\x7f]/.test(ch); ctx.fillStyle = 'rgba(20,10,10,.35)'; ctx.fillRect(x + .4, y + .6, 9.6, 9.6); ctx.fillStyle = col || VERM; rrect(x, y, 9.6, 9.6, 1); ctx.fill(); text(ch, x + 5, y + (kj ? 1.2 : .8), { size: kj ? 7.8 : 9.2, bold: !kj, fam: kj ? 'm' : 't', align: 'center', color: '#fff4dc', raw: 1, shadow: false }); }
 function uiBar(x, y, w, h, v, max, c1) { inkStroke('stroke2', x - 1, y - h * .4, w + 5, h * 1.8, ONPAPER ? '#4a3626' : '#050406', ONPAPER ? .26 : .8); hudFill(x, y, w, h, v / Math.max(1, max), c1); }
 const easeOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
 
@@ -44,7 +44,7 @@ function invEntry(i) {
       info: h ? sk.ki + ' Ki' : id === 'camellia' ? '' : 'around Lv ' + sk.lv,
       desc: h ? sk.desc : id === 'camellia' ? 'A technique you have only ever heard described — never seen.' : 'Not yet learned. Experience will teach it — it usually comes around level ' + sk.lv + '.' };
   }
-  if (k === 'shuriken') return { k, id, has: true, assign: false, name: SKILLS.shuriken.name, info: '1 Ki · S button', desc: 'Iron throwing spikes. Always ready on the S button (X / C on keyboard), never on T.' };
+  if (k === 'shuriken') return { k, id, has: true, assign: false, name: SKILLS.shuriken.name, info: '1 Ki', desc: 'Iron throwing spikes. They have a button of their own (' + kn('shuriken') + ') and are always ready.' };
   const n = count(id), it = ITEMS[id];
   return { k, id, has: n > 0, assign: n > 0, n, name: it.name, info: n > 0 ? '×' + n : 'none', desc: n > 0 ? it.desc : it.desc + '  (None in your pack.)' };
 }
@@ -149,7 +149,7 @@ class PauseScreen extends Widget {
   actItem(i) {
     const e = invEntry(i);
     if (!e.has) { Snd.sfx('buzz'); this.say(e.k === 'skill' ? 'You have not learned this yet.' : 'You have none.'); return; }
-    if (e.k === 'shuriken') { Snd.sfx('buzz'); this.say('Shuriken always fly from the S button.'); return; }
+    if (e.k === 'shuriken') { Snd.sfx('buzz'); this.say('Shuriken have a button of their own: ' + kn('shuriken') + '.'); return; }
     if (e.k === 'use') {
       Snd.sfx('ok');
       this.popup = { i: 0, at: i, opts: [['Use now', () => this.useNow(e.id)], ['Set to T', () => this.assign(e.id)], ['Cancel', null]] };
@@ -162,7 +162,7 @@ class PauseScreen extends Widget {
     }
     this.assign(e.id);
   }
-  assignAt(i) { const e = invEntry(i); if (e.assign) this.assign(e.id); else { Snd.sfx('buzz'); this.say(e.k === 'shuriken' ? 'Shuriken always fly from the S button.' : 'Nothing to set.'); } }
+  assignAt(i) { const e = invEntry(i); if (e.assign) this.assign(e.id); else { Snd.sfx('buzz'); this.say(e.k === 'shuriken' ? 'Shuriken have a button of their own: ' + kn('shuriken') + '.' : 'Nothing to set.'); } }
   assign(id) { P.active = id; Snd.sfx('equip'); this.pulse = { id, t: 0 }; this.say(nameOfActive(id) + '  →  T'); }
   useNow(id) { const [ok, m] = consumeItem(id, G.pl); if (ok) this.say(m, '#a0e8a0'); else { Snd.sfx('buzz'); this.say(m); } }
   breathNow() {
@@ -182,9 +182,9 @@ class PauseScreen extends Widget {
       if (e.n > 1) text(String(e.n), x + S - 4, y + S - 12, { size: 10, bold: true, align: 'right', color: '#2a1a16', shadow: false });
       if (e.k !== 'shuriken' && e.id === P.active && e.has) {
         const pk = this.pulse && this.pulse.id === e.id ? 1 + Math.sin(this.pulse.t * 20) * 0.5 * (1 - this.pulse.t * 2) : 1;
-        ctx.save(); ctx.translate(x + 6, y + 6); ctx.scale(pk, pk); uiBadge(kn('tech'), -5, -5); ctx.restore();
+        ctx.save(); ctx.translate(x + 6, y + 6); ctx.scale(pk, pk); uiBadge(kb('tech'), -5, -5); ctx.restore();
       }
-      if (e.k === 'shuriken') uiBadge(kn('shuriken'), x + 1, y + 1, '#2c4a7a');
+      if (e.k === 'shuriken') uiBadge(kb('shuriken'), x + 1, y + 1, '#2c4a7a');
       this.hit(x, y, S, S, second => { if (this.c.items === i && second) this.actItem(i); else { this.c.items = i; Snd.sfx('cursor'); } });
       if (sel) this.target(x, y, S, S);
     }
@@ -205,7 +205,7 @@ class PauseScreen extends Widget {
     const ly = gy0 + ph + 13, lh = VH - ly - 6;
     uiPanel(gx0, ly, pw, lh, 'Equipped', '装');
     ['weapon', 'armor', 'charm'].forEach((s, j) => {
-      const x = gx0 + 10 + j * 76, y = ly + 12, id = P.eq[s];
+      const x = gx0 + 10 + [0, 86, 164][j], y = ly + 12, id = P.eq[s];
       uiSlot(x, y, 30, !!id, false); if (id) uiIcon(id, x + 15, y + 15, 1.5);
       text(s[0].toUpperCase() + s.slice(1), x + 34, y + 1, { size: 8.5, color: UIC.dim });
       wrap(id ? ITEMS[id].name : '—', 40, 9.2).slice(0, 2).forEach((l, q) => text(l, x + 34, y + 10 + q * 9, { size: 9.2, color: UIC.txt }));

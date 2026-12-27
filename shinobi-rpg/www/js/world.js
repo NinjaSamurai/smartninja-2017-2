@@ -68,11 +68,11 @@ const TRUE = [
   ['ppAny', 'Written on crows', 'A serious promise was written on the back of a printed sheet from Kumano, whose letters are made of crows. Break it, and you cough blood. Some men burned the sheet and swallowed the ash.'],
   ['sakichi', 'The third leg', 'The oldest books that mention the guide-crow Yatagarasu do not count its legs. The third one was added later.'],
   ['otogiSeen', 'Ten and twelve', 'Iga and Kōka were never enemies. Ten men from one side and twelve from the other met on the border to settle things.'],
-  ['glimpse', 'Six hundred and fifty castles', 'Iga is thirty kilometres by forty and has more than six hundred and fifty small forts. Every neighbour kept a wall against every neighbour.'],
+  ['glimpse', 'Six hundred and fifty castles', 'A man can walk across Iga in a day and a half. He will pass more than six hundred and fifty small forts. Every neighbour kept a wall against every neighbour.'],
   ['tozo', 'Sold from inside', "In 1579 a man of Iga invited Oda's son in. In 1581 it was men of Kōka and Iga who showed his father's army the way."],
   ['hanzaki', 'Black paste', 'Poppy was a rare and expensive import in 1580. It came through ports like Sakai, together with the guns.'],
   ['h_osaka', 'The silent siege', 'Three months before Kagenuma burned, the fortress-temple of Osaka gave itself up to Oda after ten years. Half the masterless men on the roads came from there.'],
-  ['h_comet', 'The broom star', 'A comet hung in the evening sky of the late autumn of 1580. Tycho Brahe followed it from Denmark.'],
+  ['h_comet', 'The broom star', 'A comet hung in the evening sky of the late autumn of 1580. On the far side of the world, on an island in a cold sea, another man was also staying up to measure it.'],
   ['castleSeen', 'Both sides of the wall', 'Iga men hired out by contract, and to anyone. Shinobi stood on both sides of the same siege more than once.'],
   ['smithMet', 'Three or four stars', 'A man carried one throwing star, or three or four. They are heavy, and iron is money.'],
   ['hideMet', 'Lunch with thorns', 'The first caltrops were dried water-chestnut husks: four thorns, always one up, and something to eat inside.'],
@@ -81,13 +81,13 @@ const trueSeen = () => TRUE.filter(q => q[0] === 'alphabet' ? has('alphabet') : 
 
 /* ---------------------------------------------------------------- crow papers */
 const PAPERS = {
-  tozo: { who: 'Onibi Tōzō', t: ['I see no one on the road.', 'T.'], n: "The thumbprint is a burner's. There are no lines left on it." },
+  tozo: { who: 'Onibi Tōzō', kao: 'tozo', t: ['I see no one on the road.'], n: "The thumbprint is a burner's. There are no lines left on it." },
   merchant: { who: 'The merchant', t: ['Forty bales a month, no questions, fair price.', 'The price is not fair. I signed.'] },
   sakichi: { who: 'Sakichi', t: ['Names, as they come.'], n: 'Under it, in another ink: "Not the woman\'s."' },
   mizuno: { who: 'Magistrate Mizuno', t: ['Kagenuma. Forty-one hearths.', 'Gate barred at the hour of the Boar by an old servant.'], n: 'It is a very good hand. He was proud of the list.' },
   monk: { who: 'No name', worn: 1, t: ['I will take from him what he loves until he says my name.'], n: "The name is scraped out. Dated twelve years ago. It is a clerk's hand, very steady: somebody wrote it down for him." },
   headman: { who: 'The headman of Shimagahara', t: ['Thirty people, to carry.', 'In return the village stands.'], n: 'Somebody has written beneath it: "It does not."' },
-  servant: { who: 'An old servant', t: ['No child will be harmed, on my mother\'s life. — G.', 'Then I will lift it. The gate of Kagenuma.'], n: 'He has written the pond in our name with two drops of water instead of three. As if it were frozen.' },
+  servant: { who: 'An old servant', kao: 'gensai', t: ['No child will be harmed, on my mother\'s life.', 'Then I will lift it. The gate of Kagenuma.'], n: 'He has written the pond in our name with two drops of water instead of three. As if it were frozen.' },
 };
 const PAPER_IDS = Object.keys(PAPERS), papersHeld = () => PAPER_IDS.filter(k => F('pp_' + k) && !F('ppb_' + k));
 async function paperFound(id, before) {
@@ -102,7 +102,7 @@ async function burnPapers() {
   const L = papersHeld(); if (!L.length) { await say(GENERIC_LOOK.t); return; }
   const c = await ask(null, 'The fire is close enough to feel. You have ' + (L.length === 1 ? 'one crow paper' : L.length + ' crow papers') + ' in your sleeve.', ['Burn ' + (L.length === 1 ? 'it' : 'them'), 'Keep ' + (L.length === 1 ? 'it' : 'them')]);
   if (c !== 0) { await think('Not yet. Somebody may have to look at this one day.'); return; }
-  for (const k of L) setF('ppb_' + k); setF('ppBurn'); takeItem('papers'); Snd.sfx('fire'); await say('The crows go first. They curl up, one letter at a time, as if they were taking off.'); await think('Whoever signed it will feel lighter tomorrow, and not know why.');
+  for (const k of L) setF('ppb_' + k); setF('ppBurn'); takeItem('papers'); Snd.sfx('fire'); await say('The crows go first. They curl up, one letter at a time, and lift.'); await think('Whoever signed it will feel lighter tomorrow, and not know why.');
 }
 const paperFate = () => { const b = PAPER_IDS.filter(k => F('ppb_' + k)).length, h = papersHeld().length; return b + h < 4 ? null : b > h ? 'burned' : 'kept'; };
 

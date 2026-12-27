@@ -34,9 +34,16 @@ const Shake = { t: 0, mag: 0, off_: (() => { try { return localStorage.getItem('
 
 const Toasts = {
   list: [],
-  add(s, col) { this.list.push({ s, t: 0, col }); if (this.list.length > 4) this.list.shift(); },
-  update(dt) { for (const t of this.list) t.t += dt; this.list = this.list.filter(t => t.t < 2.6); },
+  add(s, col) { this.list.push({ s, t: 0, col }); if (this.list.length > 5) this.list.shift(); },
+  update(dt) { for (const t of this.list) { t.held = t.t < .1 && this.hold(t); if (!t.held) t.t += dt; } this.list = this.list.filter(t => t.t < 2.6); },
+  // in the field they stand small at the left under the bars, and what was found waits until the fight is over
+  hold(t) { return /^(Found|Received|Obtained|Noted)/.test(t.s) && !UI.stack.length && (G.inFight || (G.ents || []).some(e => !e.dead && inCombat(e))); },
   draw() {
+    if (!UI.stack.length && G.mode === 'map') {
+      let n = 0; const y0 = (HUD.bot || 44) + 5; for (const t of this.list) { if (t.held) continue; const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = y0 + n++ * 15.5; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = font(9.8); const w = ctx.measureText(t.s).width;
+        inkStroke('stroke2', 4, y - 2.4, w + 26, 15.4, INK, .74, .25 + t.t * 5); text(t.s, 12, y, { size: 9.8, color: t.col || BONE }); ctx.restore(); }
+      return;
+    }
     this.list.forEach((t, i) => {
       const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = 12 + i * 19; ctx.save(); ctx.globalAlpha = a; ctx.font = font(11);
       const w = ctx.measureText(t.s).width; inkStroke('stroke', VW / 2 - w / 2 - 22, y - 5, w + 64, 24, INK, .82, 0.25 + t.t * 5);
@@ -176,6 +183,18 @@ const credits = rows => UI.push(new Credits(rows));
 const narrate = (pages, o) => UI.push(new Narration(Array.isArray(pages) ? pages : [pages], o));
 
 /* a letter on washi: paragraphs appear one by one, a full sheet turns to the next */
+/* a kaō: the brushed cipher a man of 1580 signs with. Nobody else can write it, and nobody can read it */
+const KAO = {
+  gensai: [[-9, -7, -2, -9, 9, -8, 1.5], [3, -9, -3, -2, -8, 5, 1.2], [-8, 5, 0, -5, 7, -1, 1.9], [7, -1, 9, 4, 1, 4, 1.1], [1, 4, -3, 3, 0, -2, .8], [-10, 9, 1, 7, 11, 9, 2.2]],
+  hanzaki: [[-8, -8, 0, -7, 8, -9, 1.6], [0, -8, 2, 0, -6, 6, 1.9], [-6, -1, 2, -4, 7, 0, 1.2], [7, 0, 6, 6, -1, 5, 1.4], [-9, 9, 0, 10, 9, 8, 2.4], [4, -5, 7, -4, 8, -2, 1.7]],
+  tozo: [[-7, -6, 1, -9, 8, -5, 2.2], [-1, -7, -6, 1, 2, 3, 1.6], [2, 3, 8, 3, 5, -2, 1.2], [-9, 8, 0, 6, 10, 9, 2.6]],
+  akane: [[-6, -9, 2, -8, 7, -8, 1.1], [2, -8, 0, 0, -7, 3, 1], [-7, 3, 0, -3, 6, 0, 1.3], [6, 0, 7, 5, 0, 5, .9], [0, 5, -4, 4, 1, 0, .7], [-8, 8, 1, 7, 9, 8, 1.6]],
+};
+function kao(id, x, y, s, col = '#1f1618', k = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s / 20, s / 20); ctx.fillStyle = col; const L = KAO[id], n = L.length * clamp(k, 0, 1);
+  L.forEach((q, i) => { const m = clamp(n - i, 0, 1); for (let j = 0; j <= 26 * m; j++) { const t = j / 26, u = 1 - t, X = u * u * q[0] + 2 * u * t * q[2] + t * t * q[4], Y = u * u * q[1] + 2 * u * t * q[3] + t * t * q[5], w = q[6] * (.42 + .75 * Math.pow(1 - t, 1.7) + .25 * Math.sin(t * 3.1)); ctx.beginPath(); ctx.ellipse(X, Y, w * .62, w * .92, .6, 0, 7); ctx.fill(); } });
+  ctx.restore();
+}
 class Letter extends Widget {
   constructor(paras, o = {}) {
     super(); this.o = o; this.sz = OPT.text ? 14.5 : 13; this.lh = this.sz + 5; this.w = Math.min(410, VW - 60); this.t = 0; const W = this.w - 78, max = Math.floor(178 / this.lh); this.sheets = [[]]; let n = 0;
@@ -190,6 +209,7 @@ class Letter extends Widget {
   draw() {
     const k = easeOut(this.t / .35), S = this.sheets[this.si], h = 226, x = (VW - this.w) / 2, y = (VH - h) / 2 + (1 - k) * 10; ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = 'rgba(6,5,8,.45)'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); paperSheet(x, y, this.w, h);
     let yy = y + 24, left = this.ch; for (let i = 0; i <= this.pi; i++) { for (const ln of S[i]) { const s = i < this.pi ? ln : ln.slice(0, Math.max(0, Math.floor(left))); if (i === this.pi) left -= ln.length; text(s, x + 39, yy, { size: this.sz, italic: true, color: '#241a1c', shadow: false }); yy += this.lh; } yy += this.lh * .6; }
+    if (this.o.kao && this.si === this.sheets.length - 1 && this.pi === S.length - 1 && this.ch >= S[this.pi].join('').length) { this.kt = (this.kt || 0) + 1 / 60; kao(this.o.kao, x + this.w - (this.o.seal ? 84 : 48), y + h - 40, 30, '#1f1618', this.kt / .8); }
     if (this.o.seal && this.si === this.sheets.length - 1 && this.pi === S.length - 1 && this.ch >= S[this.pi].join('').length) inkSeal(this.o.seal, x + this.w - 44, y + h - 40, 30, '#a92e24');
     if (this.ch >= S[this.pi].join('').length) uiTri(x + this.w / 2, y + h - 16 + Math.sin(this.t * 5) * 1.1, 4, 'd', '#8e2b22'); ctx.restore();
   }
@@ -308,7 +328,7 @@ class TechWheel extends Widget {
     if (Input.take('ok') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('tech')) this.choose();
     else if (Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); }
   }
-  choose(i) { if (i != null) this.i = i; const o = this.opts[this.i]; P.active = o.id; Snd.sfx('ok'); toast(o.name + ' is ready on T'); this.finish(); }
+  choose(i) { if (i != null) this.i = i; const o = this.opts[this.i]; P.active = o.id; Snd.sfx('ok'); toast(o.name + ' is ready on ' + kn('tech')); this.finish(); }
   tap(lx, ly) { let best = -1, bd = 26; this.opts.forEach((o, i) => { const [x, y] = this.pos(i); const d = Math.hypot(x - lx, y - ly); if (d < bd) { bd = d; best = i; } }); if (best >= 0) this.choose(best); else if (Math.hypot(lx - VW / 2, ly - VH / 2) > 140) this.finish(); }
   draw() {
     const k = easeOut(this.t * 5), cx = VW / 2, cy = VH / 2 + 4; ctx.save(); ctx.globalAlpha = k;

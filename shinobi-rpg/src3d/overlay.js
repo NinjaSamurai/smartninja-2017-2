@@ -1,7 +1,7 @@
 // markers drawn on the 2D canvas over the 3D view: awareness, danger, posture, prompts, numbers
 export function installOverlay(S) {
   const { sin, cos, min, max, PI, round } = Math;
-  const cl = v => max(0, min(1, v));
+  const cl = v => max(0, min(1, v)), underHud = (x, y) => y < 46 && (x < 200 || x > VW - 150);
   const pill = (x, y, w, h, v, c, bg) => { ctx.fillStyle = bg || 'rgba(8,7,9,.62)'; ctx.fillRect(x - w / 2 - .5, y - .5, w + 1, h + 1); ctx.fillStyle = c; ctx.fillRect(x - w / 2, y, w * cl(v), h); };
   // eye that opens and fills as an enemy grows suspicious
   const eye = (x, y, a, hot) => { ctx.save(); ctx.translate(x, y); const w = 6.2, h = 1.2 + 2.6 * a; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(0, -h * 1.9, w, 0); ctx.quadraticCurveTo(0, h * 1.9, -w, 0); ctx.closePath(); ctx.fillStyle = 'rgba(8,7,9,.72)'; ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = hot ? '#e2522e' : '#e0b860'; ctx.fillRect(-w, -h * 2, w * 2 * a, h * 4); ctx.fillStyle = '#140c0a'; ctx.beginPath(); ctx.arc(0, 0, min(h * .85, 2), 0, PI * 2); ctx.fill(); ctx.restore(); ctx.lineWidth = .8; ctx.strokeStyle = hot ? '#ffb090' : '#f2e2b8'; ctx.stroke(); ctx.restore(); };
@@ -13,7 +13,7 @@ export function installOverlay(S) {
     const seen = []; for (const e of G.ents) if (!e.dead && e.state === 'search' && e.lastSeen && !seen.some(q => Math.hypot(q.x - e.lastSeen.x, q.y - e.lastSeen.y) < 24)) seen.push(e.lastSeen);
     for (const q of seen) { if (Math.hypot(q.x - G.pl.x, q.y - G.pl.y) < 20) continue; const [x, y] = sp(q.x, q.y, .05), r = 15 + sin(t * 2.6) * 1; ctx.save(); ctx.translate(x, y); ctx.scale(1, .74); ctx.rotate(t * .25); inkImg('enso', -r, -r, r * 2, r * 2, '#cfd8ea', .42); ctx.restore(); eye(x, y, .5, false); }
     for (const e of G.ents) {
-      if (e.dead) continue; const m = this.st.act.get('e' + this.idOf(e)), hh = (m ? m.rig.h : 1.05) * (e.pose ? .8 : 1) + (e.z || 0) * .05; const [ex, top] = sp(e.x, e.y, hh + .30); if (ex < -30 || ex > VW + 30 || top < -30 || top > VH + 30) continue;
+      if (e.dead) continue; const m = this.st.act.get('e' + this.idOf(e)), hh = (m ? m.rig.h : 1.05) * (e.pose ? .8 : 1) + (e.z || 0) * .05; const [ex, top] = sp(e.x, e.y, hh + .30); if (ex < -30 || ex > VW + 30 || top < -30 || top > VH + 30 || underHud(ex, top)) continue;
       if (e.state === 'alert') mark(ex, top, '#ff4a2c', 1 + .35 * max(0, 1 - e.t * 5)); else if (e.state === 'suspicious' || (e.aware > .05 && !inCombat(e))) eye(ex, top - 5, cl(e.aware), e.aware > .6); else if (e.state === 'search') eye(ex, top - 5, .55 + .2 * sin(t * 4), false);
       else if (e.st.blind > 0 || e.st.stun > 0 || e.state === 'broken') for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; ctx.globalAlpha = .55 + .45 * sin(a); ctx.fillStyle = '#ffe9a8'; const X = ex + cos(a) * 6, Y = top - 1 + sin(a) * 1.8; ctx.beginPath(); ctx.moveTo(X, Y - 1.8); ctx.lineTo(X + .6, Y - .6); ctx.lineTo(X + 1.8, Y); ctx.lineTo(X + .6, Y + .6); ctx.lineTo(X, Y + 1.8); ctx.lineTo(X - .6, Y + .6); ctx.lineTo(X - 1.8, Y); ctx.lineTo(X - .6, Y - .6); ctx.fill(); ctx.globalAlpha = 1; }
       if (e.state === 'wind' && e.perilous) danger(ex, top - 12, e.t); if (e.marked > 0 && !inCombat(e)) { ctx.globalAlpha = min(1, e.marked); ctx.fillStyle = '#e8d8a0'; ctx.beginPath(); ctx.moveTo(ex - 3, top - 15); ctx.lineTo(ex + 3, top - 15); ctx.lineTo(ex, top - 10.5); ctx.fill(); ctx.globalAlpha = 1; }

@@ -421,7 +421,7 @@ class Dress:
         for sd in (1, -1):
             S_ = lambda u, v: np.stack([X + (u - .5) * (w + .5), 2.48 - .42 * v - (.10 if aw != 'reed' else .03) * np.sin(np.pi * v) - .05 * np.sin(np.pi * u) + sd * .006, Z - .85 + 1.9 * v], -1)
             if aw == 'reed': g.grid(S_, 10, 6, 'reed', flip=sd < 0, tint=np.array((1.05, .98, .78)) * r.uniform(.8, 1.1), uv=lambda u, v: (v * 1.6, u * 2.2), rough=.95)
-            else: cx, cy = aw % 4 * .25, aw // 4 * .25; g.grid(S_, 8, 6, 'sign', flip=sd < 0, uv=lambda u, v: (cx + .004 + .242 * u, cy + .004 + .242 * v), rough=.95, flag=lambda u, v: 26 * np.sin(np.pi * v))
+            else: cx, cy = aw % 4 * .25, aw // 4 * .25; g.grid(S_, 8, 6, 'sign', flip=sd < 0, tint=np.array((.74, .60, .50)), uv=lambda u, v: (cx + .004 + .242 * u, cy + .004 + .242 * v), rough=.95, flag=lambda u, v: 26 * np.sin(np.pi * v))
         g.box((X, .72, Z + .1), (w - .2, .06, 1.0), 'cedar', tint=(1.3, 1.2, 1.1), grain=0); [g.box((X + a * (w / 2 - .2), .36, Z + .1), (.08, .7, .9), 'cedar') for a in (-1, 1)]
         if goods == 'food':
             for i in range(5): g.basket(X - w / 2 + .45 + i * .43, Z + .1 + .12 * (i % 2), .17, .13, .75, fill=[(.75, .30, .08), (.5, .10, .06), (.36, .46, .12), (.85, .8, .62), (.45, .28, .16)][i])
