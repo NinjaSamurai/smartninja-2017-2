@@ -3,7 +3,7 @@
 An offline story RPG set in Iga Province in 1580, the year before Oda Nobunaga's armies came.
 
 **Play it on Android:** install `dist/Kagenuma3D.apk` (Android 5.0 or newer, about 93 MB). It asks for no permissions and needs no internet.
-It updates versions 6.0 and 7.0 in place and keeps its saves. Version 5.1 (`dist/Kagenuma.apk`) is a separate app, so saves from it are not carried over.
+It updates versions 6.0 to 8.0 in place and keeps its saves. Version 5.1 (`dist/Kagenuma.apk`) is a separate app, so saves from it are not carried over.
 
 **Play it in a browser:** browsers do not let a page opened from disk load its own files, so start a small local server:
 ```
@@ -19,6 +19,16 @@ His sister Yuki's grave holds nothing but a name...
 
 Five chapters and an epilogue: the burned village → Iga Forest → Ueno market town → Akame Falls → Kuroiwa fortress → Karasu-jō, the Crow Castle.
 Two choices near the end change how the epilogue plays out.
+
+## What is new in version 9
+- **A reason to come back to Ueno.** After Kuroiwa falls an ox cart goes down to the town. The closed apothecary is open, and what he can make for Sota changes how the last chapter ends. It is an invitation, not a gate: the road up to the Crow Castle stays open.
+- **Money has a use:** the smith can set any blade to Ren's hand and line any coat with mail, in two steps each.
+- **Left undone:** the journal keeps one line for every place that still hides something. Whoever stays in one spot for a while after the fighting is over may see a small light there, once in a while.
+- **Try again** right after a lost boss fight. Conversations that have been read once can be skipped, choices never are.
+- **The difficulty is asked at the start** and can be changed at any time. Up to Normal, Ren turns towards the nearest enemy when he strikes. Hard leaves the aiming to you.
+- **The wheel of arts** tells first and chooses second: one touch names an art and says what it does, the next one keeps it ready.
+- **The title remembers** a completed journey and how it ended.
+- Items that did nothing useful are gone, and some two dozen smaller faults in menus, saves and side quests are fixed.
 
 ## What is new in version 8
 - **All sound rebuilt from recordings.** Version 7 still made its sound in code. Now swords, steps, animals, weather, rooms and every instrument are recordings (all public domain, listed in `SOUND_CREDITS.md`). The score is new: flute, biwa, shamisen, koto, low strings and drums.

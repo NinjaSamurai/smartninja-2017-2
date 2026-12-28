@@ -172,8 +172,11 @@ public class MainActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            web.evaluateJavascript("(function(){try{return !!appBack();}catch(e){return false;}})()", handled -> {
-                if (!"true".equals(handled)) moveTaskToBack(true);
+            if (event.getRepeatCount() > 0) return true;   // held down: once is enough
+            web.evaluateJavascript("(function(){try{return !!appBack();}catch(e){return false;}})()", new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String handled) {
+                    if (!"true".equals(handled)) moveTaskToBack(true);
+                }
             });
             return true;
         }

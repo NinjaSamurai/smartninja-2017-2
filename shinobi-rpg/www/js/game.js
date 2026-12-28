@@ -343,7 +343,7 @@ async function gameOver() {
 }
 
 /* ----- title: the logo over the living scene ----- */
-const VERSION = '8.0';
+const VERSION = '9.0';
 function drawTitle() {
   const t = G.time - (Title.t0 || (Title.t0 = G.time)), k = easeOut(t / 1.8), lx = VW * .235; ctx.save();
   const g = ctx.createLinearGradient(0, 0, VW * .62, 0); g.addColorStop(0, 'rgba(8,7,11,.80)'); g.addColorStop(.55, 'rgba(8,7,11,.42)'); g.addColorStop(1, 'rgba(8,7,11,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY);
@@ -369,7 +369,7 @@ class RoadChoice extends ListMenu {
   draw() {
     this.t0 = this.t0 || G.time; const k = easeOut((G.time - this.t0) / .25), { x, y, w, h, lh } = this; ctx.save(); ctx.globalAlpha *= k; ctx.fillStyle = 'rgba(6,5,8,.5)'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); const op = ONPAPER; ONPAPER = true; washi(x, y, w, h);
     text(this.o.title, x + 16, y + 6, { size: 13, fam: 'm', color: GOLDT, ls: .5 }); let yy = y + 27;
-    this.items.forEach((it, q) => { const on = q === this.i; if (on) { if (this.li !== q) { this.li = q; this.lt = G.time; } rowStroke(x, yy - 4.5, w, lh + 5, '#9c2c1e', .95, clamp((G.time - this.lt) * 7, .3, 1)); }
+    this.items.forEach((it, q) => { const on = q === this.i; if (on) { if (this.li !== q) { this.li = q; this.lt = G.time; } const a = clamp((G.time - this.lt) * 7, .3, 1); ctx.save(); ctx.beginPath(); ctx.rect(x - 4, yy - 12, (w + 8) * a, lh + 20); ctx.clip(); inkBar(x + 7, yy - 3, w - 40, lh, '#9c2c1e', .95); inkBar(x + 9, yy - .5, w - 46, lh - 5, '#9c2c1e', .9); ctx.restore(); }
       text(it.label, x + 20, yy + 3, { size: 13, fam: 'm', color: on ? '#fff3d8' : BONE, raw: on }); text(DIFF_SAY[q], x + 20, yy + 20.5, { size: 10.4, color: on ? '#ffe9c4' : UIC.sub, raw: on }); yy += lh; });
     const s = onTouch() ? (this.armed != null ? 'Tap again to begin' : 'It can be changed at any time in Settings') : 'It can be changed at any time in Settings', q = this.armed != null && onTouch(); ONPAPER = false; ctx.font = font(10); const fw = ctx.measureText(s).width; inkStroke('stroke', VW / 2 - fw / 2 - 16, y + h + 5, fw + 48, 19, q ? VERM : INK, .85); text(s, VW / 2, y + h + 8.5, { size: 10, align: 'center', color: q ? '#fff3d8' : GOLDT }); ONPAPER = op; ctx.restore();
   }
@@ -406,7 +406,7 @@ const HOWTO = [
     ['move', 'Move', 'Eight directions only, so a stone is easy to line up. Walk straight into it to push.'],
     ['run', 'Run', 'Fast, tiring and loud.'],
     ['sneak', 'Sneak', 'Slow and quiet. Darkness hides you, and so does tall grass.'],
-    ['ok', 'Strike, talk, search', 'Three taps make a combo. Hold and let go for a spinning cut.'],
+    ['ok', 'Strike, talk, search', 'Three taps make a combo. Hold and let go for a spinning cut. Up to Normal, Ren turns to the nearest enemy.'],
     ['cancel', 'Dodge and guard', 'Tap with a direction to roll. Hold to guard.']]],
   ['The blade', '刃', [
     ['seal:弾', 'Parry', 'Raise your guard just before the blow lands. It costs you nothing and breaks their stance.'],
@@ -417,7 +417,7 @@ const HOWTO = [
   ['Tools and roads', '道', [
     ['shuriken', 'Shuriken', 'One Ki each. Ki comes back with time and with clean hits.'],
     ['tech', 'Chosen art', 'Uses the technique, bomb or medicine you have ready.'],
-    ['wheel', 'Wheel of arts', 'Time stands still while you choose what to keep ready.'],
+    ['wheel', 'Wheel of arts', 'Time stands still. The first touch tells you what an art does, the second keeps it ready.'],
     ['menu', 'Menu', 'Items, gear, treasures, training, journal, map and settings.'],
     ['seal:蔵', 'Look closely', 'Cut bushes, smash pots, blast cracked walls. Jizō statues and inns heal you and record your road.']]],
 ];
@@ -509,7 +509,7 @@ async function boot() {
 window.G = G;
 function appHidden() { Read.write(); if (G.leaving || G.mode !== 'map' || !G.pl) return; if (Auto.can()) Auto.write(); if (!UI.stack.length && (!G.busy || G.inFight) && G.pl.state !== 'dead' && inDanger()) run(openMenu); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) appHidden(); });
-window.appBack = () => { if (G.mode === 'title' && UI.stack.length <= 1 && !(UI.top() instanceof HowTo)) return false; const a = UI.stack.length ? 'cancel' : 'menu'; Input.press(a); setTimeout(() => Input.release(a), 60); return true; };
+window.appBack = () => { const t = UI.top(); if (G.mode === 'title' && (!t || t instanceof PressStart || (t.items && t.items[0].label === 'New Journey'))) return false; const a = UI.stack.length ? 'cancel' : 'menu'; Input.press(a); setTimeout(() => Input.release(a), 60); return true; };
 boot();
 
 /* ----- ambience: wind sway, cloud shadows, light shafts, colour grading ----- */

@@ -432,7 +432,7 @@ cv.addEventListener('pointerdown', e => {
 });
 // a tap on a line of a list
 function listTap(top, i) {
-  if (top.o.once && top.armed === i && G.time - top.at < .6) return; if (top.armed !== i) top.at = G.time; const moved = top.i !== i; if (moved) { top.i = i; Snd.sfx(top.o.two ? 'inspect' : 'cursor'); if (top.o.onMove) top.o.onMove(i); } if (top.o.two && top.armed !== i) { top.armed = i; if (!moved) Snd.sfx('inspect'); } else Input.pr.ok = true; }
+  if (top.o.once && top.armed === i && G.time - top.at < .35) return; if (top.armed !== i) top.at = G.time; const moved = top.i !== i; if (moved) { top.i = i; Snd.sfx(top.o.two ? 'inspect' : 'cursor'); if (top.o.onMove) top.o.onMove(i); } if (top.o.two && top.armed !== i) { top.armed = i; if (!moved) Snd.sfx('inspect'); } else Input.pr.ok = true; }
 let LDR = null;
 cv.addEventListener('pointermove', e => { const D = LDR; if (!D || e.pointerId !== D.id) return; if (UI.top() !== D.top) { LDR = null; return; } const d = (e.clientY * UIR - OY) / SCALE - D.y; if (Math.abs(d) > 6) D.on = 1; if (!D.on) return; const L = D.top, s = clamp(Math.round(D.s - d / L.lh), 0, L.items.length - L.rows); if (s !== L.scroll) { L.scroll = s; L.i = clamp(L.i, s, s + L.rows - 1); L.armed = null; } });
 for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => { const D = LDR; if (!D || e.pointerId !== D.id) return; LDR = null; if (k === 'pointerup' && !D.on && UI.top() === D.top && D.i >= D.s && D.i < D.s + D.top.rows && D.top.items[D.i]) listTap(D.top, D.i); });

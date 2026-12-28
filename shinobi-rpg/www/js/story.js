@@ -733,11 +733,17 @@ async function finalScene() {
   { const g = npcById('gensai'); if (g) g.pose = 'dead'; } await wait(.6);
   await say("Kuroda Gensai — Isshin's first son — is dead.");
   if (F('gensaiHand')) { rise(1.2); await wait(1.0); }
-  setF('end');
+  { // the three of them on the floor, a little way off from the dead man
+    await fadeOut(.6); const n = npcById('sota') || {}, d = npcById('gensai'), X = d && d.px > 14.5 * 16 ? 11.2 : 18.2; n.hidden = false; n.px = X * 16; n.py = 7.9 * 16; n.x0 = Math.floor(X); n.y0 = 7; n.pose = 'seiza'; n.dir = 'down';
+    G.pl.x = (X + .82) * 16; G.pl.y = 8.05 * 16; G.pl.vx = G.pl.vy = 0; face(G.pl, -1, -.10); kneel(.1); for (const c of G.party || []) { const dog = c.kind === 'kuro'; c.x = (X + (dog ? .75 : -.92)) * 16; c.y = (dog ? 7.0 : 7.95) * 16; c.vx = c.vy = 0; face(c, n.px - c.x, n.py - c.y); }
+    shot(X, 7.95, { d: 5.3, p: 7, fy: .74, y: -12, dof: .4, cut: 1, key: 1, mv: { d: -.7, s: 16 } }); await fadeIn(.7);
+  }
   await say("Sota's hands have begun to shake. He looks at them as if they belonged to somebody else.");
   await say('Yuki', 'It is the hour when they used to bring him the cup.');
   if (F('cure')) { takeItem('twists'); await say('You unfold the first of forty papers. He swallows it, and makes the face he made when he was seven.'); await say('Sota', 'That is disgusting, niisan.'); await say('Nobody has said anything better to you in a month.'); }
   else { await say('Ren', 'Then we hold them.'); await say('Yuki takes the left one. You take the right.'); }
+  shot(); rise(1.1); { const n = npcById('sota'); if (n) n.pose = null; } await wait(.5);
+  setF('end');
   await say('Ren', "It's over. Let's go home.");
   await epilogue();
 }
