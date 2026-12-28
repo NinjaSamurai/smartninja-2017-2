@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kagenuma: Ashes of the Shinobi</title>
+<meta name="theme-color" content="#000000">
+<style>
+@font-face{font-family:KText;src:url(fonts/text.woff2) format('woff2');font-weight:400;font-style:normal}
+@font-face{font-family:KText;src:url(fonts/text-i.woff2) format('woff2');font-weight:400;font-style:italic}
+@font-face{font-family:KText;src:url(fonts/text-b.woff2) format('woff2');font-weight:700;font-style:normal}
+@font-face{font-family:KMincho;src:url(fonts/mincho.woff2) format('woff2');font-weight:400 700}
+@font-face{font-family:KBrush;src:url(fonts/brush.woff2) format('woff2')}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+#world{display:block;position:fixed;left:0;top:0}
+#game{display:block;position:fixed;left:0;top:0;z-index:1}
+#touch{z-index:2;position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;--ts:1;opacity:.75;font-family:KBrush,KMincho,serif;color:#ece2cb}
+#stickzone{position:absolute;left:0;top:22vh;width:48vw;bottom:0;pointer-events:auto;touch-action:none}
+#dpad{position:absolute;left:4vmin;bottom:5vmin;width:calc(36vmin*var(--ts));height:calc(36vmin*var(--ts));border-radius:50%;background:radial-gradient(circle,rgba(12,10,13,.10) 40%,rgba(12,10,13,.42) 66%,rgba(12,10,13,0) 71%);pointer-events:auto;touch-action:none}
+#dpad:before{content:"";position:absolute;inset:3%;background:url(assets3d/ui/enso.webp) center/100% 100% no-repeat;opacity:.42;filter:invert(1) sepia(.5) brightness(.9)}
+#dpad .mk{position:absolute;inset:0;width:100%;height:100%;opacity:.5}
+#dpad .knob{position:absolute;left:32%;top:32%;width:36%;height:36%;border-radius:50%;background:radial-gradient(circle at 42% 36%,rgba(236,226,203,.62),rgba(190,172,136,.40) 62%,rgba(120,100,76,.30));box-shadow:0 .4vmin 1.6vmin rgba(0,0,0,.45)}
+#dpad.live .knob{background:radial-gradient(circle at 42% 36%,rgba(246,238,218,.9),rgba(205,186,148,.62) 62%,rgba(130,108,80,.45))}
+.btn{position:absolute;width:calc(16vmin*var(--ts));height:calc(16vmin*var(--ts));display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;font-size:calc(7.6vmin*var(--ts));line-height:1;text-shadow:0 .3vmin .8vmin rgba(0,0,0,.7);transition:transform .08s}
+.btn:before{content:"";position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(circle,rgba(14,11,14,.66) 52%,rgba(14,11,14,.40) 62%,rgba(14,11,14,0) 71%);z-index:-1}
+.btn:after{content:"";position:absolute;inset:0;background:url(assets3d/ui/enso.webp) center/100% 100% no-repeat;opacity:.42;filter:invert(1) sepia(.5) brightness(.95);z-index:-1}
+.btn b,.btn span,.btn svg{position:relative;top:-11%;font-weight:400}.btn i{position:absolute;left:0;right:0;text-align:center;bottom:11%;font:700 calc(3.1vmin*var(--ts))/1 KText,serif;color:#e6c88e;font-style:normal;letter-spacing:.02em;text-shadow:0 0 .8vmin #000,0 0 .4vmin #000}#btnA i{font-size:calc(3.5vmin*var(--ts));bottom:12%}.btn.sm i{font-size:calc(3.05vmin*var(--ts));bottom:6%}#btnM i{font-size:calc(2.9vmin*var(--ts));bottom:0}.btn.sm svg{width:40%;height:40%}
+.btn.on{transform:scale(.92)}.btn.on:before{background:radial-gradient(circle,rgba(168,46,36,.85) 50%,rgba(168,46,36,.45) 62%,rgba(168,46,36,0) 71%)}
+.btn svg{width:46%;height:46%;filter:drop-shadow(0 .3vmin .5vmin rgba(0,0,0,.6))}
+#btnA{right:4vmin;bottom:calc(14vmin*var(--ts));width:calc(20vmin*var(--ts));height:calc(20vmin*var(--ts));font-size:calc(10vmin*var(--ts))}
+#btnB{right:calc(26vmin*var(--ts));bottom:4vmin}
+#btnS{right:calc(26vmin*var(--ts));bottom:calc(23vmin*var(--ts))}
+.btn.sm{width:calc(13vmin*var(--ts));height:calc(13vmin*var(--ts));font-size:calc(6vmin*var(--ts))}
+#btnT{right:6.5vmin;bottom:calc(37vmin*var(--ts))}
+#btnW{right:calc(23vmin*var(--ts));bottom:calc(39vmin*var(--ts))}
+#btnN{left:5vmin;bottom:calc(44vmin*var(--ts))}
+#btnM{right:3.5vmin;top:3.5vmin;width:calc(11vmin*var(--ts));height:calc(11vmin*var(--ts))}
+#btnM[data-n]:not([data-n=""]) svg:last-child{overflow:visible}#btnM[data-n]:not([data-n=""])>u{display:flex}.btn>u{display:none;position:absolute;right:-4%;top:-4%;width:44%;height:44%;border-radius:50%;background:#c23a26;color:#fff2d6;font:700 calc(3.4vmin*var(--ts))/1 KText,serif;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 0 0 .25vmin rgba(20,10,8,.7);animation:pu 1.6s ease-in-out infinite}.btn.new>u{display:flex;width:24%;height:24%;right:2%;top:2%;font-size:0}#btnM.new[data-n]:not([data-n=""])>u{width:44%;height:44%;right:-4%;top:-4%;font-size:calc(3.4vmin*var(--ts))}.btn.hint{border-radius:50%;animation:hn .9s ease-in-out infinite}@keyframes hn{50%{box-shadow:0 0 0 .9vmin rgba(255,196,96,.85),0 0 3vmin rgba(255,150,60,.8)}}@keyframes pu{50%{transform:scale(1.12)}}
+#touch .btn,#dpad{transition:opacity .2s,transform .08s}#touch.menu .btn,#touch.menu #dpad{opacity:0;pointer-events:none}
+#load{position:fixed;inset:0;z-index:5;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#c9b890;font:italic 15px KText,Georgia,serif;transition:opacity .8s}
+#load.off{opacity:0;pointer-events:none}
+#load b{font:400 72px KBrush,KMincho,serif;color:#b3322a;letter-spacing:.2em;margin:0 0 26px .2em}
+#ldtrack{width:min(300px,50vw);height:2px;background:#26221c}#ldbar{height:100%;width:0;background:#c9a45c;transition:width .2s}
+#ldmsg{margin-top:16px;opacity:.7;max-width:70vw;text-align:center}
+</style>
+</head>
+<body>
+<div id="load"><b>影沼</b><div id="ldtrack"><div id="ldbar"></div></div><div id="ldmsg">Lighting the lanterns…</div></div>
+<canvas id="world"></canvas>
+<canvas id="game"></canvas>
+<div id="touch">
+  <div id="stickzone"></div>
+  <div id="dpad"><svg class="mk" viewBox="0 0 100 100" fill="#ece2cb"><path d="M50 8l4.2 6.2q-4.2-1.7-8.4 0zM92 50l-6.2 4.2q1.7-4.2 0-8.4zM50 92l-4.2-6.2q4.2 1.7 8.4 0zM8 50l6.2-4.2q-1.7 4.2 0 8.4z"/><g opacity=".55"><circle cx="79.5" cy="20.500" r="1.300"/><circle cx="79.500" cy="79.500" r="1.300"/><circle cx="20.500" cy="79.500" r="1.300"/><circle cx="20.500" cy="20.500" r="1.300"/></g></svg><div class="knob"></div></div>
+  <div class="btn" id="btnA"><b>斬</b><i>Strike</i></div>
+  <div class="btn" id="btnB"><b>避</b><i>Dodge</i></div>
+  <div class="btn sm" id="btnS"><svg viewBox="0 0 48 48" fill="#ece2cb"><path fill-rule="evenodd" d="M24 1q2 12 7 16 6 4 16 7-11 2-16 7-4 5-7 16-2-11-7-16-5-5-16-7 11-3 16-7 5-5 7-16zm0 19.500a3.500 3.500 0 1 0 .01 0z"/></svg><i>Throw</i></div>
+  <div class="btn sm" id="btnT"><span>術</span><i>Art</i></div>
+  <div class="btn sm" id="btnW"><b>輪</b><i>Wheel</i><u></u></div>
+  <div class="btn sm" id="btnN"><b>忍</b><i>Sneak</i></div>
+  <div class="btn" id="btnM"><svg viewBox="0 0 48 48" fill="none" stroke="#ece2cb" stroke-width="4.200" stroke-linecap="round"><path d="M8 13q15-3 32-1M8 24q17-2 31 0M9 35q14-2 30 1"/></svg><i>Menu</i><u></u></div>
+</div>
+<script src="js/r3d.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/skin.js"></script>
+<script src="js/data.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/inventory.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/player.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/companions.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/story.js"></script>
+<script src="js/world.js"></script>
+<script src="js/places.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

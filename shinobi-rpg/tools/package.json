@@ -1,0 +1,12 @@
+{
+  "name": "kagenuma-tools",
+  "private": true,
+  "description": "Build tooling for Kagenuma: bundles src3d/ and three.js into www/js/r3d.js",
+  "scripts": {
+    "build": "node build3d.mjs"
+  },
+  "devDependencies": {
+    "three": "0.187.0",
+    "esbuild": "0.28.2"
+  }
+}
