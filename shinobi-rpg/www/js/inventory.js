@@ -11,7 +11,7 @@ const INV_TABS = [
 const INV_GRID = [
   ['skill', 'breath'], ['skill', 'smoke'], ['skill', 'blind'], ['skill', 'iai'], ['skill', 'needle'], ['skill', 'mist'],
   ['skill', 'stitch'], ['skill', 'camellia'], ['tool', 'horoku'], ['tool', 'makibishi'], ['tool', 'smokeball'], ['shuriken', 'shuriken'],
-  ['use', 'onigiri'], ['use', 'salve'], ['use', 'hyorogan'], ['use', 'tonic'], ['use', 'gedoku'], ['use', 'eyewash'],
+  ['use', 'onigiri'], ['use', 'salve'], ['use', 'hyorogan'], ['use', 'tonic'],
 ];
 const INV_KEYS = ['hairpin', 'letter', 'box', 'camellia', 'alphabet', 'papers', 'war_fan', 'permit', 'crow_sandals', 'orders', 'iron_sand', 'lost_charm', 'girl_blade'];
 const SKILL_HUE = { breath: '#3f7a50', smoke: '#5c5f6c', blind: '#96702a', iai: '#30588e', needle: '#664488', mist: '#2f7884', stitch: '#4a3a52', camellia: '#b0282a', shuriken: '#3a3f50' };
@@ -54,8 +54,6 @@ function isActiveItem(id) { return !!(id && (TOOLS[id] || (ITEMS[id] && ITEMS[id
 function consumeItem(id, p) {
   const it = ITEMS[id];
   if (!it || count(id) < 1) return [false, 'None left'];
-  if (it.cure === 'poison') { if (!(p && p.poisonT > 0)) return [false, 'You are not poisoned']; p.poisonT = 0; }
-  else if (it.cure === 'blind') { if (!(p && p.blindT > 0)) return [false, 'Your eyes are clear']; p.blindT = 0; }
   else {
     if ((!it.heal || P.hp >= maxHP()) && (!it.ki || P.ki >= maxKi())) return [false, 'No need right now'];
     if (it.heal) { P.hp = Math.min(maxHP(), P.hp + it.heal); if (G.inFight || inDanger()) G.flags.heals = (G.flags.heals || 0) + 1; }
@@ -84,7 +82,8 @@ function equipItem(slot, id) {
 }
 
 const QUALN = ['Low', 'Medium', 'High', 'Ultra'];
-const DIFF_TIPS = ['Story: enemies are weak and slow to notice you — for the tale alone.', 'Easy: gentler fights and more forgiving guards.', 'Normal: the intended balance.', 'Hard: tougher, sharper-eyed enemies who hit harder.'];
+const DIFF_SAY = ['For the tale alone. Blows barely hurt, and your blade finds the enemy by itself.', 'Gentler fights, slower guards, and your blade finds the enemy by itself.', 'As it was meant to be. Your blade still turns to the nearest enemy.', 'Sharper eyes, harder blows, and nobody guides your hand.'];
+const DIFF_TIPS = DIFF_NAMES.map((n, i) => n + ': ' + DIFF_SAY[i]);
 /* ---------- the pause screen ---------- */
 class PauseScreen extends Widget {
   constructor(tab) {

@@ -159,7 +159,7 @@ function updatePlayer(dt) {
       fric(p.t < T2 ? 7 : 12);
       if (p.t >= T1 * .3 && !p.stepped) {   // step in: the blade has to arrive, not the number
         p.stepped = true; const [dx, dy] = dv, e = p.aimT, gap = e && !e.dead ? Math.hypot(e.x - p.x, e.y - p.y) - 11 - (e.rad - 5) : null;
-        const v = gap != null ? clamp(gap * 11, 0, p.combo === 3 ? 230 : 200) : p.combo === 3 ? 95 : 48; p.vx += dx * v; p.vy += dy * v;
+        const v = gap != null ? clamp(gap * 11, 0, (p.combo === 3 ? 230 : 200) + (guided() ? 60 : 0)) : p.combo === 3 ? 95 : 48; p.vx += dx * v; p.vy += dy * v;
       }
       if (!p.swung && !p.whoosh && p.t >= T1 - (p.combo === 3 ? .085 : .055)) { p.whoosh = true; if (p.combo === 3 && Math.random() < .5) Snd.sfx('effort', { x: p.x, y: p.y, v: .7 }); Snd.sfx(W.wt === 'kama' ? 'throw' : p.combo === 3 ? 'swingHeavy' : 'swing', { x: p.x, y: p.y }); }   // air first: it is loudest when the blade passes
       if (p.t >= T1 && !p.swung) {
@@ -226,13 +226,24 @@ function updatePlayer(dt) {
   if (Input.take('wheel') || Input.take('tabL') || Input.take('tabR')) { Snd.sfx('wheel'); UI.push(new TechWheel()); return; }
   if (Input.take('menu')) { run(openMenu); return; }
 }
+/* up to Normal the game lends a hand: a blow, a throw or a drawn cut turns to the nearest foe by itself. On Hard the hand is yours alone */
+const guided = () => diffLv() < 3;
+function nearestFoe(p, r, keep) {
+  let best = null, bs = 1e9; const [ax, ay] = Input.axis(), q = dir8(null, ax, ay), held = q[2] > .3;
+  for (const e of G.ents) if (!e.dead && !e.leaving) {
+    const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || .1; if (d > r || (!inCombat(e) && d > 44) || !onView(e, 6) || !losClear(p, e)) continue;
+    const s = d * (held ? 1.2 - .2 * (dx * q[0] + dy * q[1]) / d : 1) * (e === keep ? .85 : 1); if (s < bs) { bs = s; best = e; }      // the nearest; between two equals the thumb decides, and a combo stays with whom it began
+  }
+  return best;
+}
 function startAttack(p, combo) {
   const cost = combo === 3 ? 15 : 10;
   p.weak = p.st < cost; useSt(p, cost);
   // turn towards the foe you are clearly aiming at (55 degrees, 5 m); a held direction always wins the choice
   const [ax, ay] = Input.axis(), q = dir8(null, ax, ay); if (q[2] > 0.3) face(p, q[0], q[1]);
-  const [fx, fy] = fv(p); let best = null, bs = 1e9;
-  for (const e of G.ents) if (!e.dead) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d > 50 || d < 0.1) continue; const c = (dx * fx + dy * fy) / d; if (c < 0.57) continue; const s = d * (1.6 - c); if (s < bs) { bs = s; best = e; } }
+  const near = guided() ? nearestFoe(p, 66, combo > 1 ? p.aimT : null) : null;
+  const [fx, fy] = fv(p); let best = near, bs = 1e9;
+  if (!near) for (const e of G.ents) if (!e.dead) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d > 50 || d < 0.1) continue; const c = (dx * fx + dy * fy) / d; if (c < 0.57) continue; const s = d * (1.6 - c); if (s < bs) { bs = s; best = e; } }
   p.aimT = best; if (best) face(p, best.x - p.x, best.y - p.y); p.thr = false;
   p.state = 'attack'; p.t = 0; p.combo = combo; p.queued = false; p.swung = false; p.whoosh = false; p.stepped = false; p.tileHit = false; p.hits = new Set(); p.charge = 0; p.charged = false; p.sneak = false;
   G.swing = { x: p.x, y: p.y, v: fv(p), t: 0 };
@@ -255,6 +266,7 @@ function throwShuriken(p) {
   P.ki -= 1; Snd.sfx('throw', { x: p.x, y: p.y });
   let [dx, dy] = fv(p), best = null, bs = 0.9;   // gentle aim assist: 25 degrees
   for (const e of G.ents) if (!e.dead) { const ex = e.x - p.x, ey = e.y - p.y, d = Math.hypot(ex, ey); if (d < 170 && d > 8 && (ex * dx + ey * dy) / d > bs && losClear(p, e)) { bs = (ex * dx + ey * dy) / d; best = e; } }
+  if (!best && guided()) best = nearestFoe(p, 170);
   if (best) { face(p, best.x - p.x, best.y - p.y); [dx, dy] = fv(p); }
   G.proj.push({ x: p.x + dx * 6, y: p.y - 9 + dy * 4, vx: dx * 270, vy: dy * 270, owner: 'player', kind: 'star', mult: 0.6, life: 0.9, t: 0 });
   p.state = 'attack'; p.t = 0.12; p.combo = 1; p.swung = true; p.stepped = true; p.tileHit = true; p.thr = true; p.aimT = null; p.hits = new Set(); p.queued = false;

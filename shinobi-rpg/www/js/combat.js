@@ -35,6 +35,7 @@ function useTech(p) {
   const sk = SKILLS[id];
   if (P.ki < sk.ki) { Snd.sfx('buzz'); num(p.x, p.y - 30, 'Not enough Ki', '#8ab0e0'); return; }
   P.ki -= sk.ki;
+  if (guided() && { iai: 1, needle: 1, stitch: 1, blind: 1 }[id]) { const e = nearestFoe(p, id === 'blind' ? 80 : 150); if (e) face(p, e.x - p.x, e.y - p.y); }
   const [dx, dy] = fv(p);
   switch (id) {
     case 'breath': p.state = 'cast'; p.t = 0; G.flags.heals = (G.flags.heals || 0) + 1; break;
@@ -203,22 +204,31 @@ function clearStage() { G.away = G.away || []; for (const e of G.ents) if (!e.de
 function takeAway() { const g = G.ents.filter(e => e.gone); if (!g.length) return; G.ents = G.ents.filter(e => !e.gone); G.away.push(...g); }
 function bringBack() { for (const e of G.ents) if (e.leaving) { e.leaving = 0; e.state = 'search'; e.t = 3; } for (const e of G.away || []) { e.gone = e.leaving = 0; const h = { x: e.home[0], y: e.home[1] }; if (onView(h, 24)) continue; e.x = h.x; e.y = h.y; e._ox = null; e.vx = e.vy = 0; e.state = 'idle'; e.t = 0; e.aware = 0; G.ents.push(e); } G.away = []; }
 async function battle(ids, o = {}) {
-  Auto.fight(); clearStage();
-  const spots = [];
+  Auto.fight(); clearStage(); Read.stop();
+  const spots = [], p0 = G.pl, was = { x: p0.x, y: p0.y, dir: p0.dir, ang: p0.ang, inv: Object.assign({}, G.inv), gold: G.gold };
   (o.replace || []).forEach(id => { const n = npcById(id); if (n) { spots.push([n.px, n.py, n.dir]); n.hidden = true; } });
-  const list = ids.map((id, i) => {
+  const raise = () => ids.map((id, i) => {
     const s = spots[i] || spawnSpot(i, ids.length);
     const e = spawnEnemy(id, s[0], s[1], { fight: true }); if (o.as) e.spr = o.as; if (i && o.boss) { e.atk *= .72; e.hp = e.maxhp = Math.round(e.maxhp * .75); } // a boss's helpers press, they do not steal the fight
     face(e, G.pl.x - e.x, G.pl.y - e.y); e.state = 'alert'; e.aware = 1; e.t = 0.1; e.cool = 0.6 + i * 0.4;
     return e;
-  });
+  }), list = raise();
   const prevMusic = Music.cur;
-  Music.play(o.music || (o.boss ? 'boss' : 'battle'));
-  if (o.intro) banner(o.intro, '#f0c080');
-  G.bossBar = o.boss ? (list.find(e => e.boss) || list[0]) : null;
+  const open = () => {
+    Music.play(o.music || (o.boss ? 'boss' : 'battle'));
+    if (o.intro) banner(o.intro, '#f0c080');
+    G.bossBar = o.boss ? (list.find(e => e.boss) || list[0]) : null;
+  }; open();
+  // whoever falls here may stand up again on the same spot, whole, with what was in the bag when it began
+  G.retry = () => {
+    const p = G.pl; G.ents = G.ents.filter(e => !list.includes(e) && !e.fight); G.proj.length = 0; G.fx.length = 0; bannerMsgs.length = 0;
+    Object.assign(p, mkPlayer(), { x: was.x, y: was.y, dir: was.dir, ang: was.ang, inv: 1.2, goneOver: false }); P.hp = maxHP(); P.ki = maxKi(); G.inv = Object.assign({}, was.inv); G.gold = was.gold; if (isActiveItem(P.active) && !count(P.active)) { const h = ['onigiri', 'salve', 'tonic'].find(k => count(k)); if (h) P.active = h; }
+    (G.party || []).forEach((k, i) => { k.down = false; k.hp = k.maxhp; k.state = 'follow'; k.x = p.x + (i ? 12 : -12); k.y = p.y + 8; if (!canStandId(k.x, k.y)) { k.x = p.x; k.y = p.y; } });
+    G.hitstop = 0; G.slowmo = 1; G.slowmoT = 0; G.fightDone = 0; list.splice(0, list.length, ...raise()); open(); if (typeof R3 !== 'undefined') R3.snap = true;
+  };
   const prevBusy = G.busy; G.busy = false; G.inFight = true;
   const res = await new Promise(r => { G.fightRes = { r, o, list }; G.fightDone = 0; });
-  G.inFight = false; G.bossBar = null; G.busy = prevBusy; bannerMsgs.length = 0;
+  G.inFight = false; G.bossBar = null; G.retry = null; G.busy = prevBusy; bannerMsgs.length = 0;
   if (res === 'special') { for (const e of list) { const i = G.ents.indexOf(e); if (i >= 0) G.ents.splice(i, 1); } }
   G.proj = G.proj.filter(p => p.owner !== 'enemy'); bringBack();
   if (o.restore) (o.replace || []).forEach(id => { const n = npcById(id); if (n) n.hidden = false; });

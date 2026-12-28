@@ -67,7 +67,7 @@ const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arrow
   KeyZ: 'ok', Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyX: 'cancel', Backspace: 'cancel', KeyK: 'cancel', ShiftLeft: 'sprint', ShiftRight: 'sprint',
   KeyC: 'shuriken', KeyL: 'shuriken', KeyV: 'tech', KeyI: 'tech', KeyQ: 'tabL', KeyE: 'tabR', KeyR: 'wheel', KeyF: 'sneak', ControlLeft: 'sneak', KeyM: 'menu', Tab: 'menu', KeyP: 'menu' };
 window.addEventListener('keydown', e => {
-  if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) Input.press(typeof UI !== 'undefined' && UI.stack.length ? 'cancel' : 'menu'); return; }
+  if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) { const w = typeof UI !== 'undefined' && UI.top(); Input.press(w && !(w.canSkip && w.canSkip()) ? 'cancel' : 'menu'); } return; }
   const a = KEYS[e.code]; if (a) { e.preventDefault(); Input.padOn = false; if (!e.repeat) Input.press(a); }
 });
 window.addEventListener('keyup', e => {

@@ -53,7 +53,7 @@ async function run(fn) {
   if (G.busy || !fn) return;
   Auto.mark(); G.busy = true;
   try { await fn(); } catch (e) { console.error(e); }
-  finally { G.busy = false; G.stepFrom = null; Input.clear(); }
+  finally { G.busy = false; G.stepFrom = null; Read.stop(); Read.prev = null; Input.clear(); }
 }
 
 const visibleNpc = n => !n.hidden && !n.off && (!n.cond || n.cond());
@@ -314,12 +314,12 @@ const Auto = {
 function readSave(k) { try { const d = JSON.parse(localStorage.getItem(k) || 'null'); return d && d.P && d.mapId ? d : null; } catch (e) { return null; } }
 function newestSave() { const a = readSave(SAVE_KEY), b = readSave(AUTO_KEY); return a && b ? ((b.at || 0) > (a.at || 0) ? b : a) : a || b; }
 function hasSave() { return !!newestSave(); }
-function leaveGame() { G.leaving = 1; location.reload(); }
+function leaveGame() { G.leaving = 1; Read.write(); location.reload(); }
 async function loadGame() {
   const d = newestSave();
   if (!d) return false;
   newPlayer(); Object.assign(P, d.P);
-  G.inv = d.inv || {}; G.gold = d.gold || 0; G.flags = d.flags || {}; Fresh.init(); G.playtime = d.playtime || 0;
+  G.inv = d.inv || {}; G.gold = d.gold || 0; for (const k in G.inv) if (!ITEMS[k]) { G.gold += 18 * G.inv[k]; delete G.inv[k]; } if (P.active && !ITEMS[P.active] && !SKILLS[P.active] && !TOOLS[P.active]) P.active = 'onigiri'; G.flags = d.flags || {}; Fresh.init(); G.playtime = d.playtime || 0;
   await loadMap(d.mapId, 0, 0, d.dir, d.x, d.y); Auto.due = 0;
   { // a record from an older version may stand where a stall or a wall stands now: step to the nearest open ground
     const p = G.pl, tx = Math.floor(p.x / 16), ty = Math.floor((p.y + 2) / 16), free = (x, y) => x > 0 && y > 0 && x < G.map.w - 1 && y < G.map.h - 1 && !isSolidTile(tileAt(x, y));
@@ -334,9 +334,10 @@ async function gameOver() {
   await fadeOut(1.0);
   G.mode = 'black'; Music.play('sorrow'); await fadeIn(0.5);
   await narrate(['Ren has fallen.', 'Somewhere far away, a camellia drops from its branch — whole, and silent.'], {});
-  const opts = hasSave() ? ['Load last record', 'Return to title'] : ['Return to title'];
-  const c = await ask(null, 'The story is not over yet.', opts);
-  try { if (hasSave() && c === 0) sessionStorage.setItem('kagenuma_autoload', '1'); } catch (e) {}
+  const again = G.inFight && G.fightRes && G.retry, opts = [...(again ? ['Try again'] : []), ...(hasSave() ? ['Load last record'] : []), 'Return to title'];
+  const c = opts[await ask(null, again ? 'The story is not over yet. The same fight, from its first blow, with all your strength?' : 'The story is not over yet.', opts)];
+  if (c === 'Try again') { await fadeOut(.35); G.retry(); G.mode = 'map'; Snd.sfx('taiko', { v: .6 }); fadeIn(.5); return; }
+  try { if (c === 'Load last record') sessionStorage.setItem('kagenuma_autoload', '1'); } catch (e) {}
   leaveGame();
   await new Promise(() => {});
 }
@@ -349,7 +350,29 @@ function drawTitle() {
   inkImg('enso', lx - 55, 5, 110, 110, '#a82c22', .95 * k);
   text('影', lx - 24, 28, { size: 53, fam: 'b', align: 'center', color: '#f4ead4' }); text('沼', lx + 25, 35, { size: 53, fam: 'b', align: 'center', color: '#f4ead4' });
   ctx.globalAlpha = clamp((t - .5) * 1.2, 0, 1); text('KAGENUMA', lx, 116, { size: 24, fam: 'm', align: 'center', color: '#f4ead4', ls: 5 }); inkStroke('line', lx - 82, 144, 172, 4, VERM, 1, (t - .7) * 1.1); text('Ashes of the Shinobi', lx, 148, { size: 12, italic: true, align: 'center', color: '#d9c597', ls: .3 });
-  ctx.globalAlpha = .5; text(VERSION, VW - 8, VH - 15, { size: 8.5, align: 'right', color: BONE }); ctx.restore();
+  drawCleared(clamp((t - 1.2) * .9, 0, 1)); ctx.globalAlpha = .5; text(VERSION, VW - 8, VH - 15, { size: 8.5, align: 'right', color: BONE }); ctx.restore();
+}
+/* the road was walked to its end once: how it ended stays written beside the title */
+const Cleared = (() => { try { const s = localStorage.getItem('kagenuma_cleared'); if (!s) return null; const d = JSON.parse(s); return typeof d === 'object' && d ? d : { old: 1 }; } catch (e) { return null; } })();
+function recordEnding() {
+  const d = { n: (Cleared && Cleared.n || (Cleared ? 1 : 0)) + 1, t: Math.round(G.playtime || 0), g: F('letterRead') ? 2 : F('gensaiHand') ? 1 : 0, o: F('exiled') ? 0 : 1, d: diffLv() };
+  try { localStorage.setItem('kagenuma_cleared', JSON.stringify(d)); } catch (e) {}
+}
+function drawCleared(a) {
+  const c = Cleared; if (!c || a <= 0) return; ctx.save(); ctx.globalAlpha = a; const x = VW - 20, y = 20, L = c.old ? [] : [['You turned your back on him.', 'You held your brother\'s hand to the end.', 'You read him his father\'s letter.'][c.g], c.o ? 'Gonbei tends the graves.' : 'Gonbei took the road south.'], h = Math.floor(c.t / 3600), m = Math.floor(c.t / 60) % 60;
+  inkSeal('完', x - 13, y + 14, 30, '#a5301f'); const head = 'Journey completed' + (c.n > 1 ? ' ×' + c.n : ''); inkStroke('stroke2', x - 214, y - 3, 184, 20, '#0b0a0d', .55);
+  text(head, x - 38, y - 1, { size: 12, fam: 'm', align: 'right', color: '#f2e2c6', ls: .4 }); L.forEach((l, i) => text(l, x - 38, y + 17 + i * 13, { size: 10, italic: true, align: 'right', color: '#d9c597' })); if (c.t) text((h ? h + ' h ' : '') + m + ' min  ·  ' + DIFF_NAMES[c.d], x - 38, y + 19 + L.length * 13, { size: 9, align: 'right', color: '#c2b28e' }); ctx.restore();
+}
+/* a new road asks how hard it should be, and says in a sentence what each answer means */
+class RoadChoice extends ListMenu {
+  constructor(i) { const w = Math.min(420, VW - 30); super(DIFF_NAMES.map(n => ({ label: n })), { rows: 4, lh: 43, w, x: (VW - w) / 2, y: 30, title: 'How hard should the road be?', index: i, once: 1, two: 1 }); this.lh = 43; this.rows = 4; this.h = 4 * 43 + 34; this.y = (VH - this.h) / 2 - 6; }
+  draw() {
+    this.t0 = this.t0 || G.time; const k = easeOut((G.time - this.t0) / .25), { x, y, w, h, lh } = this; ctx.save(); ctx.globalAlpha *= k; ctx.fillStyle = 'rgba(6,5,8,.5)'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); const op = ONPAPER; ONPAPER = true; washi(x, y, w, h);
+    text(this.o.title, x + 16, y + 6, { size: 13, fam: 'm', color: GOLDT, ls: .5 }); let yy = y + 27;
+    this.items.forEach((it, q) => { const on = q === this.i; if (on) { if (this.li !== q) { this.li = q; this.lt = G.time; } rowStroke(x, yy - 4.5, w, lh + 5, '#9c2c1e', .95, clamp((G.time - this.lt) * 7, .3, 1)); }
+      text(it.label, x + 20, yy + 3, { size: 13, fam: 'm', color: on ? '#fff3d8' : BONE, raw: on }); text(DIFF_SAY[q], x + 20, yy + 20.5, { size: 10.4, color: on ? '#ffe9c4' : UIC.sub, raw: on }); yy += lh; });
+    const s = onTouch() ? (this.armed != null ? 'Tap again to begin' : 'It can be changed at any time in Settings') : 'It can be changed at any time in Settings', q = this.armed != null && onTouch(); ONPAPER = false; ctx.font = font(10); const fw = ctx.measureText(s).width; inkStroke('stroke', VW / 2 - fw / 2 - 16, y + h + 5, fw + 48, 19, q ? VERM : INK, .85); text(s, VW / 2, y + h + 8.5, { size: 10, align: 'center', color: q ? '#fff3d8' : GOLDT }); ONPAPER = op; ctx.restore();
+  }
 }
 const Title = {};
 class PressStart extends Widget {
@@ -364,18 +387,17 @@ async function titleScreen() {
   Music.play('title');
   let at = -1; while (true) {
     const save = hasSave();
-    const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Difficulty', right: DIFF_NAMES[diffLv()] }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
+    const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
       { x: VW * .235 - 85, y: 164, w: 170, lh: 19, bare: 1, cancel: false, index: at >= 0 ? at : save ? 1 : 0 }); at = i;
     if (i === 0) {
       if (save) { const c = await ask(null, 'Start a new journey? The one you have recorded will be left behind for good.', ['Begin', 'Back'], { two: 1 }); if (c !== 0) continue; }
-      const dl = diffLv();
+      const dl = await UI.push(new RoadChoice(2)); if (dl < 0) continue;
       await fadeOut(1.0); Music.stop(); newGame(); setDiff(dl); G.mode = 'black';
       await run(prologue); return;
     }
     if (i === 1) { await fadeOut(0.6); if (await loadGame()) { await fadeIn(0.6); toast('Welcome back.'); return; } }
-    if (i === 2) { setDiff(diffLv() + 1); Snd.sfx('cursor'); Toasts.list.length = 0; toast(DIFF_TIPS[diffLv()]); }
-    if (i === 3) Snd.setOn(!Snd.on);
-    if (i === 4) { Toasts.list.length = 0; await howToPlay(); }
+    if (i === 2) Snd.setOn(!Snd.on);
+    if (i === 3) { Toasts.list.length = 0; await howToPlay(); }
   }
 }
 /* the scroll of the arts: three illustrated sheets instead of a wall of words */
@@ -485,7 +507,7 @@ async function boot() {
   await titleScene(); hide(); titleScreen();
 }
 window.G = G;
-function appHidden() { if (G.leaving || G.mode !== 'map' || !G.pl) return; if (Auto.can()) Auto.write(); if (!UI.stack.length && (!G.busy || G.inFight) && G.pl.state !== 'dead' && inDanger()) run(openMenu); }
+function appHidden() { Read.write(); if (G.leaving || G.mode !== 'map' || !G.pl) return; if (Auto.can()) Auto.write(); if (!UI.stack.length && (!G.busy || G.inFight) && G.pl.state !== 'dead' && inDanger()) run(openMenu); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) appHidden(); });
 window.appBack = () => { if (G.mode === 'title' && UI.stack.length <= 1 && !(UI.top() instanceof HowTo)) return false; const a = UI.stack.length ? 'cancel' : 'menu'; Input.press(a); setTimeout(() => Input.release(a), 60); return true; };
 boot();

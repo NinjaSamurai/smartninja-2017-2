@@ -6,8 +6,6 @@ const ITEMS = {
   salve: { name: 'Herbal Salve', type: 'use', price: 45, heal: 130, desc: 'Mugwort and cork-tree bark, pounded to a paste. Restores 130 HP.' },
   hyorogan: { name: 'Hyōrōgan', type: 'use', price: 35, ki: 15, desc: 'Shinobi ration pill of grain, honey and ginseng. Restores 15 Ki.' },
   tonic: { name: 'Ginseng Tonic', type: 'use', price: 160, heal: 9999, ki: 40, desc: 'Rare mountain ginseng. Restores all HP and 40 Ki.' },
-  gedoku: { name: 'Gedoku Pill', type: 'use', price: 18, cure: 'poison', desc: 'Bitter antidote of charcoal and herbs. Cures poison.' },
-  eyewash: { name: 'Eye Wash', type: 'use', price: 18, cure: 'blind', desc: 'Clean water steeped with herbs. Cures blindness.' },
   makibishi: { name: 'Makibishi', type: 'tool', price: 30, desc: 'Iron caltrops. Scatter them on the ground — foes who step on them are hurt and hobbled. Ready it on the wheel of arts.' },
   horoku: { name: 'Hōroku Bomb', type: 'tool', price: 60, desc: 'Clay fire grenade with a short fuse. Blasts foes — and cracked walls. Ready it on the wheel of arts.' },
   smokeball: { name: 'Smoke Ball', type: 'tool', price: 25, desc: 'A Ki-free smoke bomb. Enemies lose track of you. Ready it on the wheel of arts.' },
@@ -77,7 +75,7 @@ const ENEMIES = {
   assassin: { name: 'Crow Assassin', hp: 300, atk: 21, def: 12, agi: 15, xp: 150, mon: 120, spr: 'crow2', boss: 1, spd: 72, moves: [['slash', 3], ['fan', 2], ['vanish', 2], ['powder', 1]], pref: 50, wind: 0.4, cd: 0.9, poison: 0.4 },
 
   guard: { tough: 1, name: 'Samurai Guard', hp: 140, atk: 25, def: 19, agi: 10, xp: 95, mon: 60, spr: 'samurai', spd: 44, moves: [['slash', 3], ['heavy', 2], ['guard', 1]], wind: 0.5, cd: 1.3, drop: ['salve', 0.2] },
-  shinobi: { name: 'Crow Shinobi', hp: 120, atk: 23, def: 15, agi: 20, xp: 105, mon: 70, spr: 'crow', spd: 68, moves: [['slash', 2], ['throw', 2], ['powder', 1]], pref: 60, wind: 0.38, cd: 1.2, poison: 0.35, drop: ['gedoku', 0.3] },
+  shinobi: { name: 'Crow Shinobi', hp: 120, atk: 23, def: 15, agi: 20, xp: 105, mon: 70, spr: 'crow', spd: 68, moves: [['slash', 2], ['throw', 2], ['powder', 1]], pref: 60, wind: 0.38, cd: 1.2, poison: 0.35, drop: ['smokeball', 0.25] },
   dog: { name: 'War Hound', hp: 100, atk: 22, def: 11, agi: 18, xp: 85, mon: 8, spr: 'dog', spd: 82, moves: [['pounce', 1]], cd: 1.2, beast: 1 },
   sniper: { name: 'Matchlock Sniper', hp: 110, atk: 25, def: 14, agi: 10, xp: 115, mon: 80, spr: 'gunner', spd: 34, moves: [['shoot', 1]], pref: 130, cd: 2.0, drop: ['horoku', 0.15] },
   hanzaki: { name: 'Hanzaki, the Iron Crow', hp: 780, atk: 22, def: 22, agi: 12, xp: 600, mon: 400, spr: 'hanzaki', boss: 1, scale: 2, spd: 46, moves: [['heavy', 3], ['spin', 2], ['leap', 2], ['guard', 1]], wind: 0.55, cd: 1.0, reach: 32 },

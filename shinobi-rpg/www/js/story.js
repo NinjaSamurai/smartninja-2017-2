@@ -233,7 +233,7 @@ Object.assign(MAPS.forest, {
     } },
     { id: 'herbwoman', x: 9, y: 9, spr: 'oldwoman', dir: 'down', talk: async () => {
       await say('Herb Gatherer', 'Mugwort for cuts, cork-tree bark for the belly, charcoal for poison. The mountain gives; I only carry. Will you buy?');
-      await shop(['onigiri', 'salve', 'hyorogan', 'gedoku'], 'Herb Gatherer');
+      await shop(['onigiri', 'salve', 'hyorogan'], 'Herb Gatherer');
     } },
     { id: 'tozo', x: 22, y: 2, spr: 'tozo', dir: 'down', cond: () => !F('tozo'), talk: () => tozoScene() },
     { id: 'tb1', x: 18, y: 3, spr: 'bandit', dir: 'down', cond: () => !F('tozo'), talk: () => tozoScene() },
@@ -293,7 +293,7 @@ Object.assign(MAPS.town, {
   ],
   events: [
     { type: 'door', x: 6, y: 4, run: () => inn(20, 'Innkeeper') },
-    { type: 'door', x: 14, y: 4, run: async () => { await say('Shopkeeper', 'Welcome, welcome! Provisions for the road? Everybody is leaving these days.'); await shop(['onigiri', 'salve', 'hyorogan', 'tonic', 'gedoku', 'eyewash', 'makibishi', 'horoku', 'smokeball'], 'Shopkeeper'); } },
+    { type: 'door', x: 14, y: 4, run: async () => { await say('Shopkeeper', 'Welcome, welcome! Provisions for the road? Everybody is leaving these days.'); await shop(['onigiri', 'salve', 'hyorogan', 'tonic', 'makibishi', 'horoku', 'smokeball'], 'Shopkeeper'); } },
     { type: 'door', x: 28, y: 4, run: () => sakichiTalk() },
     { type: 'door', x: 5, y: 10, run: () => smithTalk() },
     { type: 'door', x: 30, y: 10, run: () => magistrateTalk() },
@@ -330,7 +330,7 @@ async function sakichiTalk() {
   }
   if (await sakichiExtra()) return;
   if (!has('permit') && !F('falls') && !F('tozo')) await say('Sakichi', "Tōzō's camp is up the north trail in the forest. Bring Mizuno something with Tōzō's name on it — preferably still attached.");
-  else if (!F('falls')) await say('Sakichi', 'The Akame pass is crawling with Oda gunners and crow scouts. Carry antidotes. Carry two.');
+  else if (!F('falls')) await say('Sakichi', 'The Akame pass is crawling with Oda gunners and crow scouts. They dip their stars in something. Do not let the first one land.');
   else if (!F('hanzaki')) await say('Sakichi', 'Kuroiwa belongs to a man called Hanzaki. The Iron Crow. Lamellar under his black, and he fights like a landslide — all at once, then nothing.');
   else if (!F('end')) await say('Sakichi', 'Karasu-jō... I know men who went up there to sell secrets. None of them came back down to spend the money.');
   else await say('Sakichi', "They say Gensai is dead. I didn't hear it from you, and you didn't hear it from me — and that one's free.");
@@ -802,7 +802,7 @@ async function epilogue() {
   await fadeIn(2.5);
   await credits([['Kagenuma', 'Ashes of the Shinobi'], ['Made for this game', 'Story, code, music, sound', 'Houses, trees, armour, ink portraits'], ['Given freely (CC0)', 'Surfaces and plants: Poly Haven', 'Movement: Quaternius', 'Bodies: MakeHuman', 'Animals: OpenGameArt'], ['Letters (SIL OFL)', 'Spectral', 'Shippori Mincho', 'Yuji Boku'], ['Thank you for playing.', 'A camellia falls whole.']]);
   await fadeOut(2.5);
-  try { localStorage.setItem('kagenuma_cleared', '1'); } catch (e) {}
+  recordEnding();
   leaveGame();
 }
 

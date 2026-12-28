@@ -17,12 +17,30 @@ const Timers = {
   wait(s) { return new Promise(r => this.list.push({ t: s, r })); },
   update(dt) { for (const t of this.list) t.t -= dt; const done = this.list.filter(t => t.t <= 0); this.list = this.list.filter(t => t.t > 0); done.forEach(t => t.r()); },
 };
-const wait = s => Timers.wait(s);
+const wait = s => Timers.wait(Read.on ? Math.min(s, .04) : s);
+
+/* what has been read once may be passed over the next time: line by line, so that nothing new and no choice is ever lost.  1 = read, 2 = read, and something followed */
+const Read = {
+  m: (() => { try { return JSON.parse(localStorage.getItem('kagenuma_read') || '{}') || {}; } catch (e) { return {}; } })(), on: false, prev: null, tm: 0,
+  key(s) { let h = 2166136261, g = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = Math.imul(h ^ c, 16777619); g = Math.imul(g, 33) ^ c; } return (h >>> 0).toString(36) + ((g >>> 0) % 1296).toString(36); },
+  open(s) { const k = this.key(s); if (this.prev && this.m[this.prev] === 1) { this.m[this.prev] = 2; this.save(); } this.prev = k; const v = this.m[k] || 0; if (!v) this.on = false; return [k, v]; },
+  done(k) { if (!this.m[k]) { this.m[k] = 1; this.save(); } },
+  save() { if (!this.tm) this.tm = setTimeout(() => this.write(), 600); },
+  write() { clearTimeout(this.tm); this.tm = 0; try { localStorage.setItem('kagenuma_read', JSON.stringify(this.m)); } catch (e) {} },
+  go(w) { this.on = true; Snd.sfx('page'); w.finish(); }, stop() { this.on = false; },
+  box: null,
+  mark(w, a) { // the word in the corner
+    this.box = null; if (!w.canSkip() || this.on) return; const k = onTouch() ? '' : kn('menu'), x = VW - 14; ctx.save(); ctx.globalAlpha *= clamp((w.t || 0) * 4, 0, 1) * a; ctx.font = font(11, 0, 0, 'm'); const tw = ctx.measureText('Skip').width + 1.5; ctx.font = font(9, 1); const kw = k ? ctx.measureText(k).width + 12 : 0;
+    inkStroke('stroke', x - tw - kw - 38, 7, tw + kw + 66, 21, INK, .84); uiTri(x - 9, 17.4, 4, 'r', VERM2); uiTri(x - 3, 17.4, 4, 'r', VERM2); text('Skip', x - 18, 10.4, { size: 11, fam: 'm', align: 'right', color: BONE, ls: .3 });
+    if (k) { const kx = x - 24 - tw - kw; ctx.strokeStyle = 'rgba(236,226,203,.6)'; ctx.lineWidth = .7; rrect(kx, 11.2, kw - 2, 12.6, 3); ctx.stroke(); text(k, kx + kw / 2 - 1, 12.6, { size: 9, bold: true, align: 'center', color: '#d9c597' }); }
+    ctx.restore(); this.box = [x - tw - kw - 46, 40];
+  },
+};
 
 const Fade = {
   a: 0, target: 0, speed: 2, res: null, col: '#000',
   to(a, dur = 0.5, col) { if (col) this.col = col; this.target = a; this.speed = Math.abs(a - this.a) / Math.max(0.01, dur);
-    return new Promise(r => { if (this.a === a) { r(); return; } this.res = r; }); },
+    if (Read.on) this.speed *= 4; return new Promise(r => { if (this.a === a) { r(); return; } this.res = r; }); },
   update(dt) { if (this.a !== this.target) { const d = this.speed * dt; this.a = this.a < this.target ? Math.min(this.target, this.a + d) : Math.max(this.target, this.a - d); if (this.a === this.target && this.res) { const r = this.res; this.res = null; r(); } } },
   draw() { if (this.a > 0) { ctx.globalAlpha = this.a; ctx.fillStyle = this.col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } },
 };
@@ -66,7 +84,7 @@ class Dialog extends Widget {
     this.italic = this.think || !name; this.sz = OPT.text ? 15 : 13; this.lh = OPT.text ? 19.5 : 17.5; this.wide = Math.min(VW - 48, 500);
     const tw = this.pimg ? this.wide - 104 : this.wide - 40, lines = wrap(txt, tw, this.sz, false, this.italic);
     this.pages = []; for (let i = 0; i < lines.length; i += 3) this.pages.push(lines.slice(i, i + 3));
-    this.pi = 0; this.ch = 0; this.tk = 0; this.heard(txt); const prev = UI.lastDlg; this.same = prev && prev.name === name && G.time - prev.time < 0.35; this.cont = prev && G.time - prev.time < 0.35;
+    [this.rk, this.seen] = Read.open((name || '') + '|' + txt); this.pi = 0; this.ch = 0; this.tk = 0; if (!Read.on) this.heard(txt); const prev = UI.lastDlg; this.same = prev && prev.name === name && G.time - prev.time < 0.35; this.cont = prev && G.time - prev.time < 0.35;
   }
   /* what the narrator says one can hear, one hears; and a line that begins with a silence begins with a breath */
   heard(t) {
@@ -74,10 +92,11 @@ class Dialog extends Widget {
       : /\bcough/i.test(t) ? 'cough' : /\bhe laughs|the man laughs|laughs once/i.test(t) ? 'chuckle' : /\bshe laughs|children laugh|giggl/i.test(t) ? 'giggle' : /\b(sighs|breathes out)\b/i.test(t) ? 'sigh' : /\bcrows?\b.*(call|caw|answer|scream)|answers but the crows/i.test(t) ? 'crow' : /\bthunder/i.test(t) ? 'thunder' : /\bbell (rings|answers|sounds)/i.test(t) ? 'bellSmall' : null;
     if (s) Snd.sfx(s, { t: this.name ? .02 : .45, v: s === 'thunder' ? .5 : .7, pan: .12, late: 1 });
   }
-  finish(v) { Snd.stop(this.bv, .06); UI.lastDlg = { name: this.name, time: G.time }; super.finish(v); }
+  canSkip() { return this.seen === 2 && !this.noArrow && UI.top() === this; }
+  finish(v) { Read.done(this.rk); Snd.stop(this.bv, .06); UI.lastDlg = { name: this.name, time: G.time }; super.finish(v); }
   total() { return this.pages[this.pi].join('').length; }
   update(dt) {
-    this.t += dt;
+    this.t += dt; if (Read.on && this.seen) { this.finish(); return; } if (this.canSkip() && Input.take('menu')) { Read.go(this); return; }
     if (this.ch < this.total()) {
       this.ch += dt * (this.italic ? 48 : 58); this.tk += dt;
       if (this.tk > (this.tn || .05)) { this.tk = 0; this.tn = .17 + Math.random() * .2; this.bv = Snd.sfx('brush', { v: this.think || !this.name ? .9 : 1.35, r: this.name === 'Ren' ? .94 : 1 }); }   // the page is written while it is read
@@ -88,7 +107,7 @@ class Dialog extends Widget {
     }
   }
   draw() {
-    const k = this.cont ? 1 : easeOut(this.t / .24), kp = this.same ? 1 : easeOut(this.t / .28), h = 84, y = VH - h, x0 = (VW - this.wide) / 2;
+    if (Read.on && this.seen) return; const k = this.cont ? 1 : easeOut(this.t / .24), kp = this.same ? 1 : easeOut(this.t / .28), h = 84, y = VH - h, x0 = (VW - this.wide) / 2;
     ctx.save(); ctx.globalAlpha *= k;
     inkImg('ground', -OX / SCALE - 2, y - 44 + (1 - k) * 14, VW + 2 * OX / SCALE + 4, h + 56, INK, .95); if (this.name) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(8,7,10,.62)'); g.addColorStop(.5, 'rgba(8,7,10,.34)'); g.addColorStop(1, 'rgba(8,7,10,0)'); ctx.save(); ctx.translate(x0 + 48, y + 9); ctx.scale(118, 24); ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore(); }
     let tx = x0 + 20; const n = this.pages[this.pi].length, ty0 = y + (this.name ? 21 : 13 + (3 - n) * 4);
@@ -103,7 +122,7 @@ class Dialog extends Widget {
     let left = Math.floor(this.ch); const col = this.think ? '#c3cfe0' : this.name ? BONE : '#d9cdb2';
     this.pages[this.pi].forEach((ln, i) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; text(s, tx, ty0 + i * this.lh, { size: this.sz, color: col, italic: this.italic }); });
     if (this.ch >= this.total() && !this.noArrow) { const b = Math.sin(this.t * 5) * 1.2; uiTri(x0 + this.wide - 4, VH - 13 + b, 4, 'd', VERM2); }
-    ctx.restore();
+    Read.mark(this, 1); ctx.restore();
   }
 }
 const think = txt => UI.push(new Dialog('Ren', txt, { think: true }));
@@ -150,7 +169,7 @@ class ListMenu extends Widget {
     ONPAPER = op; if (this.o.draw) this.o.draw(this); ctx.restore();
   }
 }
-const menu = (items, o) => UI.push(new ListMenu(items, o));
+const menu = (items, o) => { Read.stop(); return UI.push(new ListMenu(items, o)); };
 /* o.two: for a step that cannot be taken back, the first tap only marks the answer */
 async function ask(name, txt, options, o = {}) {
   if (o.two) o = Object.assign({ once: 1, foot: L => onTouch() ? (L.armed != null ? 'Tap again to decide' : 'This cannot be undone') : '' }, o);
@@ -163,8 +182,11 @@ async function ask(name, txt, options, o = {}) {
 
 /* ----- Narration (full screen) ----- */
 class Narration extends Widget {
-  constructor(pages, o = {}) { super(); this.pages = pages; this.pi = 0; this.ch = 0; this.o = o; this.alpha = 0; this.sz = OPT.text ? 16 : 14; this.lines = wrap(pages[0], 380, this.sz); }
+  constructor(pages, o = {}) { super(); [this.rk, this.seen] = Read.open('#' + pages.join('|')); this.t = 0; this.pages = pages; this.pi = 0; this.ch = 0; this.o = o; this.alpha = 0; this.sz = OPT.text ? 16 : 14; this.lines = wrap(pages[0], 380, this.sz); }
+  canSkip() { return this.seen && (this.seen === 2 || this.pi < this.pages.length - 1) && UI.top() === this; }
+  finish(v) { Read.done(this.rk); super.finish(v); }
   update(dt) {
+    this.t += dt; if (Read.on && this.seen) { this.finish(); return; } if (this.canSkip() && Input.take('menu')) { Read.go(this); return; }
     this.alpha = Math.min(1, this.alpha + dt * 2);
     const tot = this.lines.join('').length;
     if (this.ch < tot) { this.ch += dt * 40; if (Input.take('ok') || Input.take('cancel')) this.ch = tot; }
@@ -175,7 +197,7 @@ class Narration extends Widget {
     if (this.o.title) { text(this.o.title, VW / 2, 34, { size: 14, fam: 'm', align: 'center', color: GOLDT, ls: 1 }); inkStroke('line', VW / 2 - 50, 54, 100, 2.4, VERM, .9); }
     let left = Math.floor(this.ch); const L = this.sz + 9, y0 = VH / 2 - this.lines.length * L / 2;
     this.lines.forEach((ln, i) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; if (!s) return; ctx.font = font(this.sz); const w = ctx.measureText(ln).width; text(s, VW / 2 - w / 2, y0 + i * L, { size: this.sz, color: '#e4dac2' }); });
-    if (this.ch >= this.lines.join('').length) uiTri(VW / 2, VH - 24 + Math.sin(G.time * 5) * 1.2, 4, 'd', VERM2); ctx.restore();
+    if (this.ch >= this.lines.join('').length) uiTri(VW / 2, VH - 24 + Math.sin(G.time * 5) * 1.2, 4, 'd', VERM2); Read.mark(this, this.alpha); ctx.restore();
   }
 }
 // the credits run over the last picture of the valley
@@ -230,7 +252,7 @@ const letter = (paras, o) => { Snd.sfx('page'); return UI.push(new Letter(paras,
 
 class ChapterCard extends Widget {
   constructor(num, title) { super(); this.num = num; this.title = title; this.t = 0; }
-  update(dt) { this.t += dt; if (this.t > 4.2 || (this.t > 0.8 && Input.take('ok'))) this.finish(); }
+  update(dt) { this.t += dt; if (this.t > 4.2 || (this.t > 0.8 && Input.take('ok')) || Read.on && this.t > .9) this.finish(); }
   draw() {
     ctx.save(); ctx.fillStyle = '#060508'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); const t = this.t, a = clamp(Math.min(t * 1.4, (4.2 - t) * 1.6), 0, 1); ctx.globalAlpha = a;
     const kan = /Epilogue/.test(this.num) ? '終' : ['序', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][ROMAN[(this.num.match(/\b([IVX]+|\d+)\b/) || [])[1]] || 0], cy = 92;
@@ -354,7 +376,7 @@ function wheelOptions() {
   const o = [];
   for (const id of P.skills) if (id !== 'shuriken') o.push({ id, name: SKILLS[id].name, glyph: GLYPH[id] || '?', info: SKILLS[id].ki + ' Ki', desc: SKILLS[id].desc, disabled: false });
   for (const id in TOOLS) if (count(id) > 0) o.push({ id, name: TOOLS[id].name, glyph: TOOLS[id].glyph, info: '×' + count(id), desc: TOOLS[id].desc, tool: true });
-  for (const id of ['onigiri', 'salve', 'hyorogan', 'tonic', 'gedoku', 'eyewash']) if (count(id) > 0) o.push({ id, name: ITEMS[id].name, glyph: '', info: '×' + count(id), desc: ITEMS[id].desc, tool: true });
+  for (const id of ['onigiri', 'salve', 'hyorogan', 'tonic']) if (count(id) > 0) o.push({ id, name: ITEMS[id].name, glyph: '', info: '×' + count(id), desc: ITEMS[id].desc, tool: true });
   return o;
 }
 class TechWheel extends Widget {
@@ -427,5 +449,6 @@ cv.addEventListener('pointerdown', e => {
     else if (top.o.cancel !== false && (lx < top.x - 12 || lx > top.x + top.w + 12)) hit('cancel');
     return;
   }
+  if (top.canSkip && top.canSkip() && Read.box && lx > Read.box[0] && ly < Read.box[1]) { hit('menu'); return; }
   hit(top instanceof HowTo && lx < VW * .22 ? 'left' : 'ok');
 });
