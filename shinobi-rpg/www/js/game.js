@@ -214,9 +214,14 @@ let TG = null, TA = null;
 /* the big button says what it will do: strike, or whatever lies in front of you */
 function touchAct(l) { if (l === TA) return; TA = l; const b = document.getElementById('btnA'); if (b) { b.firstElementChild.textContent = l ? '手' : '斬'; b.lastElementChild.textContent = l || 'Strike'; } }
 /* a tap on the line about training points opens the page where they are spent */
-function hudTap(e) { const h = HUD.pts; if (!h || G.mode !== 'map' || UI.stack.length || G.busy || G.inFight) return false; const lx = (e.clientX * UIR - OX) / SCALE, ly = (e.clientY * UIR - OY) / SCALE; if (lx >= h[0] - OX && lx < h[0] + h[2] && ly >= h[1] && ly < h[1] + h[3]) { run(() => openMenu('train')); return true; } return false; }
+let hadUI = 0; window.addEventListener('pointerdown', () => { hadUI = UI.stack.length; }, true);      // a tap that closes a panel is not also a tap on what lies under it
+function hudTap(e) {
+  if (hadUI || G.mode !== 'map' || UI.stack.length || G.busy && !G.inFight) return false; const h = HUD.pts, q = HUD.art, lx = (e.clientX * UIR - OX) / SCALE, ly = (e.clientY * UIR - OY) / SCALE;
+  if (q && lx >= q[0] && lx < q[0] + q[2] && ly < q[3]) { Snd.sfx('wheel'); UI.push(new TechWheel()); return true; }      // the picture of the art in hand opens the wheel
+  if (!h || G.busy || G.inFight) return false; if (lx >= (h[0] || -OX) && lx < h[0] + h[2] && ly >= h[1] && ly < h[1] + h[3]) { run(() => openMenu('train')); return true; } return false; }
 cv.addEventListener('pointerdown', hudTap);
-let TP = -1; function touchPts() { if (TP === P.pts) return; TP = P.pts; const b = document.getElementById('btnM'); if (b) { b.dataset.n = P.pts > 0 ? P.pts : ''; b.lastElementChild.textContent = P.pts || ''; } }
+let TP = -1; let TF = null; function touchPts() { const fr = Fresh.any('gear') || Fresh.any('items') || Fresh.any('treasure') ? 1 : 0, fw = Fresh.any('arts') ? 2 : 0; if (TF !== fr + fw) { TF = fr + fw; document.getElementById('btnM').classList.toggle('new', !!fr); document.getElementById('btnW').classList.toggle('new', !!fw); }
+  if (TP === P.pts) return; TP = P.pts; const b = document.getElementById('btnM'); if (b) { b.dataset.n = P.pts > 0 ? P.pts : ''; b.lastElementChild.textContent = P.pts || ''; } }
 function touchGlyph() { const a = P.active, g = a ? (GLYPH[a] || (TOOLS[a] && TOOLS[a].glyph) || (ITEMS[a] ? '薬' : '術')) : '術'; if (g !== TG) { TG = g; const e = document.querySelector('#btnT span'); if (e) e.textContent = g; } }
 const HUD = { a: 1, hp: null, lag: 0, stA: 0, last: 0, gold: null, gt: 0 };
 function drawHUD() {
@@ -227,7 +232,7 @@ function drawHUD() {
   hudWash(H.a); ctx.save(); ctx.globalAlpha = H.a; const low = P.hp < mh * .25, x = 34, bw = clamp(74 + mh * .16, 92, 138);
   // level seal
   inkSeal(null, 19, 20, 24, p.poisonT > 0 ? '#5d7a34' : low && Math.floor(now * 4) % 2 ? '#e2492f' : '#8e2b22'); text(String(P.lv), 19, 11.6, { size: P.lv > 9 ? 13 : 14, fam: 'm', align: 'center', color: '#f6ead0', shadow: false });
-  ctx.save(); ctx.beginPath(); ctx.arc(19, 20, 13.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(P.xp / xpNext(P.lv), 0, 1)); ctx.strokeStyle = GOLDT; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore(); if (P.pts) { uiDia(29, 9, 3.4, GOLDT); }
+  ctx.save(); ctx.beginPath(); ctx.arc(19, 20, 13.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(P.xp / xpNext(P.lv), 0, 1)); ctx.strokeStyle = GOLDT; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore(); if (P.pts) uiDia(29, 9, 3.4, GOLDT);
   inkStroke('stroke2', x - 2, 9.5, bw + 9, 15, '#0b0a0d', .82); if (H.hp > P.hp) hudFill(x, 12.4, bw, 8.6, H.hp / mh, '#d8b48a'); hudFill(x, 12.4, bw, 8.6, P.hp / mh, p.poisonT > 0 ? '#7f9c3e' : '#c0372a');
   text(String(Math.ceil(P.hp)), x + 5, 11.2, { size: 9, bold: true, color: '#fbeedd' });
   inkStroke('stroke2', x - 2, 22.6, bw * .78 + 8, 9, '#0b0a0d', .78); hudFill(x, 24.4, bw * .78, 4.8, P.ki / mk, '#5f97b4'); text(String(Math.floor(P.ki)), x + bw * .78 + 9, 21.6, { size: 8.5, bold: true, color: KIC });
@@ -237,14 +242,15 @@ function drawHUD() {
   for (const t of tags) { text(t[0], 19, ty, { size: 13, fam: 'b', align: 'center', color: t[2] }); text(t[1], 35, ty + 2, { size: 9.5, italic: true, color: t[2] }); ty += 16; }
   for (const c of G.party || []) { const kc = c.kind === 'kuro' ? '#d9b36c' : '#dc8198'; ctx.font = font(9.5, 0, 0, 'm'); inkStroke('stroke2', 4, ty - .6, 66 + Math.max(40, ctx.measureText(c.name).width + 7), 14.4, '#0b0a0d', .78); text(c.name, 12, ty + 1, { size: 9.5, fam: 'm', color: c.down ? '#a89c90' : '#f1e4c8' }); ctx.font = font(9.5, 0, 0, 'm'); const w = 12 + Math.max(40, ctx.measureText(c.name).width + 7); ctx.fillStyle = 'rgba(8,7,9,.72)'; ctx.fillRect(w - .5, ty + 5.4, 43, 3.6); ctx.fillStyle = c.down ? '#6a4a44' : kc; ctx.fillRect(w, ty + 5.9, 42 * clamp(c.hp / c.maxhp, 0, 1), 2.6); if (c.down) text('down', w + 47, ty + 1.5, { size: 8.5, italic: true, color: '#b09a8c' }); ty += 14; }
   // points waiting to be spent: one quiet line that can be tapped
-  H.pts = null; if (P.pts > 0 && !G.inFight && !G.busy) { const s = P.pts + (P.pts > 1 ? ' training points' : ' training point'), age = H.ptN === P.pts ? now - H.ptT : (H.ptN = P.pts, H.ptT = now, 0), glow = age < 6 ? .5 + .5 * Math.sin(now * 5) : 0; ctx.font = font(10); const w = ctx.measureText(s).width; ty += 3; inkStroke('stroke', 2, ty - 2, w + 62, 19, age < 6 ? '#7c2216' : '#2a1512', .9); ptsSeal(18, ty + 7, 6, now); ctx.globalAlpha *= .86 + .14 * glow; text(s, 29, ty + 1.6, { size: 10, color: '#f7dfa8' }); H.pts = [0, ty - 7, w + 54, 30]; ty += 20; } else if (!P.pts) H.ptN = 0;
+  H.pts = null; if (P.pts > 0 && !G.inFight && !G.busy) { const s = P.pts + (P.pts > 1 ? ' training points' : ' training point'), age = H.ptN === P.pts ? now - H.ptT : (H.ptN = P.pts, H.ptT = now, 0), glow = age < 6 ? .5 + .5 * Math.sin(now * 5) : 0; ctx.font = font(10); const w = ctx.measureText(s).width; ty += 3; const X = onTouch() && ty + 20 > VH * (1 - .575 * [.82, 1, 1.2][OPT.tsize]) ? 60 : 0;   // beside the Sneak button, not under it
+    inkStroke('stroke', X + 2, ty - 2, w + 62, 19, age < 6 ? '#7c2216' : '#2a1512', .9); ptsSeal(X + 18, ty + 7, 6, now); ctx.globalAlpha *= .86 + .14 * glow; text(s, X + 29, ty + 1.6, { size: 10, color: '#f7dfa8' }); H.pts = [X, ty - 7, w + 54, 30]; ty += 20; } else if (!P.pts) H.ptN = 0;
   H.bot = ty; ctx.restore();
   // right side: money, and what T holds
   if (Input.touch) { touchGlyph(); touchPts(); } if (H.gold !== G.gold) { H.gold = G.gold; H.gt = now; } const mr = Input.touch ? 46 : 0, ga = now - H.gt < 4 || !calm || H.idle < 3 ? 1 : .42; ctx.save(); ctx.globalAlpha = Math.max(H.a, ga * (now - H.gt < 4 ? 1 : 0)); const rx = VW - 12 - mr;
   const tl = isActiveItem(P.active) ? (TOOLS[P.active] || ITEMS[P.active]) : null, sk = P.active && !tl ? SKILLS[P.active] : null, can = tl ? count(P.active) > 0 : sk ? P.ki >= sk.ki : false, s = 30;
-  if (tl || sk) { ctx.save(); ctx.globalAlpha *= can ? 1 : .55; if (tl) ctx.drawImage(itemIcon(P.active), rx - s, 6, s, s); else techSeal(P.active, rx - s / 2, 21, s, true); ctx.restore(); text(tl ? '×' + count(P.active) : sk.ki + ' Ki', rx - s / 2, 35, { size: 9, bold: true, align: 'center', color: tl ? GOLDT : KIC }); if (!onTouch()) uiBadge(kn('tech'), rx - s - 1.5, 4.5, '#7a241c'); }
+  if (tl || sk) { ctx.save(); ctx.globalAlpha *= can ? 1 : .55; if (tl) ctx.drawImage(itemIcon(P.active), rx - s, 6, s, s); else techSeal(P.active, rx - s / 2, 21, s, true); ctx.restore(); text(tl ? '×' + count(P.active) : sk.ki + ' Ki', rx - s / 2, 35, { size: 9, bold: true, align: 'center', color: tl ? GOLDT : KIC }); text(tl ? tl.name : sk.name, rx + (onTouch() ? 8 : 0), 45.5, { size: 9.5, fam: 'm', align: 'right', color: '#f1e4c8' }); if (!onTouch()) uiBadge(kn('tech'), rx - s - 1.5, 4.5, '#7a241c'); }
   else { inkImg('tile', rx - s, 6, s, s, null, .25); text(kb('tech'), rx - s / 2, onTouch() ? 13 : 14, { size: onTouch() ? 13 : 11, bold: !onTouch(), fam: onTouch() ? 'b' : 't', align: 'center', color: '#a89a7c' }); }
-  ctx.font = font(11, 1); const gw = ctx.measureText(String(G.gold)).width; text(String(G.gold), rx - s - 10, 9, { size: 11, bold: true, align: 'right', color: '#ecd3a0' }); drawMon(rx - s - 18 - gw, 15.4, 5.2); ctx.restore();
+  H.art = [rx - s - 6, 0, s + 14, 58]; ctx.font = font(11, 1); const gw = ctx.measureText(String(G.gold)).width; text(String(G.gold), rx - s - 10, 9, { size: 11, bold: true, align: 'right', color: '#ecd3a0' }); drawMon(rx - s - 18 - gw, 15.4, 5.2); ctx.restore();
   if (G.bossBar && !G.bossBar.dead) {
     const b = G.bossBar, w = Math.min(280, VW - 180), bx = VW / 2 - w / 2, by = VH - 25; if (b._hs == null || b._hs < b.hp) b._hs = b.hp; if (b.hp < b._hs) b._hs = Math.max(b.hp, b._hs - b.maxhp * dt * .22);
     text(b.name, VW / 2, by - 17, { size: 12.5, fam: 'm', align: 'center', color: '#f2e2c6', ls: 1 }); inkStroke('stroke2', bx - 6, by - 3, w + 18, 14, '#0b0a0d', .85); hudFill(bx, by - .2, w, 7.6, b._hs / b.maxhp, '#d8b48a'); hudFill(bx, by - .2, w, 7.6, b.hp / b.maxhp, b.enraged ? '#e2492f' : '#b3322c');
@@ -265,7 +271,7 @@ async function openChest(x, y, c) {
   if (G.flags[k]) { await say('The chest is empty.'); return; }
   setF(k); Snd.sfx('door');
   if (c.gold) { await say('Inside: a pouch of coins.'); addGold(c.gold); if (G.mapId === 'forest') await paperFound('tozo', 'Under the coins, folded small, is a sheet of printed paper that smells of clove oil.'); }
-  else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it in the pause menu — Gear tab.' : c.item === 'iron_sand' ? '(' + Math.min(3, count('iron_sand') + (c.n || 1)) + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
+  else if (['weapon', 'armor', 'charm', 'key'].includes(ITEMS[c.item].type) || c.n > 1 || ITEMS[c.item].type === 'tool') { await itemGet(c.item, c.n || 1, ['weapon', 'armor', 'charm'].includes(ITEMS[c.item].type) ? 'Equip it in the menu, under Gear.' : c.item === 'iron_sand' ? '(' + Math.min(3, count('iron_sand') + (c.n || 1)) + ' of 3)' : ''); if (c.item === 'iron_sand' && count('iron_sand') >= 3 && qst('moon') === 1) questStage('moon', 2); if (c.item === 'lost_charm' && qst('kota') === 1) questStage('kota', 2); }
   else { give(c.item, c.n || 1); await say('Inside: ' + ITEMS[c.item].name + '.'); }
 }
 
@@ -280,7 +286,7 @@ async function loadGame() {
   let d; try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
   if (!d) return false;
   newPlayer(); Object.assign(P, d.P);
-  G.inv = d.inv || {}; G.gold = d.gold || 0; G.flags = d.flags || {}; G.playtime = d.playtime || 0;
+  G.inv = d.inv || {}; G.gold = d.gold || 0; G.flags = d.flags || {}; Fresh.init(); G.playtime = d.playtime || 0;
   await loadMap(d.mapId, 0, 0, d.dir, d.x, d.y);
   { // a record from an older version may stand where a stall or a wall stands now: step to the nearest open ground
     const p = G.pl, tx = Math.floor(p.x / 16), ty = Math.floor((p.y + 2) / 16), free = (x, y) => x > 0 && y > 0 && x < G.map.w - 1 && y < G.map.h - 1 && !isSolidTile(tileAt(x, y));
@@ -288,7 +294,7 @@ async function loadGame() {
   }
   return true;
 }
-function newGame() { newPlayer(); G.inv = { onigiri: 3 }; G.gold = 30; G.flags = {}; G.playtime = 0; }
+function newGame() { newPlayer(); G.inv = { onigiri: 3 }; G.gold = 30; G.flags = {}; G.playtime = 0; Fresh.init(); }
 
 /* ----- game over ----- */
 async function gameOver() {
@@ -326,9 +332,9 @@ async function titleScreen() {
   while (true) {
     const save = hasSave();
     const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Difficulty', right: DIFF_NAMES[diffLv()] }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
-      { x: VW * .235 - 85, y: 167, w: 170, lh: 17.6, bare: 1, cancel: false, index: save ? 1 : 0 });
+      { x: VW * .235 - 85, y: 164, w: 170, lh: 19, bare: 1, cancel: false, index: save ? 1 : 0 });
     if (i === 0) {
-      if (save) { const c = await ask(null, 'Start a new journey? Your recorded progress will be overwritten when you next save.', ['Begin', 'Back']); if (c !== 0) continue; }
+      if (save) { const c = await ask(null, 'Start a new journey? Your recorded progress will be overwritten when you next save.', ['Begin', 'Back'], { two: 1 }); if (c !== 0) continue; }
       const dl = diffLv();
       await fadeOut(1.0); Music.stop(); newGame(); setDiff(dl); G.mode = 'black';
       await run(prologue); return;
@@ -356,11 +362,11 @@ const HOWTO = [
   ['Tools and roads', '道', [
     ['shuriken', 'Shuriken', 'One Ki each. Ki comes back with time and with clean hits.'],
     ['tech', 'Chosen art', 'Uses the technique, bomb or medicine you have ready.'],
-    ['wheel', 'Wheel of arts', 'Time slows while you choose what to keep ready.'],
-    ['menu', 'Satchel', 'Items, gear, relics, training, journal, map and setup.'],
+    ['wheel', 'Wheel of arts', 'Time stands still while you choose what to keep ready.'],
+    ['menu', 'Menu', 'Items, gear, treasures, training, journal, map and settings.'],
     ['seal:蔵', 'Look closely', 'Cut bushes, smash pots, blast cracked walls. Rest at Jizō statues and inns to record your road.']]],
 ];
-const KEYCAPS = { move: ['Arrows'], run: ['Shift'], sneak: ['F'], ok: ['Z'], cancel: ['X'], shuriken: ['C'], tech: ['V'], wheel: ['R'], menu: ['Esc'] }, PADCAPS = { move: ['Stick'], run: ['RT'], sneak: ['LT'], ok: ['A'], cancel: ['B'], shuriken: ['X'], tech: ['Y'], wheel: ['LB'], menu: ['Start'] }, TOUCHCAPS = { move: ['Stick'], run: ['Stick'], sneak: ['忍'], ok: ['斬'], cancel: ['避'], shuriken: ['投'], tech: ['術'], wheel: ['輪'], menu: ['Menu'] };
+const KEYCAPS = { move: ['Arrows'], run: ['Shift'], sneak: ['F'], ok: ['Z'], cancel: ['X'], shuriken: ['C'], tech: ['V'], wheel: ['R'], menu: ['Esc'] }, PADCAPS = { move: ['Stick'], run: ['RT'], sneak: ['LT'], ok: ['A'], cancel: ['B'], shuriken: ['X'], tech: ['Y'], wheel: ['LB'], menu: ['Start'] }, TOUCHCAPS = { move: ['Stick'], run: ['Stick'], sneak: ['忍'], ok: ['斬'], cancel: ['避'], shuriken: ['star'], tech: ['術'], wheel: ['輪'], menu: ['bars'] }, CAPWORD = { ok: 'Strike', cancel: 'Dodge', sneak: 'Sneak', shuriken: 'Throw', tech: 'Art', wheel: 'Wheel', menu: 'Menu' };
 class HowTo extends Widget {
   constructor() { super(); this.p = 0; this.t = 0; this.pt = 0; }
   update(dt) {
@@ -374,6 +380,9 @@ class HowTo extends Widget {
     text(title, x + 26, y + 15, { size: 18, fam: 'm', color: '#2a1c1c', shadow: false, ls: .5 }); inkStroke('line', x + 24, y + 37, w - 48, 3, '#7a2a22', .75);
     rows.forEach((r, i) => { const a = easeOut((this.pt - i * .06) / .25), yy = y + 44 + i * 36.4; if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a; const cx = x + 52;
       if (r[0].startsWith('seal:')) inkSeal(r[0].slice(5), cx, yy + 13, 24, '#a92e24');
+      else if (caps === TOUCHCAPS && CAPWORD[r[0]]) { const c = caps[r[0]][0]; ctx.fillStyle = '#241a1c'; ctx.beginPath(); ctx.arc(cx, yy + 10.5, 11.5, 0, 7); ctx.fill(); ctx.save(); ctx.translate(cx, yy + 10.5); ctx.fillStyle = ctx.strokeStyle = '#f1e4c6'; ctx.lineCap = 'round';
+        if (c === 'star') { ctx.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4 - Math.PI / 2, q = j % 2 ? 2.1 : 8; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); } else if (c === 'bars') { ctx.lineWidth = 1.5; ctx.beginPath(); for (const q of [-4.4, 0, 4.4]) { ctx.moveTo(-5.6, q); ctx.lineTo(5.6, q); } ctx.stroke(); } else text(c, 0, -8, { size: 15, fam: 'b', align: 'center', color: '#f1e4c6', shadow: false }); ctx.restore();
+        text(CAPWORD[r[0]], cx, yy + 22.4, { size: 9, bold: true, align: 'center', color: '#5a3a2a', shadow: false }); }
       else { const c = caps[r[0]][0], kj = /[^\x00-\x7f]/.test(c), sz = kj ? 15 : c.length > 1 ? 9.5 : 12.5; ctx.font = font(sz, !kj, 0, kj ? 'b' : 't'); const bw = Math.max(21, ctx.measureText(c).width + 12); ctx.fillStyle = 'rgba(30,18,16,.28)'; rrect(cx - bw / 2 + .6, yy + 4, bw, 20, bw > 22 ? 5 : 10); ctx.fill(); ctx.fillStyle = '#241a1c'; rrect(cx - bw / 2, yy + 3, bw, 20, bw > 22 ? 5 : 10); ctx.fill(); text(c, cx, yy + 13 - sz * .58, { size: sz, bold: !kj, fam: kj ? 'b' : 't', align: 'center', color: '#f1e4c6', shadow: false }); }
       text(r[1], x + 86, yy, { size: 11.5, bold: true, color: '#8c2a20', shadow: false }); wrap(Input.touch && r[0] === 'run' ? 'Push the stick all the way. Fast, tiring and loud.' : r[2], w - 114, 9.6).forEach((l, n) => text(l, x + 86, yy + 12.6 + n * 10, { size: 9.6, color: '#2e2322', shadow: false })); ctx.restore(); });
     for (let i = 0; i < HOWTO.length; i++) uiDia(x + w / 2 + (i - 1) * 11, y + h - 13, i === this.p ? 3.2 : 1.9, i === this.p ? '#a92e24' : '#8a7458'); if (this.p < HOWTO.length - 1) uiTri(x + w - 24 + Math.sin(this.t * 4), y + h - 14, 4, 'r', '#8e2b22'); if (this.p) uiTri(x + 24 - Math.sin(this.t * 4), y + h - 14, 4, 'l', '#8e2b22'); ctx.restore();

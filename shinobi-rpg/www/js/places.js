@@ -339,7 +339,7 @@ async function akaneDoor() {
   await say('Voice', 'Is it cold where you come from? They say a village burned.'); await say('Ren', 'It was warm enough.'); await say('Nothing, for a while.'); await say('Voice', 'Children?');
   if (F('yukiRevealed')) { await say('Ren', 'One taken. One found.'); await say('Voice', '...Good. Then she kept her feet dry.'); } else { await say('Ren', 'One taken. One dead.'); await say('The coughing begins again. It sounds, for a moment, like something else.'); await say('Voice', 'Only one? ...Then go. Go quickly.'); }
   await say('Voice', 'And boy. If you meet someone proud up there, who has everything, ask him if he\'s eaten.'); setF('akaneMet'); setF('h_hut', G.flags.h_hut || (G.flags.hn = (G.flags.hn || 0) + 1));
-  if (count('tonic')) { const c = await ask(null, 'You have a jar of ginseng tonic. There is a flat place on the step.', ['Leave it on the step', 'Go']); if (c === 0) { takeItem('tonic'); setF('akaneTonic'); Snd.sfx('block'); await say('You are at the border stone when you hear the door. It opens, and it closes.'); } }
+  if (count('tonic')) { const c = await ask(null, 'You have a jar of ginseng tonic. There is a flat place on the step.', ['Leave it on the step', 'Go'], { two: 1 }); if (c === 0) { takeItem('tonic'); setF('akaneTonic'); Snd.sfx('block'); await say('You are at the border stone when you hear the door. It opens, and it closes.'); } }
 }
 
 /* ---------------------------------------------------------------- hooks from world.js */

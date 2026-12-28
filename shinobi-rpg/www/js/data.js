@@ -8,9 +8,9 @@ const ITEMS = {
   tonic: { name: 'Ginseng Tonic', type: 'use', price: 160, heal: 9999, ki: 40, desc: 'Rare mountain ginseng. Restores all HP and 40 Ki.' },
   gedoku: { name: 'Gedoku Pill', type: 'use', price: 18, cure: 'poison', desc: 'Bitter antidote of charcoal and herbs. Cures poison.' },
   eyewash: { name: 'Eye Wash', type: 'use', price: 18, cure: 'blind', desc: 'Clean water steeped with herbs. Cures blindness.' },
-  makibishi: { name: 'Makibishi', type: 'tool', price: 30, desc: 'Iron caltrops. Scatter them on the ground — foes who step on them are hurt and hobbled. Use from the technique wheel.' },
-  horoku: { name: 'Hōroku Bomb', type: 'tool', price: 60, desc: 'Clay fire grenade with a short fuse. Blasts foes — and cracked walls. Use from the technique wheel.' },
-  smokeball: { name: 'Smoke Ball', type: 'tool', price: 25, desc: 'A Ki-free smoke bomb. Enemies lose track of you. Use from the technique wheel.' },
+  makibishi: { name: 'Makibishi', type: 'tool', price: 30, desc: 'Iron caltrops. Scatter them on the ground — foes who step on them are hurt and hobbled. Ready it on the wheel of arts.' },
+  horoku: { name: 'Hōroku Bomb', type: 'tool', price: 60, desc: 'Clay fire grenade with a short fuse. Blasts foes — and cracked walls. Ready it on the wheel of arts.' },
+  smokeball: { name: 'Smoke Ball', type: 'tool', price: 25, desc: 'A Ki-free smoke bomb. Enemies lose track of you. Ready it on the wheel of arts.' },
 
   worn_blade: { name: 'Worn Wakizashi', type: 'weapon', atk: 4, price: 20, wt: 'nin', bl: '#c4c8cc', bd: '#6e7680', len: 10, tsuba: '#4a4a52', trail: ['#7a8898', '#b0c0d0', '#e8eef4'], reach: 22, spd: 1.0, desc: 'A short sword, notched from years of training. Yuki counted the notches once: ninety-one. She said eleven were hers.' },
   isshin_blade: { name: "Isshin's Blade", type: 'weapon', atk: 10, price: 0, wt: 'nin', bl: '#d6e6ff', bd: '#3e5e90', len: 11, tsuba: '#2a2a3a', trail: ['#3a6ad0', '#8ab8ff', '#eaf4ff'], reach: 23, spd: 0.95, desc: "Your father's short sword. Dark steel, balanced for the quick draw." },
@@ -123,7 +123,7 @@ const ENC = {
   castle: [['elite'], ['monk'], ['shadow', 'shadow'], ['elite', 'monk'], ['shadow', 'elite'], ['elite', 'elite']],
 };
 
-/* Tools usable from the technique wheel (consume items) */
+/* Tools usable from the wheel of arts (consume items) */
 const TOOLS = {
   horoku: { name: 'Hōroku Bomb', glyph: '爆', desc: 'Set a fire bomb. Breaks cracked walls.' },
   makibishi: { name: 'Makibishi', glyph: '菱', desc: 'Scatter caltrops ahead of you.' },

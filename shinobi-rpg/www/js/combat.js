@@ -234,7 +234,7 @@ async function gainXP(xp, sayFn) {
     await sayFn('Level ' + P.lv + '!  All stats +1, 2 training points');
     for (const c of G.party || []) { c.maxhp = Math.round(maxHP() * (c.kind === 'kuro' ? 0.55 : 0.8)); c.hp = c.maxhp; }
     for (const id in SKILLS) if (SKILLS[id].lv === P.lv && !P.skills.includes(id)) {
-      P.skills.push(id); if (!P.active) P.active = id;
+      P.skills.push(id); if (!P.active) P.active = id; Fresh.see(id); (G.flags.artAsk = G.flags.artAsk || []).push(id);
       Snd.sfx('item'); await sayFn('Learned ' + SKILLS[id].name + '!');
     }
   }

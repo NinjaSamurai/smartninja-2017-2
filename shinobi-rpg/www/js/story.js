@@ -50,7 +50,7 @@ function journalNotes() {
   if (F('kuroJoined')) n.push("Kuro, Father's dog, came out of the fire and follows me now.");
   if (F('yukiRevealed')) n.push('Tsubaki was Yuki. A Kōka woman named Akane pulled her from the river — a woman who knew Father long before Mother.');
   if (F('end')) n.push('Gensai was Father\'s first son. Gonbei lifted the bar on the gate. Both things are true, and I still have to live with them.');
-  n.push('Each level grants 2 training points — spend them in the pause menu, Training tab.');
+  n.push('Each level grants 2 training points — spend them in the menu, under Training.');
   n.push('Pray at Jizō statues to rest, record your journey, sit a while, or walk from one of them to another.');
   if (F('blade')) n.push('When I do not know the way, I stand still. The wind leans toward it.' + (F('kuroJoined') ? ' Kuro leans toward other things.' : ''));
   if (F('sakichi')) n.push('Matchlock gunners need a breath to aim. Smoke or blinding powder spoils the shot.');
@@ -184,7 +184,7 @@ async function gonbeiTalk() {
     await say('Ren', 'Rest, Gonbei. I am going to bring Sota home.');
     await say('Gonbei', '...Yes. Bring him home.');
     await say('He says it like a man setting down something heavy he has carried a long way.');
-    await say(`Face people and things and press ${onTouch() ? 'the big button' : kn('ok')} to talk or look closer. ${onTouch() ? 'The three strokes in the corner open' : kn('menu') + ' opens'} your satchel: items, gear, map and more.`);
+    await say(`Face people and things and press ${onTouch() ? 'the big button' : kn('ok')} to talk or look closer. ${onTouch() ? 'Menu, in the corner, opens' : kn('menu') + ' opens'} everything else: items, gear, map and more.`);
     return;
   }
   const c = await ask('Gonbei', F('blade') ? 'Go, young master. I will keep the graves. Will you rest a while first?' : 'The shrine room was at the heart of the house. Look there.', ['Rest here', 'Talk', 'Leave']);
@@ -210,7 +210,7 @@ async function homeSearch() {
   await think('Kuroda Gensai. ...What did you refuse him, Father?');
   await say('The box has no lid. Four slides, each with a carving: a lotus, a camellia, a fish, a feather in snow.');
   await think('Father was a careful man. He would not carve one too many. I am the lotus. I don\'t know who the feather is.');
-  await say('Put on the blade and the beads in your satchel, under Gear. They are far better than what you carry.');
+  await say('Put on the blade and the beads in the menu, under Gear. They are far better than what you carry.');
   await say('An enemy who has not noticed you takes double harm, and triple from behind. Patience is a weapon.');
 }
 
@@ -411,7 +411,7 @@ async function smithTalk() {
     takeItem('iron_sand', 3); questStage('moon', 3);
     await fadeOut(0.8); for (let i = 0; i < 5; i++) { Snd.sfx('block'); await wait(0.35); } Snd.sfx('bell'); await wait(0.6); await fadeIn(0.8);
     await say('Blacksmith', 'There. Fold after fold, until the steel remembered the moon. I name her Tsukikage — Moon Shadow. She is the best thing I will ever make, and I will never see her again.');
-    await itemGet('moon_blade', 1, 'Equip it in the pause menu — Gear tab.');
+    await itemGet('moon_blade', 1, 'Equip it in the menu, under Gear.');
     return;
   }
   if (q === 0) {
@@ -706,7 +706,7 @@ async function finalScene() {
   await say("Gensai sinks to one knee. His black blade skids away across the floor.");
   await say('Gensai', 'So... the camellia... falls whole...');
   if (F('akaneMet')) { await say('Ren', "Your mother asks if you've eaten."); await say('He opens his mouth, and there is nothing in it. No answer. It is the only time you will ever see that.'); }
-  const c = await ask(null, 'He is dying. He is your brother.', F('boxOpen') ? ['Take his hand', 'Turn away', "Read him Father's letter"] : ['Take his hand', 'Turn away']);
+  const c = await ask(null, 'He is dying. He is your brother.', F('boxOpen') ? ['Take his hand', 'Turn away', "Read him Father's letter"] : ['Take his hand', 'Turn away'], { two: 1 });
   if (c === 2) {
     setF('gensaiHand'); setF('letterRead'); kneel(1.2); await wait(.6);
     await say('You read it to him. All of it. Your voice holds until "My son".');
@@ -762,7 +762,7 @@ async function epilogue() {
   await say('Gonbei', "I've been digging graves ever since. I dug one for myself behind the storehouse. I only need you to tell me to lie down in it.");
   if (F('pp_servant') && !F('ppb_servant')) { await say('You take a sheet of paper out of your sleeve, folded very small, and hold it out to him. He does not unfold it.'); await say('Gonbei', 'I know what it says. I have been reciting it.'); }
   if (F('graveSeen')) await say('Ren', 'I know. I lay down next to it.');
-  const c = await ask(null, 'Gonbei kneels in the new grass, waiting.', ['Forgive him', 'Send him away']);
+  const c = await ask(null, 'Gonbei kneels in the new grass, waiting.', ['Forgive him', 'Send him away'], { two: 1 });
   if (c === 0) {
     setF('forgave');
     await say('Ren', 'Father trusted you for thirty years. He was wrong about you once. You were wrong about Gensai once.');
@@ -850,7 +850,7 @@ Object.assign(MAPS.cave, {
   onEnter: async () => { if (!F('caveSeen')) { setF('caveSeen'); await vista(13, 15, { d: 15, p: 16, y: 12, fy: 1.6, haze: 1.6, mv: { y: -12, d: -2 } }, 'The roar of the falls drops to a dull thunder behind you. Cold air, wet stone — and footprints in the mud, fresh ones.'); } },
   npcs: [{ id: 'tadashi', x: 23, y: 16, spr: 'villager2', dir: 'down', cond: () => !F('husbandSaved'), talk: () => husbandScene() }],
   touchTiles: {
-    K: () => say(`The rock is riddled with cracks. A hōroku bomb would bring it down. (Choose a bomb from the wheel with ${kn('wheel')}, then press ${kn('tech')}.)`),
+    K: () => say(`The rock is riddled with cracks. A hōroku bomb would bring it down. (Ready a bomb on the wheel of arts with ${kn('wheel')}, then press ${kn('tech')}.)`),
     O: () => say('A boulder. It looks like it could be pushed, if you line up with it.'),
   },
 });

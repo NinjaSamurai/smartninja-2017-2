@@ -152,18 +152,18 @@ class PauseScreen extends Widget {
     if (e.k === 'shuriken') { Snd.sfx('buzz'); this.say('Shuriken have a button of their own: ' + kn('shuriken') + '.'); return; }
     if (e.k === 'use') {
       Snd.sfx('ok');
-      this.popup = { i: 0, at: i, opts: [['Use now', () => this.useNow(e.id)], ['Set to T', () => this.assign(e.id)], ['Cancel', null]] };
+      this.popup = { i: 0, at: i, opts: [['Use now', () => this.useNow(e.id)], ['Keep ready on ' + kn('tech'), () => this.assign(e.id)], ['Cancel', null]] };
       return;
     }
     if (e.id === 'breath') {
       Snd.sfx('ok');
-      this.popup = { i: 0, at: i, opts: [['Set to T', () => this.assign(e.id)], ['Meditate now (' + SKILLS.breath.ki + ' Ki)', () => this.breathNow()], ['Cancel', null]] };
+      this.popup = { i: 0, at: i, opts: [['Keep ready on ' + kn('tech'), () => this.assign(e.id)], ['Meditate now (' + SKILLS.breath.ki + ' Ki)', () => this.breathNow()], ['Cancel', null]] };
       return;
     }
     this.assign(e.id);
   }
   assignAt(i) { const e = invEntry(i); if (e.assign) this.assign(e.id); else { Snd.sfx('buzz'); this.say(e.k === 'shuriken' ? 'Shuriken have a button of their own: ' + kn('shuriken') + '.' : 'Nothing to set.'); } }
-  assign(id) { P.active = id; Snd.sfx('equip'); this.pulse = { id, t: 0 }; this.say(nameOfActive(id) + '  →  T'); }
+  assign(id) { P.active = id; Snd.sfx('equip'); this.pulse = { id, t: 0 }; this.say(nameOfActive(id) + ' is ready on ' + kn('tech')); }
   useNow(id) { const [ok, m] = consumeItem(id, G.pl); if (ok) this.say(m, '#a0e8a0'); else { Snd.sfx('buzz'); this.say(m); } }
   breathNow() {
     if (P.ki < SKILLS.breath.ki) { Snd.sfx('buzz'); this.say('Not enough Ki.'); return; }
@@ -179,6 +179,7 @@ class PauseScreen extends Widget {
       uiSlot(x, y, S, e.has, sel);
       if (e.k === 'skill' || e.k === 'shuriken') techSeal(e.id, x + S / 2, y + S / 2, S, e.has);
       else uiIcon(e.id, x + S / 2, y + S / 2 - .5, 1.72, !e.has);
+      if (Fresh.is(e.id) && e.has) { if (sel && this.tt > .9 && (this.ft = (this.ft || 0) + 1) > 40) { this.ft = 0; Fresh.clear(e.id); } Fresh.dot(x + S - 3, y + 3, 3); }
       if (e.n > 1) text(String(e.n), x + S - 4, y + S - 12, { size: 10, bold: true, align: 'right', color: '#2a1a16', shadow: false });
       if (e.k !== 'shuriken' && e.id === P.active && e.has) {
         const pk = this.pulse && this.pulse.id === e.id ? 1 + Math.sin(this.pulse.t * 20) * 0.5 * (1 - this.pulse.t * 2) : 1;
@@ -200,7 +201,7 @@ class PauseScreen extends Widget {
     ctx.fillStyle = RULE; ctx.fillRect(rx + 8, by + 46, rw - 16, 1);
     wrap(e.desc, rw - 18, 10).slice(0, 6).forEach((l, j) => text(l, rx + 9, by + 51 + j * 11.5, { size: 10, color: UIC.sub }));
     const tp = Input.touch && !Input.padOn, hint = !e.has ? '' : e.k === 'shuriken' ? '' : (tp ? 'tap again:  ' : kn('ok') + '  ') + (e.k === 'use' ? 'use or keep ready' : e.id === 'breath' ? 'meditate or keep ready' : 'keep ready');
-    if (hint) text(hint, rx + rw - 8, gy0 + ph - 13, { size: 9.2, align: 'right', color: UIC.dim });
+    if (hint) text(hint, rx + rw - 8, gy0 + ph - 13, { size: 9.6, align: 'right', color: UIC.gold2 });
     // lower row: equipment + status (like the gear / life area of the classic pause screen)
     const ly = gy0 + ph + 13, lh = VH - ly - 6;
     uiPanel(gx0, ly, pw, lh, 'Equipped', '装');
@@ -261,8 +262,9 @@ class PauseScreen extends Widget {
       for (let j = first; j < Math.min(list.length, first + vis); j++) {
         const id = list[j], x = cx0 + (j - first) * (S + GAP), eq = P.eq[s] === id;
         uiSlot(x, cy, S, true, r === cr && j === cc);
+        if (id && Fresh.is(id)) { if (r === cr && j === cc && this.tt > .9 && (this.ft = (this.ft || 0) + 1) > 40) { this.ft = 0; Fresh.clear(id); } }
         if (id) uiIcon(id, x + S / 2, cy + S / 2, 1.8); else text('none', x + S / 2, cy + S / 2 - 6, { size: 9.5, italic: true, align: 'center', color: '#5a4c3c', shadow: false });
-        if (eq) { const pk = this.pulse && this.pulse.id === s ? 1 + Math.sin(this.pulse.t * 20) * 0.5 * (1 - this.pulse.t * 2) : 1; ctx.save(); ctx.translate(x + 5, cy + 5); ctx.scale(pk, pk); uiBadge('E', -4, -4, '#7a5a1c'); ctx.restore(); }
+        if (eq) { const pk = this.pulse && this.pulse.id === s ? 1 + Math.sin(this.pulse.t * 20) * 0.5 * (1 - this.pulse.t * 2) : 1; ctx.save(); ctx.translate(x + 5, cy + 5); ctx.scale(pk, pk); uiBadge('E', -4, -4, '#7a5a1c'); ctx.restore(); } if (id && Fresh.is(id)) Fresh.dot(x + S - 3, cy + 3, 3);
         this.hit(x, cy, S, S, second => { if (this.c.gear[0] === r && this.c.gear[1] === j && second) this.equipAt(r, j); else { this.c.gear = [r, j]; Snd.sfx('cursor'); } });
         if (r === cr && j === cc) this.target(x, cy, S, S);
       }
@@ -284,7 +286,7 @@ class PauseScreen extends Widget {
     const dy = y0 + 48 + rows.length * 12 + 4;
     ctx.fillStyle = RULE; ctx.fillRect(rx + 8, dy, rw - 16, 1);
     wrap(id ? ITEMS[id].desc : 'Go without a charm.', rw - 18, 9.2).slice(0, Math.floor((y0 + h - dy - 22) / 10)).forEach((l, j) => text(l, rx + 9, dy + 5 + j * 10, { size: 9.2, color: UIC.sub }));
-    text(P.eq[s] === id ? 'Equipped' : (Input.touch && !Input.padOn ? 'tap again to equip' : kn('ok') + '  equip'), rx + rw - 9, y0 + h - 14, { size: 9.2, align: 'right', color: P.eq[s] === id ? UIC.gold : UIC.dim });
+    text(P.eq[s] === id ? 'Equipped' : (Input.touch && !Input.padOn ? 'tap again to equip' : kn('ok') + '  equip'), rx + rw - 9, y0 + h - 14, { size: 9.6, align: 'right', color: P.eq[s] === id ? UIC.gold : UIC.gold2 });
   }
 
   /* ----- treasures ----- */
@@ -304,7 +306,7 @@ class PauseScreen extends Widget {
     INV_KEYS.forEach((id, i) => {
       const c = i % 6, r = Math.floor(i / 6), x = x0 + 10 + c * (S + GAP), y = y0 + 15 + r * (S + GAP), h = has(id);
       uiSlot(x, y, S, h, i === this.c.treasure);
-      if (h) { uiIcon(id, x + S / 2, y + S / 2, 2); if (ITEMS[id].read) uiBadge('読', x + S - 11, y + 1, '#2c5a4a'); if (id === 'iron_sand') text(count(id) + '/3', x + S - 3, y + S - 10, { size: 8.5, bold: true, align: 'right', color: '#5a2a18', raw: 1, shadow: false }); }
+      if (h) { uiIcon(id, x + S / 2, y + S / 2, 2); if (ITEMS[id].read) { ctx.fillStyle = '#2c5a4a'; rrect(x + S - 21, y + S - 11.5, 20, 10.5, 1.5); ctx.fill(); text('read', x + S - 11, y + S - 11.4, { size: 8.5, bold: true, align: 'center', color: '#fff4dc', raw: 1, shadow: false }); } if (Fresh.is(id)) { if (i === this.c.treasure && this.tt > .9 && (this.ft = (this.ft || 0) + 1) > 40) { this.ft = 0; Fresh.clear(id); } Fresh.dot(x + S - 3, y + 3, 3); } if (id === 'iron_sand') text(count(id) + '/3', x + S - 3, y + S - 10, { size: 8.5, bold: true, align: 'right', color: '#5a2a18', raw: 1, shadow: false }); }
       else { ctx.fillStyle = 'rgba(58,40,26,.13)'; ctx.beginPath(); ctx.arc(x + S / 2, y + S / 2, 6, 0, Math.PI * 2); ctx.fill(); }
       this.hit(x, y, S, S, second => { if (this.c.treasure === i && second) this.readAt(i); else { this.c.treasure = i; Snd.sfx('cursor'); } });
       if (i === this.c.treasure) this.target(x, y, S, S);
@@ -324,7 +326,7 @@ class PauseScreen extends Widget {
       ctx.beginPath(); ctx.arc(x + 8, y + 8, 8, 0, Math.PI * 2);
       ctx.fillStyle = st === 3 ? '#a3222a' : st ? 'rgba(160,110,40,.20)' : 'rgba(58,40,26,.05)'; ctx.fill();
       ctx.strokeStyle = st ? '#7a4a1c' : RULE; ctx.lineWidth = 1; ctx.stroke();
-      text(st === 3 ? '済' : st ? '◆' : '', x + 8, y + 2.5, { size: st === 3 ? 9 : 8, bold: true, align: 'center', color: st === 3 ? '#fff0d0' : '#7a4a1c', raw: 1, shadow: false });
+      if (st === 3) uiCheck(x + 8, y + 8, 8, '#fff0d0'); else if (st) text('◆', x + 8, y + 2.5, { size: 8, bold: true, align: 'center', color: '#7a4a1c', raw: 1, shadow: false });
       wrap(st ? QUESTS[q].name : '· · ·', (VW - 48) / qs.length - 22, 9.2).slice(0, 2).forEach((l, k) => text(l, x + 20, y + k * 9, { size: 9.2, color: st === 3 ? UIC.sub : st ? UIC.txt : UIC.dim }));
     });
     text(done + ' / ' + qs.length + ' completed', VW - 20, ly + lh - 14, { size: 9.2, align: 'right', color: UIC.dim });
@@ -386,6 +388,7 @@ class PauseScreen extends Widget {
     if (Input.held.up) this.c.journal -= dt * 160; if (Input.held.down) this.c.journal += dt * 160;
     const [, ay] = Input.axis(); if (Input.analog) this.c.journal += ay * dt * 200;
     Input.take('up'); Input.take('down');
+    if (this.sv) { this.c.journal += this.sv * dt; this.sv *= Math.exp(-dt * 4.5); if (Math.abs(this.sv) < 4) this.sv = 0; }
     this.c.journal = clamp(this.c.journal, 0, this.jmax);
     if (Input.take('cancel') || Input.take('ok')) this.close();
   }
@@ -403,7 +406,7 @@ class PauseScreen extends Widget {
       ink('Side quests', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
       for (const q of qs) {
         const st = qst(q), Q = QUESTS[q];
-        ink((st === 3 ? '済 ' : '◆ ') + Q.name, tx, y, { size: 10, bold: true, color: st === 3 ? '#8a9a7a' : '#f0d070' });
+        ink((st === 3 ? 'Done:  ' : '◆ ') + Q.name, tx, y, { size: 10, bold: true, color: st === 3 ? '#8a9a7a' : '#f0d070' });
         ink(Q.giver, x0 + w - 18, y + 1, { size: 9.2, align: 'right', color: UIC.dim }); y += 13;
         if (st < 3) { const step = Q.steps[st - 1].replace('{wolves}', Math.min(6, G.flags.wolves || 0)).replace('{sand}', count('iron_sand')); for (const l of wrap(step, tw - 12, 10)) { ink(l, tx + 12, y, { size: 10, color: UIC.sub }); y += 11.5; } }
         y += 4;
@@ -452,6 +455,11 @@ class PauseScreen extends Widget {
     const x0 = 10, y0 = 37, h = VH - y0 - 6, rw = clamp(VW * .29, 146, 190), lw = VW - 20 - rw - 6, L = this.leads(), sel = L[clamp(this.c.map || 0, 0, L.length - 1)], keep = G.flags.follow; uiPanel(x0, y0, lw, h, 'Iga', '国');
     G.flags.follow = sel; const Z = drawIga(x0 + 7, y0 + 9, lw - 14, h - 16, { t: this.t }); G.flags.follow = keep;
     for (const [id, a, b, c, d] of Z) this.hit(a, b, c, d, () => { const i = L.findIndex((k, j) => j > (this.c.map || 0) && k && RUMOURS[k].at[0] === id), j = i < 0 ? L.findIndex(k => k && RUMOURS[k].at[0] === id) : i; if (j >= 0) { this.c.map = j; Snd.sfx('cursor'); } });
+    { // what the marks mean
+      const R = [['you', 'You are here'], ['told', 'Something you were told about']]; if (Object.keys(JIZO).some(k => F('prayed_' + k))) R.push(['jizo', 'Jizō you know']); R.push(['done', 'Nothing left to find there']);
+      const lx = x0 + 16, lh2 = 11, ph = Math.ceil(R.length / 2) * lh2 + 5, ly = y0 + h - ph - 9; ctx.fillStyle = 'rgba(238,226,192,.90)'; rrect(lx, ly, 228, ph, 2); ctx.fill(); ctx.strokeStyle = 'rgba(60,36,26,.35)'; ctx.lineWidth = .6; ctx.stroke();
+      R.forEach(([k, s], i) => { const cx = lx + 9 + (i & 1) * 82, cy = ly + 8 + (i >> 1) * lh2; if (k === 'you') uiTri(cx, cy, 3.6, 'd', '#d2402e'); else if (k === 'told') { ctx.strokeStyle = 'rgba(60,56,66,.8)'; ctx.lineWidth = .9; ctx.beginPath(); ctx.ellipse(cx, cy, 5, 3.6, 0, 0, 7); ctx.stroke(); } else if (k === 'jizo') { ctx.fillStyle = '#4a4644'; ctx.beginPath(); ctx.arc(cx, cy - 2.4, 1.7, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx, cy + 1.4, 2.3, 3, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b8352a'; ctx.beginPath(); ctx.moveTo(cx - 2, cy - .8); ctx.lineTo(cx + 2, cy - .8); ctx.lineTo(cx, cy + 2.4); ctx.fill(); } else { inkSeal(null, cx, cy, 9, '#a92e24'); uiCheck(cx, cy, 4.6, '#f6ead0'); } text(s, cx + 9, cy - 5, { size: 9, color: '#2a1c1c', raw: 1, shadow: false }); });
+    }
     // the hour
     const rx = x0 + lw + 6, hh = 34; uiPanel(rx, y0, rw, hh, null); if (clockOn()) { inkSeal(HOUR_KAN[hour()], rx + 21, y0 + 17, 25, partOf(hour()) === 'night' ? '#2c3a56' : partOf(hour()) === 'day' ? '#a5301f' : '#a0602a'); text('Hour of the ' + HOUR_BEAST[hour()], rx + 38, y0 + 6, { size: 11, fam: 'm', color: UIC.txt }); text(HOUR_SAY[hour()] + ', day ' + (daysOut() + 1), rx + 38, y0 + 20, { size: 9.2, italic: true, color: UIC.sub }); }
     else { text('Late autumn', rx + rw / 2, y0 + 6, { size: 11, fam: 'm', align: 'center', color: UIC.txt }); text('the eighth year of Tenshō', rx + rw / 2, y0 + 20, { size: 9.2, italic: true, align: 'center', color: UIC.sub }); }
@@ -460,8 +468,8 @@ class PauseScreen extends Widget {
     // what somebody said
     const fy = my0 + mh + 5, r = sel && RUMOURS[sel], on = (keep || null) === (sel || null); uiPanel(rx, fy, rw, fh, null);
     text(sel ? r.from : 'What I came for', rx + 9, fy + 6, { size: 9.2, bold: true, color: '#e06a6a' }); wrap(sel ? r.t : objective(), rw - 18, 9.2, false, true).slice(0, 4).forEach((l, i) => text(l, rx + 9, fy + 18 + i * 10.4, { size: 9.2, italic: true, color: UIC.txt }));
-    text(on ? 'the wind follows this' : Input.touch && !Input.padOn ? 'tap to follow' : kn('ok') + '  follow', rx + rw - 9, fy + fh - 13, { size: 8.8, align: 'right', color: on ? UIC.gold : UIC.dim }); if (L.length > 1) { text(((this.c.map || 0) + 1) + ' / ' + L.length, rx + 9, fy + fh - 13, { size: 8.8, color: UIC.dim }); uiTri(rx + 40, fy + fh - 7.6, 3.4, 'l'); uiTri(rx + 51, fy + fh - 7.6, 3.4, 'r'); this.hit(rx + 28, fy + fh - 18, 36, 18, () => { this.c.map = ((this.c.map || 0) + 1) % L.length; Snd.sfx('cursor'); }); }
-    this.hit(rx, fy, rw, fh - 18, () => this.followAt());
+    text(on ? 'the wind follows this' : Input.touch && !Input.padOn ? 'tap to follow' : kn('ok') + '  follow', rx + rw - 9, fy + fh - 13, { size: 9.2, align: 'right', color: on ? UIC.gold : UIC.gold2 }); if (L.length > 1) { uiTri(rx + 13, fy + fh - 8, 4.6, 'l', VERM); uiTri(rx + 53, fy + fh - 8, 4.6, 'r', VERM); text(((this.c.map || 0) + 1) + ' / ' + L.length, rx + 33, fy + fh - 13, { size: 9.2, align: 'center', color: UIC.sub }); }
+    this.hit(rx, fy, rw, fh - 21, () => this.followAt()); if (L.length > 1) for (const [d, a] of [[-1, 0], [1, 33]]) this.hit(rx + a, fy + fh - 23, 33, 27, () => { this.c.map = ((this.c.map || 0) + d + L.length) % L.length; Snd.sfx('cursor'); });
   }
   local(mx, my, s) {
     const m = G.map, MW = m.w * 16, MH = m.h * 16, art = Skin.mapArt(m.id || G.mapId); if (art) ctx.drawImage(art, mx, my, MW * s, MH * s); else paperSheet(mx, my, MW * s, MH * s);
@@ -491,10 +499,12 @@ class PauseScreen extends Widget {
     r.push({ id: 'lens', label: 'Lens effects', val: ['Clean', 'Soft', 'Cinematic'][R3.lens == null ? 1 : R3.lens] });
     r.push({ id: 'shake', label: 'Screen shake', val: Shake.off_ ? 'Off' : 'On' });
     if (Input.touch) { r.push({ id: 'tsize', label: 'Touch controls size', val: ['Small', 'Medium', 'Large'][OPT.tsize] }); r.push({ id: 'topac', label: 'Touch controls opacity', val: ['Faint', 'Normal', 'Solid'][OPT.topac] }); }
+    r.push({ id: 'how', label: 'How to Play', val: '' });
     r.push({ id: 'quit', label: 'Quit to title', danger: true });
     return r;
   }
-  u_system() {
+  u_system(dt) {
+    if (this.sv) { this.sy = clamp((this.sy || 0) + this.sv * dt, 0, this.sysMax || 0); this.sv *= Math.exp(-dt * 4.5); if (Math.abs(this.sv) < 4) this.sv = 0; }
     const rows = this.sysRows(), n = rows.length;
     if (Input.take('up')) { this.c.system = (this.c.system + n - 1) % n; Snd.sfx('cursor'); }
     if (Input.take('down')) { this.c.system = (this.c.system + 1) % n; Snd.sfx('cursor'); }
@@ -530,41 +540,45 @@ class PauseScreen extends Widget {
       case 'tsize': case 'topac': OPT[row.id] = (OPT[row.id] + 1) % 3; saveOpt(); Snd.sfx('cursor'); break;
       case 'shake': Shake.off_ = !Shake.off_; try { localStorage.setItem('kagenuma_shake', Shake.off_ ? '0' : '1'); } catch (e) {} Snd.sfx('cursor'); break;
       case 'qual': R3.setQuality((R3.q + 1) % 4); Snd.sfx('cursor'); break;
+      case 'how': howToPlay(); break;
       case 'quit': this.quit(); break;
       default: Snd.sfx('buzz');
     }
   }
   async quit() {
-    const c = await ask(null, 'Return to the title screen? Anything since your last record will be lost.', G.inFight || G.map.noSave ? ['Quit without saving', 'Cancel'] : ['Save and quit', 'Quit without saving', 'Cancel']);
+    const c = await ask(null, 'Return to the title screen? Anything since your last record will be lost.', G.inFight || G.map.noSave ? ['Quit without saving', 'Cancel'] : ['Save and quit', 'Quit without saving', 'Cancel'], G.inFight || G.map.noSave ? { two: 1 } : {});
     const noSave = G.inFight || G.map.noSave, quit = noSave ? c === 0 : (c === 0 || c === 1);
     if (!quit) return;
     if (!noSave && c === 0) saveGame();
     await fadeOut(0.6); Music.stop(); location.reload(); await new Promise(() => {});
   }
+  // on a phone: the first tap marks a row, a second one (or its arrows) changes it, and a drag scrolls
   d_system() {
-    const rows = this.sysRows(), w = Math.min(360, VW - 40), x0 = (VW - w) / 2, y0 = 37, rh = 20, h = Math.min(VH - y0 - 6, rows.length * rh + 30);
-    uiPanel(x0, y0, w, h, 'Settings', '設定');
-    const vis = Math.max(1, Math.floor((h - 26) / rh)), top = this.sysTop = clamp(this.sysTop || 0, Math.max(0, this.c.system - vis + 1), Math.min(this.c.system, Math.max(0, rows.length - vis)));
-    if (top > 0) { uiTri(x0 + w / 2, y0 + 8, 3.4, 'u'); this.hit(x0 + w / 2 - 30, y0, 60, 12, () => { this.c.system = Math.max(0, top - 1); }); }
-    if (top + vis < rows.length) { uiTri(x0 + w / 2, y0 + h - 7, 3.4, 'd'); this.hit(x0 + w / 2 - 30, y0 + h - 13, 60, 13, () => { this.c.system = Math.min(rows.length - 1, top + vis); }); }
+    const rows = this.sysRows(), tp = onTouch(), w = Math.min(tp ? 410 : 360, VW - 40), x0 = (VW - w) / 2, y0 = 37, rh = tp ? 26 : 20, h = Math.min(VH - y0 - 6, rows.length * rh + 30), y1 = y0 + 12, vh = h - 21;
+    uiPanel(x0, y0, w, h, 'Settings', '設定'); const max = this.sysMax = Math.max(0, rows.length * rh - vh);
+    if (this.sysSel !== this.c.system) { this.sysSel = this.c.system; const a = this.c.system * rh; this.sy = clamp(this.sy || 0, a + rh - vh, a); this.sv = 0; } this.sy = clamp(this.sy || 0, 0, max);
+    const hit = (x, y, ww, hh, fn) => { const a = Math.max(y, y1), b = Math.min(y + hh, y1 + vh); if (b - a > 7) this.hit(x, a, ww, b - a, fn); }; this.sliders = [];
+    ctx.save(); ctx.beginPath(); ctx.rect(x0 + 4, y1, w - 8, vh); ctx.clip();
     rows.forEach((r, j) => {
-      if (j < top || j >= top + vis) return;
-      const y = y0 + 14 + (j - top) * rh, sel = j === this.c.system;
-      if (sel) { ctx.fillStyle = 'rgba(150,60,30,.13)'; rrect(x0 + 8, y - 3, w - 16, rh - 2, 3); ctx.fill(); this.target(x0 + 8, y - 3, w - 16, rh - 2); }
-      text(r.label, x0 + 18, y + 1, { size: 10, bold: sel, color: r.danger ? '#e8a090' : sel ? UIC.gold2 : UIC.txt });
+      const y = y1 + j * rh - this.sy, sel = j === this.c.system, ty = y + (rh - 14) / 2, my = y + rh / 2; if (y > y1 + vh || y + rh < y1) return;
+      if (sel) { ctx.fillStyle = 'rgba(150,60,30,.13)'; rrect(x0 + 8, y + 1, w - 16, rh - 2, 3); ctx.fill(); if (y >= y1 - 1 && y + rh <= y1 + vh + 1) this.target(x0 + 8, y + 1, w - 16, rh - 2); }
+      text(r.label, x0 + 18, ty + 1, { size: tp ? 11 : 10, bold: sel, color: r.danger ? '#e8a090' : sel ? UIC.gold2 : UIC.txt });
       if (r.slider != null) {
-        const sx = x0 + w - 128, sw = 100;
-        
-        uiBar(sx, y + 5, sw, 4, r.slider, 1, '#b08a3a', '#f0d890');
-        ctx.beginPath(); ctx.arc(sx + sw * r.slider, y + 7, 4, 0, Math.PI * 2); ctx.fillStyle = '#8e2b22'; ctx.fill();
-        text(String(Math.round(r.slider * 10)), x0 + w - 16, y + 1, { size: 10, align: 'right', color: UIC.sub });
-        this.hit(sx - 6, y - 3, sw + 12, rh - 2, () => { this.c.system = j; const lx = this.lastTap[0]; Snd.setVol(r.id, clamp(Math.round((lx - sx) / sw * 10) / 10, 0, 1)); Snd.sfx('cursor'); });
-        this.hit(x0 + 8, y - 3, sx - x0 - 16, rh - 2, () => { this.c.system = j; });
+        const sx = x0 + w - 140, sw = 104; uiBar(sx, my - 2, sw, 4, r.slider, 1, '#b08a3a', '#f0d890');
+        ctx.beginPath(); ctx.arc(sx + sw * r.slider, my, tp ? 5.4 : 4, 0, Math.PI * 2); ctx.fillStyle = '#8e2b22'; ctx.fill();
+        text(String(Math.round(r.slider * 10)), x0 + w - 16, ty + 1, { size: 10, align: 'right', color: UIC.sub });
+        const set = lx => { this.c.system = j; const v = clamp(Math.round((lx - sx) / sw * 10) / 10, 0, 1); if (v !== Snd.vol[r.id]) { Snd.setVol(r.id, v); Snd.sfx('cursor'); } }; this.sliders.push([sx - 12, y, sw + 24, rh, set]);
+        hit(x0 + 8, y, w - 16, rh, () => { this.c.system = j; Snd.sfx('cursor'); }); hit(sx - 12, y, sw + 24, rh, () => set(this.lastTap[0]));
       } else {
-        if (r.val) { const ar = sel && r.id !== 'save', q = { size: 10, align: 'right', color: r.val === 'not here' ? UIC.dim : UIC.gold2 }; text(r.val, x0 + w - (ar ? 26 : 16), y + 1, q); if (ar) { ctx.font = font(q.size); const vw = ctx.measureText(r.val).width; uiTri(x0 + w - 19, y + 7, 3, 'r'); uiTri(x0 + w - 33 - vw, y + 7, 3, 'l'); } }
-        this.hit(x0 + 8, y - 3, w - 16, rh - 2, second => { if (this.c.system === j && second) this.sysAct(r); else { this.c.system = j; Snd.sfx('cursor'); if (!['save', 'quit', 'none'].includes(r.id)) this.sysAct(r); } });
+        const adj = !['save', 'how', 'quit'].includes(r.id), cx = x0 + w - 74, act = { save: 'tap again to record', how: 'tap again to open', quit: 'tap again to leave' }[r.id];
+        if (adj) { text(r.val, cx, ty + 1, { size: tp ? 11 : 10, align: 'center', color: UIC.gold2 }); if (sel) { uiTri(x0 + w - 21, my, 4, 'r', VERM); uiTri(x0 + w - 127, my, 4, 'l', VERM); } }
+        else if (r.val || sel && tp) text(r.val || act, x0 + w - 16, ty + 1, { size: 10, align: 'right', color: r.val ? UIC.dim : UIC.gold2 });
+        hit(x0 + 8, y, w - 16, rh, () => { if (sel) this.sysAct(r); else { this.c.system = j; Snd.sfx('cursor'); } });
+        if (adj && sel) { hit(x0 + w - 42, y, 38, rh, () => this.sysAdj(r, 1)); hit(x0 + w - 146, y, 38, rh, () => this.sysAdj(r, -1)); }
       }
     });
+    ctx.restore();
+    if (max > 0) { const sh = vh * vh / (rows.length * rh); ctx.fillStyle = RULE2; ctx.fillRect(x0 + w - 5, y1, 2, vh); ctx.fillStyle = '#8a3a24'; ctx.fillRect(x0 + w - 5, y1 + (vh - sh) * this.sy / max, 2, sh); }
   }
 
   /* ----- frame ----- */
@@ -581,22 +595,26 @@ class PauseScreen extends Widget {
       const h = this.hits[i], hx = h.x + h.ox;
       if (lx >= hx && lx < hx + h.w && ly >= h.y && ly < h.y + h.h) {
         this.lastTap = [lx - h.ox, ly];
-        const second = this.lastHit === i && this.lastHitT && performance.now() - this.lastHitT < 2500 && this.tab === this.lastHitTab;
-        this.lastHit = i; this.lastHitT = performance.now(); this.lastHitTab = this.tab;
+        const second = this.lastHit === i && this.tab === this.lastHitTab;      // however long the reading took
+        this.lastHit = i; this.lastHitTab = this.tab;
         h.fn(second); return;
       }
     }
   }
+  /* a drag: the journal and the settings follow the finger, a slider is pulled sideways */
+  scrolls(ly) { const id = INV_TABS[this.tab][0]; return !this.popup && !this.closing && ly > 32 && (id === 'journal' || id === 'system'); }
+  scrollBy(d) { if (INV_TABS[this.tab][0] === 'journal') this.c.journal = clamp(this.c.journal + d, 0, this.jmax); else this.sy = clamp((this.sy || 0) + d, 0, this.sysMax || 0); }
+  slider(lx, ly) { return INV_TABS[this.tab][0] === 'system' ? (this.sliders || []).find(s => lx >= s[0] && lx < s[0] + s[2] && ly >= s[1] && ly < s[1] + s[3]) : null; }
   drawTabs() {
-    const n = INV_TABS.length, x0 = 10, w = VW - 20 - 18, tw = w / n, y = 3; ctx.save(); const g = ctx.createLinearGradient(0, -OY, 0, 30); g.addColorStop(0, 'rgba(7,6,9,.92)'); g.addColorStop(.75, 'rgba(7,6,9,.72)'); g.addColorStop(1, 'rgba(7,6,9,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + 2 * OX, 30 + OY); ctx.restore();
+    const n = INV_TABS.length, x0 = 10, w = VW - 20 - 28, tw = w / n, y = 3; ctx.save(); const g = ctx.createLinearGradient(0, -OY, 0, 30); g.addColorStop(0, 'rgba(7,6,9,.92)'); g.addColorStop(.75, 'rgba(7,6,9,.72)'); g.addColorStop(1, 'rgba(7,6,9,0)'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + 2 * OX, 30 + OY); ctx.restore();
     this.tx = this.tx == null ? this.tab : this.tx + (this.tab - this.tx) * Math.min(1, .28); inkStroke('stroke', x0 + this.tx * tw - 3, y - 1, tw + 10, 25, '#a5301f', .95);
     INV_TABS.forEach(([id, k, nm], i) => {
-      const x = x0 + i * tw, on = i === this.tab; ctx.font = font(9.5, 0, 0, 'm'); const lab = ctx.measureText(nm).width > tw - 6 ? ({ Treasures: 'Relics', Training: 'Train', Journal: 'Notes', Settings: 'Setup' }[nm] || nm) : nm;
+      const x = x0 + i * tw, on = i === this.tab; const lab = nm;
       text(k, x + tw / 2, y + .5, { size: 11, fam: 'b', align: 'center', color: on ? '#fff2d6' : '#a89a7f' }); text(lab, x + tw / 2, y + 11.6, { size: 9.5, fam: 'm', align: 'center', color: on ? '#fbeccb' : '#a89a7f' });
-      if (id === 'train' && P.pts) ptsSeal(x + tw - 9, y + 5, 6.4, this.t);
-      this.hits.push({ x, y, w: tw, h: 24, ox: 0, fn: () => this.setTab(i) });
+      if (id === 'train' && P.pts) ptsSeal(x + tw - 9, y + 5, 6.4, this.t); if (Fresh.any(id)) Fresh.dot(x + tw / 2 + 19, y + 5, 3);
+      this.hits.push({ x, y: -OY, w: tw, h: 29 + OY, ox: 0, fn: () => this.setTab(i) });
     });
-    const cx = VW - 24; ctx.strokeStyle = '#d8c79c'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + 4, y + 7); ctx.lineTo(cx + 12, y + 15); ctx.moveTo(cx + 12, y + 7); ctx.lineTo(cx + 4, y + 15); ctx.stroke(); ctx.lineCap = 'butt'; this.hits.push({ x: cx - 2, y, w: 22, h: 24, ox: 0, fn: () => this.close() });
+    const cx = VW - 26; ctx.strokeStyle = '#d8c79c'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + 4, y + 7); ctx.lineTo(cx + 12, y + 15); ctx.moveTo(cx + 12, y + 7); ctx.lineTo(cx + 4, y + 15); ctx.stroke(); ctx.lineCap = 'butt'; this.hits.push({ x: cx - 6, y: -OY, w: 40 + OX, h: 34 + OY, ox: 0, fn: () => this.close() });
   }
   drawCursor() {
     const c = this.cur; if (!c) return; const b = 1.6 + Math.sin(this.t * 5) * .7, L = Math.min(9, c.w / 3, c.h / 2), x0 = c.x - b, y0 = c.y - b, x1 = c.x + c.w + b, y1 = c.y + c.h + b; ctx.save(); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
@@ -605,15 +623,15 @@ class PauseScreen extends Widget {
   drawPopup() {
     const p = this.popup; if (!p) return;
     const c = this.cur || { x: VW / 2, y: VH / 2, w: 0, h: 0 };
-    ctx.font = font(10); const w = Math.max(...p.opts.map(o => ctx.measureText(o[0]).width)) + 30, h = p.opts.length * 16 + 10;
+    ctx.font = font(10); const rh = onTouch() ? 25 : 16, w = Math.max(...p.opts.map(o => ctx.measureText(o[0]).width)) + 34, h = p.opts.length * rh + 10;
     const x = clamp(c.x + c.w + 6, 8, VW - w - 8), y = clamp(c.y, 32, VH - h - 8);
     uiPanel(x, y, w, h, null);
     p.rects = [];
     p.opts.forEach((o, i) => {
-      const yy = y + 6 + i * 16, sel = i === p.i;
-      if (sel) rowStroke(x, yy - 1.6, w, 16.4, '#9c2c1e');
-      text(o[0], x + 17, yy + 1, { size: 10, color: sel ? '#fff0d2' : UIC.txt, raw: sel });
-      p.rects.push({ x: x + 5, y: yy - 1, w: w - 10, h: 15 });
+      const yy = y + 6 + i * rh, sel = i === p.i;
+      if (sel) rowStroke(x, yy - 1.6, w, rh + .4, '#9c2c1e');
+      text(o[0], x + 17, yy + 1 + (rh - 16) / 2, { size: 10, color: sel ? '#fff0d2' : UIC.txt, raw: sel });
+      p.rects.push({ x, y: yy - 1, w, h: rh });
     });
   }
   draw() {
@@ -648,8 +666,15 @@ class PauseScreen extends Widget {
 function ptsSeal(x, y, r, t) { const k = 1 + Math.sin(t * 4) * .07; ctx.save(); ctx.fillStyle = '#c23a26'; ctx.strokeStyle = 'rgba(20,10,8,.7)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); text(String(P.pts), x, y - r * .78, { size: r * 1.45, bold: true, align: 'center', color: '#fff2d6', shadow: false }); }
 async function openMenu(tab) { await UI.push(new PauseScreen(tab)); }
 
+/* fingers in the menu. Where a page can scroll, a tap counts when the finger is lifted, and only if it has not moved */
+let IDR = null; const uiPos = e => [(e.clientX * UIR - OX) / SCALE, (e.clientY * UIR - OY) / SCALE];
 cv.addEventListener('pointerdown', e => {
-  const top = UI.top(); if (!(top instanceof PauseScreen)) return;
-  const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
-  top.tap(lx, ly);
+  const top = UI.top(); if (!(top instanceof PauseScreen)) return; const [x, y] = uiPos(e);
+  if (!top.scrolls(y)) { top.tap(x, y); return; } top.sv = 0; IDR = { id: e.pointerId, top, x, y, ly: y, lt: performance.now(), v: 0, on: 0, sl: top.slider(x, y) };
 });
+cv.addEventListener('pointermove', e => {
+  const D = IDR; if (!D || e.pointerId !== D.id) return; if (UI.top() !== D.top) { IDR = null; return; } const [x, y] = uiPos(e), now = performance.now();
+  if (!D.on) { if (D.sl && Math.abs(x - D.x) > 4 && Math.abs(x - D.x) > Math.abs(y - D.y)) D.on = 2; else if (Math.abs(y - D.y) > 5) { D.on = 1; D.ly = y; } else return; }
+  if (D.on === 2) { D.sl[4](x); return; } const d = D.ly - y, dt = Math.max(1, now - D.lt) / 1000; D.top.scrollBy(d); D.v = D.v * .5 + d / dt * .5; D.ly = y; D.lt = now;
+});
+for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => { const D = IDR; if (!D || e.pointerId !== D.id) return; IDR = null; if (UI.top() !== D.top) return; if (!D.on) { if (k === 'pointerup') D.top.tap(D.x, D.y); } else if (D.on === 1 && performance.now() - D.lt < 60) D.top.sv = clamp(D.v, -900, 900); });

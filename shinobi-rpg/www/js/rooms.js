@@ -169,7 +169,7 @@ lives_in('home',
 MAPS.r_home.onEnter = async () => { if (famGone()) { if (once('famLeft')) await famLetter(); return; } if (F('famMet') && !F('famSaid')) await famScene(); };
 async function famScene() {
   await say('Carpenter', 'Shut it. Shut it, shut it. ...You are from the valley. I can smell it on you.'); await say('Wife', 'Give the man some room, he has only just come in.'); await say('Carpenter', 'My brother says Yamato. My wife says the mountains. My mother was born under this roof, and she says it leaks, and she will die under it.'); await say('Wife', 'He asks everybody. Yesterday he asked a crow. A real one.');
-  await say('Carpenter', 'You have seen it. You know what it looks like when it comes. So tell me what to do.'); const c = await ask(null, 'All three of them are looking at you.', ['"Go. Now, while it is only talk."', '"Stay. And know who holds the key."', '"I don\'t know."']);
+  await say('Carpenter', 'You have seen it. You know what it looks like when it comes. So tell me what to do.'); const c = await ask(null, 'All three of them are looking at you.', ['"Go. Now, while it is only talk."', '"Stay. And know who holds the key."', '"I don\'t know."'], { two: 1 });
   G.flags.famSaid = c + 1; G.flags.famDay = daysOut();
   if (c === 0) { await say('Ren', 'Go. Don\'t wait until you can see it. We had a gate too.'); await say('He breathes out. He looks almost angry.'); await say('Carpenter', 'It took you one breath.'); await say('Ren', 'It took me four nights.'); }
   else if (c === 1) { await say('Ren', 'Stay together, then. Bar it from the inside, and know who holds the key.'); await say('Carpenter', 'I hold the key.'); await say('Ren', 'Good. Don\'t let anybody be kind enough to hold it for you.'); }

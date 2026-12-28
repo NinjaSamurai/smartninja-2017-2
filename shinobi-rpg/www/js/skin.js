@@ -32,6 +32,8 @@ function inkBar(x, y, w, h, col, a) {
 }
 /* seal stamp with a brushed character */
 function inkSeal(ch, cx, cy, s, col, tcol) { inkImg('seal', cx - s / 2, cy - s / 2, s, s, col || VERM); if (ch) text(ch, cx, cy - s * .43, { size: s * .74, fam: 'b', align: 'center', color: tcol || '#f6ead0', raw: 1, shadow: false }); }
+/* a tick, for what is done */
+function uiCheck(x, y, s, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = s * .30; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - s * .5, y + s * .04); ctx.lineTo(x - s * .12, y + s * .42); ctx.lineTo(x + s * .56, y - s * .46); ctx.stroke(); ctx.restore(); }
 /* paper sheet: corners keep their size */
 function paperSheet(x, y, w, h, a) {
   const i = Skin.im.sheet; if (!i) return; const s = 130, d = Math.min(26, w / 3, h / 3), W = i.width, H = i.height, g0 = ctx.globalAlpha; ctx.globalAlpha = g0 * (a == null ? 1 : a);

@@ -40,8 +40,8 @@ const Toasts = {
   hold(t) { return /^(Found|Received|Obtained|Noted)/.test(t.s) && !UI.stack.length && (G.inFight || (G.ents || []).some(e => !e.dead && inCombat(e))); },
   draw() {
     if (G.mode === 'map' && !UI.stack.some(w => w instanceof PauseScreen)) {
-      let n = 0; const y0 = UI.stack.some(w => w instanceof GoldPanel) ? 36 : G.busy && !G.inFight ? 9 : (HUD.bot || 44) + 5; for (const t of this.list) { if (t.held) continue; const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = y0 + n++ * 15.5; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = font(9.8); const w = ctx.measureText(t.s).width;
-        inkStroke('stroke2', 4, y - 2.4, w + 26, 15.4, INK, .74, .25 + t.t * 5); text(t.s, 12, y, { size: 9.8, color: t.col || BONE }); ctx.restore(); }
+      let n = 0; const y0 = UI.stack.some(w => w instanceof GoldPanel) ? 36 : G.busy && !G.inFight ? 9 : (HUD.bot || 44) + 5; for (const t of this.list) { if (t.held) continue; const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = y0 + n++ * 15.5; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = font(9.8); const w = ctx.measureText(t.s).width, ts = [.82, 1, 1.2][OPT.tsize], X = onTouch() && y + 14 > VH * (1 - .575 * ts) && y < VH * (1 - .44 * ts) ? 60 : 0;      // never under the Sneak button
+        inkStroke('stroke2', X + 4, y - 2.4, w + 26, 15.4, INK, .74, .25 + t.t * 5); text(t.s, X + 12, y, { size: 9.8, color: t.col || BONE }); ctx.restore(); }
       return;
     }
     this.list.forEach((t, i) => {
@@ -113,6 +113,8 @@ class ListMenu extends Widget {
   constructor(items, o = {}) {
     super(); this.items = items; this.o = o; this.i = clamp(o.index || 0, 0, Math.max(0, items.length - 1)); this.scroll = 0;
     this.rows = o.rows || Math.min(items.length, 9); this.lh = o.lh || 18;
+    // rows as tall as a fingertip, as far as the screen allows
+    if (onTouch() && !o.bare) { const room = (o.desc ? 196 : 168) - (o.y != null ? o.y : 4) - 12 - (o.title ? 18 : 0), n = Math.min(this.rows, Math.floor(room / 23)); if (n < this.rows && this.rows * 21 > room) this.rows = n; this.lh = clamp(room / this.rows, this.lh, 25); }
     this.w = o.w || 150; this.h = this.rows * this.lh + 12 + (o.title ? 18 : 0);
     this.x = o.x != null ? o.x : VW - this.w - 12; this.y = o.y != null ? o.y : 172 - this.h;
     while (this.items[this.i] && this.items[this.i].disabled && o.skipDisabled && this.i < items.length - 1) this.i++;
@@ -124,6 +126,7 @@ class ListMenu extends Widget {
     if (this.o.lr) { if (Input.take('left')) { this.finish({ lr: -1, i: this.i }); return; } if (Input.take('right')) { this.finish({ lr: 1, i: this.i }); return; } }
     if (this.i < this.scroll) this.scroll = this.i;
     if (this.i >= this.scroll + this.rows) this.scroll = this.i - this.rows + 1;
+    if (this.t0 && G.time - this.t0 < .25) { Input.take('ok'); return; }      // whoever is still tapping through the talk has not read the question yet
     if (Input.take('ok')) { if (this.o.pick) this.o.pick(this.i, this); else if (this.items[this.i].disabled) { Snd.sfx('buzz'); } else { Snd.sfx('ok'); this.finish(this.i); } }
     else if ((this.o.cancel !== false) && (Input.take('cancel') || (this.o.menuCloses && Input.take('menu')))) { Snd.sfx('cancel'); this.finish(-1); }
   }
@@ -135,20 +138,22 @@ class ListMenu extends Widget {
     for (let r = 0; r < this.rows; r++) {
       const q = this.scroll + r, it = this.items[q]; if (!it) break; const on = q === this.i, sel = on && UI.top() === this, ctr = this.o.bare;
       if (on) { if (this.li !== this.i) { this.li = this.i; this.lt = G.time; } const f = clamp((G.time - this.lt) * 7, .3, 1); ctr ? inkStroke('stroke', x + w * .06, yy - 3.5, w * 1.0, lh + 3, sel ? VERM : '#5a2a24', .88, f) : rowStroke(x, yy - 2.4, w, lh + 1.6, sel ? '#9c2c1e' : '#7a5a48', .95, f); }
-      let lx = x + 13; if (it.icon) { ctx.drawImage(it.icon, lx - 5, yy - 1.5, lh + .5, lh + .5); lx += lh + .5; }
+      let lx = x + 13; if (it.icon) { ctx.drawImage(it.icon, lx - 5, yy - 1.5, lh + .5, lh + .5); lx += lh + .5; } const ty = yy + Math.max(0, (lh - 18) / 2);
       const c = it.dim && on ? '#e8b9a6' : it.disabled || it.dim ? '#77706a' : (it.color || (on ? '#fff3d8' : BONE));
       if (ctr) text(it.label + (it.right != null ? '  ·  ' + it.right : ''), x + w / 2, yy + .5, { size: 13, align: 'center', color: c, ls: .4 });
-      else { text(it.label, lx, yy + 1, { size: 11.5, color: c, raw: on }); if (it.right != null) text(String(it.right), x + w - 11, yy + 1, { size: 11.5, align: 'right', color: it.dim ? (on ? '#f0a890' : '#a8563e') : on ? '#ffe2a6' : it.disabled ? '#77706a' : GOLDT, raw: on }); }
+      else { text(it.label, lx, ty + 1, { size: 11.5, color: c, raw: on }); if (it.right != null) text(String(it.right), x + w - 11, ty + 1, { size: 11.5, align: 'right', color: it.dim ? (on ? '#f0a890' : '#a8563e') : on ? '#ffe2a6' : it.disabled ? '#77706a' : GOLDT, raw: on }); }
       yy += lh;
     }
     if (this.scroll > 0) uiTri(x + w - 9, y + 7, 3, 'u'); if (this.scroll + this.rows < this.items.length) uiTri(x + w - 9, y + h - 7, 3, 'd');
     if (this.o.desc) { const it = this.items[this.i]; if (it && it.desc) { ONPAPER = true; washi(12, 216, VW - 24, 46); wrap(it.desc, VW - 54, 11.5).slice(0, 2).forEach((l, i) => text(l, 26, 222.5 + i * 16, { size: 11.5 })); } }
-    if (this.o.foot && UI.top() === this) { const s = this.o.foot(this), op2 = ONPAPER; ONPAPER = false; ctx.font = font(10); const fw = ctx.measureText(s).width; inkStroke('stroke', x + w / 2 - fw / 2 - 16, y + h + 5, fw + 48, 19, INK, .78); text(s, x + w / 2, y + h + 8.5, { size: 10, align: 'center', color: GOLDT }); ONPAPER = op2; }
+    if (this.o.foot && UI.top() === this && this.o.foot(this)) { const s = this.o.foot(this), op2 = ONPAPER; ONPAPER = false; ctx.font = font(10); const fw = ctx.measureText(s).width; inkStroke('stroke', x + w / 2 - fw / 2 - 16, y + h + 5, fw + 48, 19, INK, .78); text(s, x + w / 2, y + h + 8.5, { size: 10, align: 'center', color: GOLDT }); ONPAPER = op2; }
     ONPAPER = op; if (this.o.draw) this.o.draw(this); ctx.restore();
   }
 }
 const menu = (items, o) => UI.push(new ListMenu(items, o));
+/* o.two: for a step that cannot be taken back, the first tap only marks the answer */
 async function ask(name, txt, options, o = {}) {
+  if (o.two) o = Object.assign({ once: 1, foot: L => onTouch() ? (L.armed != null ? 'Tap again to decide' : 'This cannot be undone') : '' }, o);
   const d = new Dialog(name, txt); d.ch = 9999; d.t = 1; d.noArrow = true; d.update = () => {};
   UI.stack.push(d);
   const r = await menu(options.map(s => ({ label: s })), Object.assign({ cancel: false, w: Math.max(90, ...options.map(s => { ctx.font = font(11.5); return ctx.measureText(s).width + 32; })) }, o));
@@ -236,10 +241,20 @@ class ChapterCard extends Widget {
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10 };
 const chapter = (n, t) => { Snd.sfx('bell'); return UI.push(new ChapterCard(n, t)); };
 
+/* ----- what the player has not looked at yet: a small red dot until the finger has been there ----- */
+const Fresh = {
+  init() { G.flags.got = G.flags.got || Object.fromEntries([...Object.keys(G.inv), ...(P.skills || [])].map(k => [k, 1])); G.flags.fresh = G.flags.fresh || {}; },
+  see(id) { if (!G.flags.got) this.init(); if (G.flags.got[id]) return; G.flags.got[id] = 1; G.flags.fresh[id] = 1; },
+  is(id) { return !!(G.flags.fresh && G.flags.fresh[id]); }, clear(id) { if (this.is(id)) delete G.flags.fresh[id]; },
+  group(id) { return SKILLS[id] ? 'arts' : ['weapon', 'armor', 'charm'].includes((ITEMS[id] || {}).type) ? 'gear' : INV_KEYS.includes(id) ? 'treasure' : INV_GRID.includes(id) ? 'items' : ''; },
+  any(g) { for (const id in G.flags.fresh || {}) if (this.group(id) === g && (g === 'arts' || has(id))) return true; return false; },
+  dot(x, y, r = 3) { ctx.save(); ctx.fillStyle = '#c23a26'; ctx.strokeStyle = 'rgba(255,240,214,.9)'; ctx.lineWidth = .9; ctx.beginPath(); ctx.arc(x, y, r * (1 + Math.sin(G.time * 4) * .08), 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); },
+};
+
 /* ----- Inventory helpers ----- */
 const count = id => G.inv[id] || 0;
 const has = id => count(id) > 0;
-function give(id, n = 1, silent) { G.inv[id] = count(id) + n; if (!silent) { toast('Obtained ' + ITEMS[id].name + (n > 1 ? ' ×' + n : '')); Snd.sfx('item'); } }
+function give(id, n = 1, silent) { G.inv[id] = count(id) + n; Fresh.see(id); if (!silent) { toast('Obtained ' + ITEMS[id].name + (n > 1 ? ' ×' + n : '')); Snd.sfx('item'); } }
 function takeItem(id, n = 1) { G.inv[id] = Math.max(0, count(id) - n); if (!G.inv[id]) delete G.inv[id]; }
 function addGold(n) { G.gold += n; if (n > 0) { toast('Received ' + n + ' mon'); Snd.sfx('coin'); } }
 const TYPE_ORDER = ['use', 'battle', 'weapon', 'armor', 'charm', 'key'];
@@ -354,7 +369,7 @@ class TechWheel extends Widget {
     if (!n) { if (Input.take('ok') || Input.take('cancel') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('menu')) this.finish(); return; }
     const [ax, ay] = Input.axis();
     if (this.t === dt) this.held = true; if (Math.hypot(ax, ay) < .3) this.held = false;   // a thumb still resting on the stick from walking does not turn the wheel
-    if (!this.held && Math.hypot(ax, ay) > 0.5) { let idx = 0, bd = -9; for (let j = 0; j < n; j++) { const [px, py] = this.pos(j), ex = px - VW / 2, ey = py - VH / 2 - 1, d = (ex * ax + ey * ay) / Math.hypot(ex, ey); if (d > bd) { bd = d; idx = j; } } if (idx !== this.i) { this.i = idx; this.armed = null; Snd.sfx('cursor'); } }
+    if (!this.held && Math.hypot(ax, ay) > 0.5) { let idx = 0, bd = -9; for (let j = 0; j < n; j++) { const [px, py] = this.pos(j), ex = px - VW / 2, ey = py - VH / 2 - 1, d = (ex * ax + ey * ay) / Math.hypot(ex, ey); if (d > bd) { bd = d; idx = j; } } if (idx !== this.i) { this.i = idx; this.armed = null; Fresh.clear(this.opts[idx].id); Snd.sfx('cursor'); } }
     if (Input.take('ok') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('tech')) this.choose();
     else if (Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); }
   }
@@ -365,7 +380,7 @@ class TechWheel extends Widget {
     if (best < 0 && this.armed != null && Math.abs(lx - VW / 2) < 72 && Math.abs(ly - VH / 2 - 16) < 40) best = this.armed;
     if (best < 0) { if (Math.hypot(lx - VW / 2, ly - VH / 2) > 140) { Snd.sfx('cancel'); this.finish(); } return; }
     if (this.armed === best) { if (this.t - this.at > .09) { G.flags.wheelTaps = (G.flags.wheelTaps || 0) + 1; this.choose(best); } return; }
-    this.i = this.armed = best; this.at = this.t; this.held = true; Snd.sfx('inspect');
+    this.i = this.armed = best; this.at = this.t; this.held = true; Fresh.clear(this.opts[best].id); Snd.sfx('inspect');
   }
   draw() {
     const k = easeOut(this.t * 5), cx = VW / 2, cy = VH / 2 + 4; ctx.save(); ctx.globalAlpha = k;
@@ -375,7 +390,7 @@ class TechWheel extends Widget {
       const o = this.opts[i], [px, py] = this.pos(i), x = cx + (px - cx) * (.8 + .2 * k), y = cy + (py - cy) * (.8 + .2 * k), sel = i === this.i, s = sel ? 36 : 28;
       if (sel) inkImg('enso', x - 28, y - 28, 56, 56, VERM2, 1);
       if (o.tool) ctx.drawImage(itemIcon(o.id), x - s / 2, y - s / 2, s, s); else techSeal(o.id, x, y, s, true);
-      if (o.id === P.active && !sel) uiDia(x + s / 2 - 2, y - s / 2 + 3, 3, VERM2);
+      if (Fresh.is(o.id)) { text('new', x, y - s / 2 - 10, { size: 9, italic: true, align: 'center', color: '#ff9a7a' }); Fresh.dot(x + s / 2 - 1, y - s / 2 + 2, 3); } else if (o.id === P.active && !sel) uiDia(x + s / 2 - 2, y - s / 2 + 3, 3, VERM2);
       text(o.info, x, y + s / 2 + (sel ? 3 : -1), { size: 9, bold: true, align: 'center', color: o.tool ? GOLDT : KIC });
     });
     const o = this.opts[this.i], D = wrap(o.desc, 142, 9.5).slice(0, 4), up = D.length > 3 ? 6 : 0; if (this.ni !== this.i) { this.ni = this.i; this.nt = this.t; }
@@ -393,14 +408,22 @@ cv.addEventListener('pointerdown', e => {
   const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE;
   top.tap(lx, ly);
 });
+// a tap on a line of a list
+function listTap(top, i) {
+  if (top.o.once && top.armed === i && G.time - top.at < .6) return; if (top.armed !== i) top.at = G.time; const moved = top.i !== i; if (moved) { top.i = i; Snd.sfx(top.o.two ? 'inspect' : 'cursor'); if (top.o.onMove) top.o.onMove(i); } if (top.o.two && top.armed !== i) { top.armed = i; if (!moved) Snd.sfx('inspect'); } else Input.pr.ok = true; }
+let LDR = null;
+cv.addEventListener('pointermove', e => { const D = LDR; if (!D || e.pointerId !== D.id) return; if (UI.top() !== D.top) { LDR = null; return; } const d = (e.clientY * UIR - OY) / SCALE - D.y; if (Math.abs(d) > 6) D.on = 1; if (!D.on) return; const L = D.top, s = clamp(Math.round(D.s - d / L.lh), 0, L.items.length - L.rows); if (s !== L.scroll) { L.scroll = s; L.i = clamp(L.i, s, s + L.rows - 1); L.armed = null; } });
+for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => { const D = LDR; if (!D || e.pointerId !== D.id) return; LDR = null; if (k === 'pointerup' && !D.on && UI.top() === D.top && D.i >= D.s && D.i < D.s + D.top.rows && D.top.items[D.i]) listTap(D.top, D.i); });
 // a tap turns the page, or picks the line under the finger
 cv.addEventListener('pointerdown', e => {
   const top = UI.top(); if (!top || top.passive || top instanceof TechWheel || top instanceof PauseScreen || top instanceof Puzzle || top instanceof WordCall) return;
   const d = UIR, lx = (e.clientX * d - OX) / SCALE, ly = (e.clientY * d - OY) / SCALE, hit = a => { Input.pr[a] = true; };
   if (top instanceof Deal) { top.tap(lx, ly); return; }
   if (top instanceof ListMenu) {
-    const r = Math.floor((ly - top.y - 7 - (top.o.title ? 18 : 0)) / top.lh), i = top.scroll + r;
-    if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) { const moved = top.i !== i; if (moved) { top.i = i; Snd.sfx(top.o.two ? 'inspect' : 'cursor'); if (top.o.onMove) top.o.onMove(i); } if (top.o.two && top.armed !== i) { top.armed = i; if (!moved) Snd.sfx('inspect'); } else hit('ok'); }
+    if (!top.t0 || G.time - top.t0 < (top.o.once ? .8 : .5) || top.o.desc && ly > 212) return;
+    const y0 = top.y + 7 + (top.o.title ? 18 : 0), r = Math.floor((ly - y0) / top.lh), i = top.scroll + r;
+    if (top.items.length > top.rows && lx > top.x && lx < top.x + top.w) { LDR = { id: e.pointerId, top, y: ly, s: top.scroll, i, on: 0 }; return; }      // a long list: the finger may want to pull it
+    if (lx > top.x && lx < top.x + top.w && r >= 0 && r < top.rows && top.items[i]) listTap(top, i);
     else if (top.o.cancel !== false && (lx < top.x - 12 || lx > top.x + top.w + 12)) hit('cancel');
     return;
   }

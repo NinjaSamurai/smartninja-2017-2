@@ -24,7 +24,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 .btn{position:absolute;width:calc(16vmin*var(--ts));height:calc(16vmin*var(--ts));display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;font-size:calc(7.6vmin*var(--ts));line-height:1;text-shadow:0 .3vmin .8vmin rgba(0,0,0,.7);transition:transform .08s}
 .btn:before{content:"";position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(circle,rgba(14,11,14,.66) 52%,rgba(14,11,14,.40) 62%,rgba(14,11,14,0) 71%);z-index:-1}
 .btn:after{content:"";position:absolute;inset:0;background:url(assets3d/ui/enso.webp) center/100% 100% no-repeat;opacity:.42;filter:invert(1) sepia(.5) brightness(.95);z-index:-1}
-.btn b,.btn span,.btn svg{position:relative;top:-11%;font-weight:400}.btn i{position:absolute;left:0;right:0;text-align:center;bottom:11%;font:700 calc(2.75vmin*var(--ts))/1 KText,serif;color:#e6c88e;font-style:normal;letter-spacing:.02em;text-shadow:0 0 .8vmin #000,0 0 .4vmin #000}#btnA i{font-size:calc(3.2vmin*var(--ts));bottom:13%}.btn.sm i{font-size:calc(2.5vmin*var(--ts));bottom:9%}.btn.sm svg{width:40%;height:40%}
+.btn b,.btn span,.btn svg{position:relative;top:-11%;font-weight:400}.btn i{position:absolute;left:0;right:0;text-align:center;bottom:11%;font:700 calc(3.1vmin*var(--ts))/1 KText,serif;color:#e6c88e;font-style:normal;letter-spacing:.02em;text-shadow:0 0 .8vmin #000,0 0 .4vmin #000}#btnA i{font-size:calc(3.5vmin*var(--ts));bottom:12%}.btn.sm i{font-size:calc(3.05vmin*var(--ts));bottom:6%}#btnM i{font-size:calc(2.9vmin*var(--ts));bottom:0}.btn.sm svg{width:40%;height:40%}
 .btn.on{transform:scale(.92)}.btn.on:before{background:radial-gradient(circle,rgba(168,46,36,.85) 50%,rgba(168,46,36,.45) 62%,rgba(168,46,36,0) 71%)}
 .btn svg{width:46%;height:46%;filter:drop-shadow(0 .3vmin .5vmin rgba(0,0,0,.6))}
 #btnA{right:4vmin;bottom:calc(14vmin*var(--ts));width:calc(20vmin*var(--ts));height:calc(20vmin*var(--ts));font-size:calc(10vmin*var(--ts))}
@@ -35,7 +35,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #btnW{right:calc(23vmin*var(--ts));bottom:calc(39vmin*var(--ts))}
 #btnN{left:5vmin;bottom:calc(44vmin*var(--ts))}
 #btnM{right:3.5vmin;top:3.5vmin;width:calc(11vmin*var(--ts));height:calc(11vmin*var(--ts))}
-#btnM[data-n]:not([data-n=""]) svg:last-child{overflow:visible}#btnM[data-n]:not([data-n=""])>u{display:flex}#btnM>u{display:none;position:absolute;right:-4%;top:-4%;width:44%;height:44%;border-radius:50%;background:#c23a26;color:#fff2d6;font:700 calc(3.4vmin*var(--ts))/1 KText,serif;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 0 0 .25vmin rgba(20,10,8,.7);animation:pu 1.6s ease-in-out infinite}@keyframes pu{50%{transform:scale(1.12)}}
+#btnM[data-n]:not([data-n=""]) svg:last-child{overflow:visible}#btnM[data-n]:not([data-n=""])>u{display:flex}.btn>u{display:none;position:absolute;right:-4%;top:-4%;width:44%;height:44%;border-radius:50%;background:#c23a26;color:#fff2d6;font:700 calc(3.4vmin*var(--ts))/1 KText,serif;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 0 0 .25vmin rgba(20,10,8,.7);animation:pu 1.6s ease-in-out infinite}.btn.new>u{display:flex;width:24%;height:24%;right:2%;top:2%;font-size:0}#btnM.new[data-n]:not([data-n=""])>u{width:44%;height:44%;right:-4%;top:-4%;font-size:calc(3.4vmin*var(--ts))}@keyframes pu{50%{transform:scale(1.12)}}
 #touch .btn,#dpad{transition:opacity .2s,transform .08s}#touch.menu .btn,#touch.menu #dpad{opacity:0;pointer-events:none}
 #load{position:fixed;inset:0;z-index:5;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#c9b890;font:italic 15px KText,Georgia,serif;transition:opacity .8s}
 #load.off{opacity:0;pointer-events:none}
@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
   <div class="btn" id="btnB"><b>避</b><i>Dodge</i></div>
   <div class="btn sm" id="btnS"><svg viewBox="0 0 48 48" fill="#ece2cb"><path fill-rule="evenodd" d="M24 1q2 12 7 16 6 4 16 7-11 2-16 7-4 5-7 16-2-11-7-16-5-5-16-7 11-3 16-7 5-5 7-16zm0 19.500a3.500 3.500 0 1 0 .01 0z"/></svg><i>Throw</i></div>
   <div class="btn sm" id="btnT"><span>術</span><i>Art</i></div>
-  <div class="btn sm" id="btnW"><b>輪</b><i>Choose</i></div>
-  <div class="btn sm" id="btnN"><b>忍</b><i>Hide</i></div>
-  <div class="btn" id="btnM"><svg viewBox="0 0 48 48" fill="none" stroke="#ece2cb" stroke-width="4.200" stroke-linecap="round"><path d="M8 13q15-3 32-1M8 24q17-2 31 0M9 35q14-2 30 1"/></svg><u></u></div>
+  <div class="btn sm" id="btnW"><b>輪</b><i>Wheel</i><u></u></div>
+  <div class="btn sm" id="btnN"><b>忍</b><i>Sneak</i></div>
+  <div class="btn" id="btnM"><svg viewBox="0 0 48 48" fill="none" stroke="#ece2cb" stroke-width="4.200" stroke-linecap="round"><path d="M8 13q15-3 32-1M8 24q17-2 31 0M9 35q14-2 30 1"/></svg><i>Menu</i><u></u></div>
 </div>
 <script src="js/r3d.js"></script>
 <script src="js/core.js"></script>
