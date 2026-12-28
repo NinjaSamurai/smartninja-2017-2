@@ -353,12 +353,20 @@ class TechWheel extends Widget {
     this.t += dt; const n = this.opts.length;
     if (!n) { if (Input.take('ok') || Input.take('cancel') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('menu')) this.finish(); return; }
     const [ax, ay] = Input.axis();
-    if (Math.hypot(ax, ay) > 0.5) { let idx = 0, bd = -9; for (let j = 0; j < n; j++) { const [px, py] = this.pos(j), ex = px - VW / 2, ey = py - VH / 2 - 1, d = (ex * ax + ey * ay) / Math.hypot(ex, ey); if (d > bd) { bd = d; idx = j; } } if (idx !== this.i) { this.i = idx; Snd.sfx('cursor'); } }
+    if (this.t === dt) this.held = true; if (Math.hypot(ax, ay) < .3) this.held = false;   // a thumb still resting on the stick from walking does not turn the wheel
+    if (!this.held && Math.hypot(ax, ay) > 0.5) { let idx = 0, bd = -9; for (let j = 0; j < n; j++) { const [px, py] = this.pos(j), ex = px - VW / 2, ey = py - VH / 2 - 1, d = (ex * ax + ey * ay) / Math.hypot(ex, ey); if (d > bd) { bd = d; idx = j; } } if (idx !== this.i) { this.i = idx; this.armed = null; Snd.sfx('cursor'); } }
     if (Input.take('ok') || Input.take('wheel') || Input.take('tabL') || Input.take('tabR') || Input.take('tech')) this.choose();
     else if (Input.take('cancel') || Input.take('menu')) { Snd.sfx('cancel'); this.finish(); }
   }
   choose(i) { if (i != null) this.i = i; const o = this.opts[this.i]; P.active = o.id; Snd.sfx('ok'); toast(o.name + ' is ready on ' + kn('tech')); this.finish(); }
-  tap(lx, ly) { let best = -1, bd = 26; this.opts.forEach((o, i) => { const [x, y] = this.pos(i); const d = Math.hypot(x - lx, y - ly); if (d < bd) { bd = d; best = i; } }); if (best >= 0) this.choose(best); else if (Math.hypot(lx - VW / 2, ly - VH / 2) > 140) this.finish(); }
+  // the first tap shows what a seal means, the second one takes it; the words in the middle count as the seal they describe
+  tap(lx, ly) {
+    let best = -1, bd = 26; this.opts.forEach((o, i) => { const [x, y] = this.pos(i); const d = Math.hypot(x - lx, y - ly); if (d < bd) { bd = d; best = i; } });
+    if (best < 0 && this.armed != null && Math.abs(lx - VW / 2) < 72 && Math.abs(ly - VH / 2 - 16) < 40) best = this.armed;
+    if (best < 0) { if (Math.hypot(lx - VW / 2, ly - VH / 2) > 140) { Snd.sfx('cancel'); this.finish(); } return; }
+    if (this.armed === best) { if (this.t - this.at > .09) { G.flags.wheelTaps = (G.flags.wheelTaps || 0) + 1; this.choose(best); } return; }
+    this.i = this.armed = best; this.at = this.t; this.held = true; Snd.sfx('inspect');
+  }
   draw() {
     const k = easeOut(this.t * 5), cx = VW / 2, cy = VH / 2 + 4; ctx.save(); ctx.globalAlpha = k;
     ctx.fillStyle = 'rgba(6,5,8,.52)'; ctx.fillRect(-OX, -OY, VW + 2 * OX, VH + 2 * OY); inkImg('wash', cx - 175, cy - 118, 350, 236, '#050406', .75);
@@ -370,9 +378,14 @@ class TechWheel extends Widget {
       if (o.id === P.active && !sel) uiDia(x + s / 2 - 2, y - s / 2 + 3, 3, VERM2);
       text(o.info, x, y + s / 2 + (sel ? 3 : -1), { size: 9, bold: true, align: 'center', color: o.tool ? GOLDT : KIC });
     });
-    const o = this.opts[this.i]; text(o.name, cx, cy - 17, { size: 15, fam: 'm', align: 'center', color: '#f4e9cf' });
-    wrap(o.desc, 128, 9.5).slice(0, 4).forEach((l, j) => text(l, cx, cy + 3 + j * 11, { size: 9.5, align: 'center', color: SUBT }));
-    text(Input.touch && !Input.padOn ? 'Tap an art to keep it ready   ·   tap outside to close' : 'Arrows or stick to pick   ·   ' + (Input.padOn ? 'A to set   ·   B to close' : 'Z to set   ·   X to close'), cx, VH - 15, { size: 9.5, align: 'center', color: DIMT }); ctx.restore();
+    const o = this.opts[this.i], D = wrap(o.desc, 142, 9.5).slice(0, 4), up = D.length > 3 ? 6 : 0; if (this.ni !== this.i) { this.ni = this.i; this.nt = this.t; }
+    ctx.globalAlpha = k * clamp((this.t - this.nt) * 8, .25, 1); text(o.name, cx, cy - 27 - up, { size: 16, fam: 'm', align: 'center', color: '#f4e9cf' });
+    text((o.tool ? 'You have ' + o.info.slice(1) : 'Costs ' + o.info) + (o.id === P.active ? '  ·  ready now' : ''), cx, cy - 8 - up, { size: 9.5, bold: true, align: 'center', color: o.tool ? GOLDT : KIC });
+    D.forEach((l, j) => text(l, cx, cy + 6 - up + j * 11.5, { size: 9.5, align: 'center', color: BONE }));
+    // a note that floats up after the first tap; whoever has done it a few times no longer needs it
+    if (this.armed != null && (G.flags.wheelTaps || 0) < 6) { const q = this.t - this.at, a = clamp((q - .12) * 5, 0, 1), s = 'Tap again to ready it'; if (a > 0) { ctx.globalAlpha = k * a; ctx.font = font(10); const w = ctx.measureText(s).width, y = cy + 10 - up + D.length * 11.5 + (1 - easeOut(a)) * 7 + Math.sin(q * 2.6) * .9; inkStroke('stroke', cx - w / 2 - 16, y - 3, w + 46, 18, VERM, .9); text(s, cx, y, { size: 10, align: 'center', color: '#fff3d8', raw: true }); } }
+    ctx.globalAlpha = k;
+    text(Input.touch && !Input.padOn ? 'Tap a seal to read it   ·   tap it again to ready it   ·   tap outside to close' : 'Arrows or stick to pick   ·   ' + (Input.padOn ? 'A to set   ·   B to close' : 'Z to set   ·   X to close'), cx, VH - 15, { size: 9.5, align: 'center', color: DIMT }); ctx.restore();
   }
 }
 cv.addEventListener('pointerdown', e => {
