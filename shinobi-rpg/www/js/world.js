@@ -77,7 +77,7 @@ const TRUE = [
   ['smithMet', 'Three or four stars', 'A man carried one throwing star, or three or four. They are heavy, and iron is money.'],
   ['hideMet', 'Lunch with thorns', 'The first caltrops were dried water-chestnut husks: four thorns, always one up, and something to eat inside.'],
 ];
-const trueSeen = () => TRUE.filter(q => q[0] === 'alphabet' ? has('alphabet') : q[0] === 'ppAny' ? papersHeld().length || F('ppBurn') : F(q[0]));
+const trueSeen = () => TRUE.filter(q => q[0] === 'alphabet' ? has('alphabet') : q[0] === 'ppAny' ? papersHeld().length || F('ppBurn') : q[0] === 'hideMet' ? F('hideMet') || has('makibishi') : F(q[0]));
 
 /* ---------------------------------------------------------------- crow papers */
 const PAPERS = {

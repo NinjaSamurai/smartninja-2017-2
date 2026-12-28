@@ -110,7 +110,7 @@ const xpNext = l => 5 * l * (l + 1);
 
 const STAT_INFO = {
   str: ['STR', 'Strength', 'Raises the power of your blade.'],
-  agi: ['AGI', 'Agility', 'Speed, evasion, accuracy and critical strikes.'],
+  agi: ['AGI', 'Agility', 'Raises the chance of a critical strike.'],
   end: ['END', 'Endurance', 'Raises maximum HP and defense.'],
   foc: ['FOC', 'Focus', 'Raises maximum Ki and critical chance.'],
 };

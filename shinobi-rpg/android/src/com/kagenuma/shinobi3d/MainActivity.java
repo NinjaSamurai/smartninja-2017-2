@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        web.evaluateJavascript("try{Snd.ac&&Snd.ac.suspend();}catch(e){}", null);
+        web.evaluateJavascript("try{appHidden();}catch(e){}try{Snd.ac&&Snd.ac.suspend();}catch(e){}", null);
         web.onPause();
     }
 
@@ -168,11 +168,13 @@ public class MainActivity extends Activity {
         hideSystemUi();
     }
 
-    /** The hardware Back button closes menus/dialogs, or opens the pause menu during play. */
+    /** The hardware Back button closes menus and dialogs, opens the menu during play, and leaves the game at the title. */
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            web.evaluateJavascript("try{var a=UI.stack.length?'cancel':'menu';Input.press(a);setTimeout(function(){Input.release(a);},60);}catch(e){}", null);
+            web.evaluateJavascript("(function(){try{return !!appBack();}catch(e){return false;}})()", handled -> {
+                if (!"true".equals(handled)) moveTaskToBack(true);
+            });
             return true;
         }
         return super.onKeyDown(keyCode, event);

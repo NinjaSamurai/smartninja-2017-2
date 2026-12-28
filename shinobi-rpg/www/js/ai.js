@@ -28,7 +28,7 @@ function inCombat(e) { return ['alert', 'combat', 'wind', 'act', 'rec', 'guard',
 // a soft, positioned "hm?" the moment a guard grows suspicious — the player always knows what tipped them off
 function huh(e) { if (e.beast || (e.huhT && G.time - e.huhT < 4)) return; e.huhT = G.time; Snd.sfx('huh', { x: e.x, y: e.y }); }
 function alertEnemy(e, spread = true) {
-  if (e.dead || e.state === 'blind' || e.state === 'executed' || e.state === 'broken') return;
+  if (e.dead || e.leaving || e.state === 'blind' || e.state === 'executed' || e.state === 'broken') return;
   if (!inCombat(e)) {
     e.state = 'alert'; e.t = 0; e.aware = 1; Snd.sfx(e.beast ? (e.spr === 'boar' ? 'boar' : 'wolf') : 'alert', { x: e.x, y: e.y });
     if (spread) for (const o of G.ents) if (o !== e && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 80 && losClear(o, e)) alertEnemy(o, false);
@@ -154,8 +154,11 @@ function goToward(e, tx, ty, sp, away) {
   e.dvx = v[0] * sp; e.dvy = v[1] * sp;
   return v;
 }
+/* what the player can see: nobody shoots or throws from outside the picture */
+function onView(e, m = 0) { const p = G.pl; if (Math.abs(e.x - p.x) > 190 + m || Math.abs(e.y - p.y) > 150 + m) return false; if (typeof R3 !== 'undefined' && R3.ok && R3.toScreen && G.mode === 'map' && !R3.camO) { const [x, y] = R3.toScreen(e.x, e.y, .7); return x > -m && x < VW + m && y > -m && y < VH + m; } const dx = Math.abs(e.x - p.x), dy = e.y - p.y; return dx < 116 + m && dy > -88 - m && dy < 54 + m; }
+const THROWN = ['shoot', 'throw', 'fan'];
 function pickMove(e, d) {
-  const ok = e.moves.filter(([m]) => {
+  const seen = onView(e, -12), ok = e.moves.filter(([m]) => { if (!seen && THROWN.includes(m)) return false;
     switch (m) {
       case 'slash': case 'heavy': return d < e.reach * e.scale + 14;
       case 'thrust': return d < 42;
@@ -215,7 +218,7 @@ function enemyAct(e, dt) {
       case 'shoot': {
         Snd.sfx('gun', { x: e.x, y: e.y }); Flash.go('#fff4d0', 0.35); makeNoise(e.x, e.y, 300, 'gun');
         const a = e.aim || { x: t.x, y: t.y - 8 }, d = Math.hypot(a.x - ex, a.y - ey) || 1;
-        G.proj.push({ x: ex + fx * 10, y: ey, vx: (a.x - ex) / d * 400, vy: (a.y - ey) / d * 400, owner: 'enemy', kind: 'bullet', mult: 2.0, life: 1, t: 0, src: e });
+        G.proj.push({ x: ex + fx * 10, y: ey, vx: (a.x - ex) / d * 400, vy: (a.y - ey) / d * 400, owner: 'enemy', kind: 'bullet', mult: 1.5, life: 1, t: 0, src: e });
         puff(ex + fx * 12, ey, 6, '#d8d0c0'); e.aim = null; e.actT = 0.1; e.recT = 1.5; break;
       }
       case 'throw': case 'fan': {
@@ -297,7 +300,9 @@ function updateEnemy(e, dt, vis) {
       else if (r < gch + dch) { e.state = 'dodge'; e.t = 0; const a = Math.atan2(dy, dx) + R.f(-0.8, 0.8); e.vx = Math.cos(a) * 120; e.vy = Math.sin(a) * 120; }
     }
   }
+  if (e.leaving && inCombat(e) && e.state !== 'hurt') { e.state = 'leave'; e.t = 0; e.token = false; e.move = null; e.aim = null; }
   switch (e.state) {
+    case 'leave': { const v = goToward(e, p.x, p.y, Math.max(e.spd * 1.25, 60), true); if (v[0] || v[1]) face(e, v[0], v[1]); if (!onView(e, 10) || e.t > 4) e.gone = 1; break; }
     case 'idle': case 'patrol': {
       e.wt -= dt;
       if (e.patrol) {
@@ -345,7 +350,7 @@ function updateEnemy(e, dt, vis) {
       if (!e.token && !e.ranged) { const used = G.ents.filter(o => o.token && !o.dead && !o.boss && !o.ranged).length; if (used < MAX_TOKENS && e.cool <= 0.3) e.token = true; }
       const pref = e.pref || 0;
       if (e.token || e.ranged) {
-        if (d > pref + 14) goToward(e, t.x, t.y, e.spd);
+        if (d > pref + 14 || pref && !onView(e, -16)) goToward(e, t.x, t.y, e.spd);
         else if (pref && d < pref - 16) goToward(e, t.x, t.y, e.spd * 0.8, true);
         else if (pref) { const dx = (t.x - e.x) / (d || 1), dy = (t.y - e.y) / (d || 1); const v = steerVec(e, e.x - dy * e.orbit * 20, e.y + dx * e.orbit * 20); e.dvx = v[0] * e.spd * 0.5; e.dvy = v[1] * e.spd * 0.5; if (Math.random() < dt * 0.4) e.orbit *= -1; }
         if (e.cool <= 0) {
@@ -377,7 +382,7 @@ function updateEnemy(e, dt, vis) {
     case 'rec': e.dvx = 0; e.dvy = 0; if (e.t >= e.recT) { e.state = 'combat'; e.t = 0; e.cool = (e.cd || 1.3) * R.f(0.8, 1.3); e.move = null; if (!e.boss && !e.ranged && Math.random() < 0.6) e.token = false; } break;
   }
   // senses (when not already fighting)
-  if (!inCombat(e) && e.state !== 'blind' && e.state !== 'broken' && e.state !== 'executed') {
+  if (!inCombat(e) && !e.leaving && e.state !== 'blind' && e.state !== 'broken' && e.state !== 'executed') {
     const s = sees(e, vis);
     if (s > 0) {
       e.aware += dt * (0.9 + 2.2 * s) * diffK('aware'); e.lastSeen = { x: p.x, y: p.y };

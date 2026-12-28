@@ -33,7 +33,7 @@ function loadMap(id, tx, ty, dir, px, py) {
   buildLightSources(m);
   m.dyn = {}; m.lit = {}; m.litSeq = 0; applyPersistent(m);
   bannerMsgs.length = 0;
-  populateMap(m);
+  populateMap(m); G.away = []; G.stepFrom = null; if (G.mode !== 'title' && !G.sameMap) Auto.due = .6;
   buildParty();
   Music.play(m.music); Parts.set(m.weather === 'rain' && !G.flags.noRain ? 'rain' : m.parts); Amb.set(id);
   G.mode = 'map';
@@ -51,9 +51,9 @@ async function warp(id, x, y, dir) {
 }
 async function run(fn) {
   if (G.busy || !fn) return;
-  G.busy = true;
+  Auto.mark(); G.busy = true;
   try { await fn(); } catch (e) { console.error(e); }
-  finally { G.busy = false; Input.clear(); }
+  finally { G.busy = false; G.stepFrom = null; Input.clear(); }
 }
 
 const visibleNpc = n => !n.hidden && !n.off && (!n.cond || n.cond());
@@ -148,11 +148,11 @@ function updateNpcs(dt) {
 function checkTileEvents() {
   const p = G.pl, tx = Math.floor(p.x / 16), ty = Math.floor((p.y - 2) / 16), key = tx + ',' + ty;
   if (key === G.lastTileKey) return;
-  G.lastTileKey = key; worldTile(tx, ty);
+  const from = G.lastTileKey ? G.lastTileKey.split(',').map(Number) : null; G.lastTileKey = key; worldTile(tx, ty);
   const ex = exitAt(tx, ty);
   if (ex && (!ex.cond || ex.cond())) { run(() => warp(ex.to, ex.tx, ex.ty, ex.dir || G.dir)); return; }
   const ev = eventsAt(tx, ty, 'step')[0];
-  if (ev) run(ev.run);
+  if (ev) { G.stepFrom = from && Math.abs(from[0] - tx) + Math.abs(from[1] - ty) <= 2 && !eventsAt(from[0], from[1], 'step').length ? [from[0] * 16 + 8, from[1] * 16 + 10] : null; run(ev.run); }
 }
 /* while a story scene holds the controls nobody keeps running on the spot or glowing from the last hit */
 function calm(dt) {
@@ -171,6 +171,7 @@ function mapUpdate(dt) {
   if (!G.busy || G.inFight || G.pl.state === 'dead') { updatePlayer(dt); updateCombat(dt); }
   else if (G.pl.state !== 'dead' && G.pl.state !== 'lift') { G.pl.anim = G.pl.anim === 'walk' || G.pl.anim === 'push' ? 'idle' : G.pl.anim === 'atk' ? 'idle' : G.pl.anim; if (G.pl.anim !== 'cast') { G.pl.state = 'normal'; G.pl.af = Math.floor(G.time / 0.7) % 2; } }
   if (!G.busy && !G.inFight && G.pl.state !== 'dead') checkTileEvents();
+  Auto.tick(dt); Mend.tick(dt);
   worldTick(dt);
   checkPuzzles();
   for (const ga of G.gateAnims) ga.t += dt;
@@ -188,9 +189,29 @@ function updateCamera(dt) { const [x, y] = camTarget(); const k = 1 - Math.pow(0
 
 /* ----- drawing ----- */
 function drawMap() { R3.drawOverlay(); drawMapUI(); }
+/* badly hurt and not reaching for a remedy: the first time the fight waits while it is explained, afterwards a line and a glowing button will do */
+const Mend = {
+  s: null, t: 0, btn: null,
+  best() { const b = SKILLS.breath; if (P.skills.includes('breath') && P.ki >= b.ki) return 'breath'; return ['onigiri', 'hyorogan', 'salve', 'medicine'].concat(Object.keys(ITEMS)).find(id => ITEMS[id] && ITEMS[id].type === 'use' && ITEMS[id].heal && has(id)) || null; },
+  isHeal(id) { return id === 'breath' ? P.ki >= SKILLS.breath.ki : !!(ITEMS[id] && ITEMS[id].type === 'use' && ITEMS[id].heal && has(id)); },
+  glow(id) { if (id === this.btn) return; this.btn = id; for (const b of ['btnT', 'btnW']) { const e = document.getElementById(b); if (e) e.classList.toggle('hint', b === id); } },
+  tick(dt) {
+    const p = G.pl, low = P.hp > 0 && P.hp < maxHP() * .35 && p.state !== 'dead' && (G.inFight || G.ents.some(e => !e.dead && inCombat(e))), id = low ? this.best() : null;
+    if (!id || (G.flags.heals || 0) >= 4) { this.t = 0; this.s = null; this.glow(null); return; }
+    const now = this.isHeal(P.active), nm = id === 'breath' ? SKILLS.breath.name : ITEMS[id].name; this.t += dt;
+    if (!F('mendTold') && this.t > .35 && (!G.busy || G.inFight) && !UI.stack.length && p.state === 'normal') {
+      setF('mendTold'); const f = G.inFight; run(async () => { const c = await ask(null, now ? `You are badly hurt. ${kn('tech')} uses what you keep ready, and that will mend you.` : `You are badly hurt. ${nm} would mend you. Choose it on the wheel, where time stands still, and then use it with ${kn('tech')}.`, [now ? 'Use it now' : 'Open the wheel', 'Fight on']); if (c === 0) { if (now) useTech(p); else { Snd.sfx('wheel'); UI.push(new TechWheel()); } } }); return; }
+    this.s = now ? `${kn('tech')} heals you` : `${kn('wheel')}: ready ${nm}`; this.glow(now ? 'btnT' : 'btnW');
+  },
+  draw() { if (!this.s || this.t < .5) return; ctx.save(); ctx.globalAlpha = clamp((this.t - .5) * 3, 0, 1); ctx.font = font(11.5, 1); const w = ctx.measureText(this.s).width, y = G.bossBar && !G.bossBar.dead ? VH - 66 : VH - 34; inkStroke('stroke', VW / 2 - w / 2 - 26, y - 7, w + 74, 27, '#5a1610', .86); text(this.s, VW / 2, y, { size: 11.5, bold: true, align: 'center', color: '#ffe6c0' }); ctx.restore(); },
+};
+/* somebody outside the picture is about to shoot or leap: a red point on the edge says from where */
+function drawFarDanger() {
+  for (const e of G.ents) if (!e.dead && e.state === 'wind' && (THROWN.includes(e.move) || PERILOUS[e.move]) && !onView(e, -4)) { const [sx, sy] = R3.toScreen(e.x, e.y, .7), cx = VW / 2, cy = VH / 2, dx = sx - cx, dy = sy - cy, k = Math.min((onTouch() ? VW / 2 - 164 : VW * .4) / Math.max(1, Math.abs(dx)), (VH / 2 - 24) / Math.max(1, Math.abs(dy))), a = Math.atan2(dy, dx); ctx.save(); ctx.translate(cx + dx * k, cy + dy * k); inkSeal('危', 0, 0, 20 + 2 * Math.sin(G.time * 18), '#c2331f'); ctx.rotate(a); ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(9.5, -4.6); ctx.lineTo(9.5, 4.6); ctx.closePath(); ctx.fill(); ctx.restore(); }
+}
 function drawMapUI() {
   if (UI.stack.some(w => w instanceof PauseScreen || w instanceof Letter || w instanceof GoldPanel || w instanceof ChapterCard || w instanceof TechWheel || w instanceof Puzzle || w instanceof WordCall)) return;
-  if (!G.busy || G.inFight) drawHUD();
+  if (!G.busy || G.inFight) { drawHUD(); if (R3.toScreen) drawFarDanger(); if (!UI.stack.length) Mend.draw(); }
   const B = G.banner; if (G.inFight && B && B.t < 3) B.t = 9; if (B && UI.stack.length && B.t > 1.3 && B.t < 2.8) B.t = 2.8; if (B && B.t < 3.4) {
     // the name of a place, written across the top
     const a = clamp(Math.min(B.t * 2, (3.4 - B.t) * 1.8), 0, 1), parts = B.s.split(' — '), main = parts[parts.length - 1], pre = parts.length > 1 ? parts[0] : ''; ctx.save(); ctx.globalAlpha = a;
@@ -198,7 +219,7 @@ function drawMapUI() {
     if (pre) text(pre, VW / 2, by - 13, { size: 9.5, fam: 'm', align: 'center', color: '#c9b183', ls: 1.5 }); text(main, VW / 2, by, { size: 20, fam: 'm', align: 'center', color: '#f4ead2', ls: .8 }); ctx.restore();
   }
   bannerMsgs.forEach((b, i) => {
-    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; const talk = UI.stack.length > 0, sz = talk ? 11 : 12.5; ctx.font = font(sz, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (talk ? 9 + Toasts.list.length * 15.5 : G.banner && G.banner.t < 3.4 ? 104 : 50) + i * 21, cx = talk ? 14 + w / 2 : VW / 2;   // beside a conversation, not on somebody's head
+    const a = clamp(Math.min(b.t * 4, (2.4 - b.t) * 2), 0, 1); ctx.save(); ctx.globalAlpha = a; const talk = UI.stack.length > 0 && !G.inFight, sz = talk ? 11 : 12.5; ctx.font = font(sz, 0, 0, 'm'); const w = ctx.measureText(b.s).width, y = (talk ? 9 + Toasts.list.length * 15.5 : G.banner && G.banner.t < 3.4 ? 104 : 50) + i * 21, cx = talk ? 14 + w / 2 : VW / 2;   // beside a conversation, not on somebody's head
     inkStroke('stroke', cx - w / 2 - (talk ? 12 : 24), y - 5, w + (talk ? 44 : 66), talk ? 22 : 25, INK, .74, .2 + b.t * 5); text(b.s, cx, y, { size: sz, fam: 'm', align: 'center', color: b.col || '#f0e2b0' }); ctx.restore();
   });
   drawNudge(); drawKeys(); drawPrompt();
@@ -276,25 +297,37 @@ async function openChest(x, y, c) {
 }
 
 /* ----- save / load ----- */
-const SAVE_KEY = 'kagenuma_save_v2';
-function saveGame() {
-  const d = { v: 2, P: Object.assign({}, P, { eq: Object.assign({}, P.eq), skills: P.skills.slice() }), inv: G.inv, gold: G.gold, flags: G.flags, mapId: G.mapId, x: G.pl.x, y: G.pl.y, dir: G.dir, playtime: G.playtime, sound: Snd.on };
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { toast('Could not save!', '#f08080'); }
-}
-function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+const SAVE_KEY = 'kagenuma_save_v2', AUTO_KEY = 'kagenuma_auto_v2';
+function record(x, y) { return { v: 2, at: Date.now(), P: Object.assign({}, P, { eq: Object.assign({}, P.eq), skills: P.skills.slice() }), inv: G.inv, gold: G.gold, flags: G.flags, mapId: G.mapId, x: x == null ? G.pl.x : x, y: y == null ? G.pl.y : y, dir: G.dir, playtime: G.playtime, sound: Snd.on }; }
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(record())); return true; } catch (e) { toast('Could not save!', '#f08080'); return false; } }
+const inDanger = () => !!(G.inFight || (G.map && G.map.noSave) || (G.ents || []).some(e => !e.dead && inCombat(e) && Math.hypot(e.x - G.pl.x, e.y - G.pl.y) < 260));
+/* the road records itself: on entering a place, before a fight, and when the game is put away */
+const Auto = {
+  due: 0, scene: null, last: null,
+  can() { return G.mode === 'map' && G.map && G.pl && !G.leaving && !G.busy && !G.inFight && !UI.stack.length && !G.picking && P.hp > 0 && ['normal', 'guard', 'roll'].includes(G.pl.state) && !inDanger(); },
+  write(s) { try { localStorage.setItem(AUTO_KEY, s || JSON.stringify(record())); return true; } catch (e) { return false; } },
+  tick(dt) { if (this.due > 0 && this.can() && (this.due -= dt) <= 0) this.write(); },
+  // the state of things as a scene begins: if the scene turns into a fight, this is where a second try starts
+  mark() { this.scene = G.mode === 'map' && G.map && G.pl && P.hp > 0 && !G.inFight && !G.leaving ? JSON.stringify(record(...(G.stepFrom || []))) : null; },
+  fight() { if (this.scene) { const d = JSON.parse(this.scene); d.at = Date.now(); d.P.hp = Math.max(d.P.hp, Math.ceil(maxHP() * .6)); this.write(JSON.stringify(d)); } },
+};
+function readSave(k) { try { const d = JSON.parse(localStorage.getItem(k) || 'null'); return d && d.P && d.mapId ? d : null; } catch (e) { return null; } }
+function newestSave() { const a = readSave(SAVE_KEY), b = readSave(AUTO_KEY); return a && b ? ((b.at || 0) > (a.at || 0) ? b : a) : a || b; }
+function hasSave() { return !!newestSave(); }
+function leaveGame() { G.leaving = 1; location.reload(); }
 async function loadGame() {
-  let d; try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
+  const d = newestSave();
   if (!d) return false;
   newPlayer(); Object.assign(P, d.P);
   G.inv = d.inv || {}; G.gold = d.gold || 0; G.flags = d.flags || {}; Fresh.init(); G.playtime = d.playtime || 0;
-  await loadMap(d.mapId, 0, 0, d.dir, d.x, d.y);
+  await loadMap(d.mapId, 0, 0, d.dir, d.x, d.y); Auto.due = 0;
   { // a record from an older version may stand where a stall or a wall stands now: step to the nearest open ground
     const p = G.pl, tx = Math.floor(p.x / 16), ty = Math.floor((p.y + 2) / 16), free = (x, y) => x > 0 && y > 0 && x < G.map.w - 1 && y < G.map.h - 1 && !isSolidTile(tileAt(x, y));
     if (isSolidTile(tileAt(tx, ty))) { let b = null, bd = 1e9; for (let y = ty - 5; y <= ty + 5; y++) for (let x = tx - 5; x <= tx + 5; x++) if (free(x, y) && (free(x - 1, y) || free(x + 1, y)) && (free(x, y - 1) || free(x, y + 1))) { const q = Math.hypot(x - tx, y - ty); if (q < bd) { bd = q; b = [x, y]; } } if (b) { p.x = b[0] * 16 + 8; p.y = b[1] * 16 + 10; } }
   }
   return true;
 }
-function newGame() { newPlayer(); G.inv = { onigiri: 3 }; G.gold = 30; G.flags = {}; G.playtime = 0; Fresh.init(); }
+function newGame() { newPlayer(); P.active = 'onigiri'; G.inv = { onigiri: 3 }; G.gold = 30; G.flags = {}; G.playtime = 0; Fresh.init(); }
 
 /* ----- game over ----- */
 async function gameOver() {
@@ -304,7 +337,7 @@ async function gameOver() {
   const opts = hasSave() ? ['Load last record', 'Return to title'] : ['Return to title'];
   const c = await ask(null, 'The story is not over yet.', opts);
   try { if (hasSave() && c === 0) sessionStorage.setItem('kagenuma_autoload', '1'); } catch (e) {}
-  location.reload();
+  leaveGame();
   await new Promise(() => {});
 }
 
@@ -329,20 +362,20 @@ async function titleScreen() {
   G.mode = 'title'; Fade.a = 1; Fade.to(0, 1.6);
   await UI.push(new PressStart());
   Music.play('title');
-  while (true) {
+  let at = -1; while (true) {
     const save = hasSave();
     const i = await menu([{ label: 'New Journey' }, { label: 'Continue', disabled: !save }, { label: 'Difficulty', right: DIFF_NAMES[diffLv()] }, { label: 'Sound', right: Snd.on ? 'On' : 'Off' }, { label: 'How to Play' }],
-      { x: VW * .235 - 85, y: 164, w: 170, lh: 19, bare: 1, cancel: false, index: save ? 1 : 0 });
+      { x: VW * .235 - 85, y: 164, w: 170, lh: 19, bare: 1, cancel: false, index: at >= 0 ? at : save ? 1 : 0 }); at = i;
     if (i === 0) {
-      if (save) { const c = await ask(null, 'Start a new journey? Your recorded progress will be overwritten when you next save.', ['Begin', 'Back'], { two: 1 }); if (c !== 0) continue; }
+      if (save) { const c = await ask(null, 'Start a new journey? The one you have recorded will be left behind for good.', ['Begin', 'Back'], { two: 1 }); if (c !== 0) continue; }
       const dl = diffLv();
       await fadeOut(1.0); Music.stop(); newGame(); setDiff(dl); G.mode = 'black';
       await run(prologue); return;
     }
     if (i === 1) { await fadeOut(0.6); if (await loadGame()) { await fadeIn(0.6); toast('Welcome back.'); return; } }
-    if (i === 2) { setDiff(diffLv() + 1); Snd.sfx('cursor'); toast(DIFF_TIPS[diffLv()]); }
+    if (i === 2) { setDiff(diffLv() + 1); Snd.sfx('cursor'); Toasts.list.length = 0; toast(DIFF_TIPS[diffLv()]); }
     if (i === 3) Snd.setOn(!Snd.on);
-    if (i === 4) await howToPlay();
+    if (i === 4) { Toasts.list.length = 0; await howToPlay(); }
   }
 }
 /* the scroll of the arts: three illustrated sheets instead of a wall of words */
@@ -364,7 +397,7 @@ const HOWTO = [
     ['tech', 'Chosen art', 'Uses the technique, bomb or medicine you have ready.'],
     ['wheel', 'Wheel of arts', 'Time stands still while you choose what to keep ready.'],
     ['menu', 'Menu', 'Items, gear, treasures, training, journal, map and settings.'],
-    ['seal:蔵', 'Look closely', 'Cut bushes, smash pots, blast cracked walls. Rest at Jizō statues and inns to record your road.']]],
+    ['seal:蔵', 'Look closely', 'Cut bushes, smash pots, blast cracked walls. Jizō statues and inns heal you and record your road.']]],
 ];
 const KEYCAPS = { move: ['Arrows'], run: ['Shift'], sneak: ['F'], ok: ['Z'], cancel: ['X'], shuriken: ['C'], tech: ['V'], wheel: ['R'], menu: ['Esc'] }, PADCAPS = { move: ['Stick'], run: ['RT'], sneak: ['LT'], ok: ['A'], cancel: ['B'], shuriken: ['X'], tech: ['Y'], wheel: ['LB'], menu: ['Start'] }, TOUCHCAPS = { move: ['Stick'], run: ['Stick'], sneak: ['忍'], ok: ['斬'], cancel: ['避'], shuriken: ['star'], tech: ['術'], wheel: ['輪'], menu: ['bars'] }, CAPWORD = { ok: 'Strike', cancel: 'Dodge', sneak: 'Sneak', shuriken: 'Throw', tech: 'Art', wheel: 'Wheel', menu: 'Menu' };
 class HowTo extends Widget {
@@ -452,6 +485,9 @@ async function boot() {
   await titleScene(); hide(); titleScreen();
 }
 window.G = G;
+function appHidden() { if (G.leaving || G.mode !== 'map' || !G.pl) return; if (Auto.can()) Auto.write(); if (!UI.stack.length && (!G.busy || G.inFight) && G.pl.state !== 'dead' && inDanger()) run(openMenu); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) appHidden(); });
+window.appBack = () => { if (G.mode === 'title' && UI.stack.length <= 1 && !(UI.top() instanceof HowTo)) return false; const a = UI.stack.length ? 'cancel' : 'menu'; Input.press(a); setTimeout(() => Input.release(a), 60); return true; };
 boot();
 
 /* ----- ambience: wind sway, cloud shadows, light shafts, colour grading ----- */

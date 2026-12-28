@@ -150,6 +150,7 @@ async function lootersScene() {
   await say(`${onTouch() ? 'The big button' : kn('ok')} strikes; three taps make a combo. ${kn('cancel')} with a direction rolls, and holding it guards. An enemy that glints is about to swing: roll, or raise your guard at the last moment to parry.`);
   await battle(['looter', 'looter'], { replace: ['looter1', 'looter2'], intro: 'The looters draw their knives!' });
   setF('looters');
+  await say(`Wounds do not close by themselves. ${kn('tech')} uses what you keep ready, and for now that is a rice ball. ${kn('wheel')} changes it, and time stands still while you choose.`);
   await think("Scavengers. Whoever did this didn't stay to steal.");
   await say('Ren', 'Father! Mother! ...Yuki! Sota!');
   await say('Nothing answers but the crows. Then, from somewhere near the old storehouse, someone coughs.');
@@ -253,8 +254,8 @@ async function tozoScene() {
   await say('Tōzō', 'Boys. Shut his mouth.');
   await battle(['bandit', 'bandit'], { replace: ['tb1', 'tb2'], intro: "Tōzō's men rush you!" });
   await say('Tōzō', "Useless. Fine — I'll do it myself.");
-  await battle(['tozo'], { boss: true, replace: ['tozo'], intro: 'Onibi Tōzō hefts his great nodachi!' });
   await say('Big foes leap. A red ring marks where they will land. Be somewhere else.');
+  await battle(['tozo'], { boss: true, replace: ['tozo'], intro: 'Onibi Tōzō hefts his great nodachi!' });
   await say('Tōzō', "Wait — wait. The crows took a cart up into the mountains. Kuroiwa, past Akame Falls. A boy in the back, trussed like a deer. That's all I know. That's all, I swear—");
   await say('Tōzō', '...should have stayed... a charcoal burner...');
   setF('tozo');
@@ -336,15 +337,15 @@ async function sakichiTalk() {
 }
 async function magistrateTalk() {
   if (await mizunoExtra()) return;
-  if (has('permit')) { await say('Mizuno', 'The mountain road is open to you. Please do try not to embarrass me.'); return; }
   if (has('war_fan')) {
     await say('Mizuno', "Tōzō's war fan! So the demon of the forest road is truly dead. I had begun to suspect he was a tax.");
-    await say('Mizuno', "You have my thanks, and the council's, should it ever agree on anything. Three hundred mon, and a pass for the mountain gate.");
-    takeItem('war_fan'); addGold(300); give('permit');
+    await say('Mizuno', "You have my thanks, and the council's, should it ever agree on anything. Three hundred mon" + (has('permit') ? '. The pass you have already.' : ', and a pass for the mountain gate.'));
+    takeItem('war_fan'); addGold(300); if (!has('permit')) give('permit');
     setF('ch', Math.max(3, G.flags.ch || 0));
     await say('Mizuno', "Whatever your business is up there, I would prefer to never know it. In writing, if possible.");
     return;
   }
+  if (has('permit')) { await say('Mizuno', 'The mountain road is open to you. Please do try not to embarrass me.'); return; }
   await say('Mizuno', 'A pass for the mountain road? In this season? Out of the question.');
   await say('Mizuno', "...Unless. The bandit Onibi Tōzō robs the forest road and makes me look like a fool in front of the other nine. And in front of certain guests from Ise, whom you have not seen.");
   await say('Mizuno', 'Bring me proof of his death and you will have your pass, and a reward. His camp is up the trail north of the forest road.');
@@ -404,6 +405,7 @@ async function refugeeTalk() {
   if (q === 0) { await say('Ren', 'If I go that way, I will look for him.'); questStart('husband'); }
 }
 async function smithTalk() {
+  setF('smithMet');
   const q = qst('moon');
   if (q !== 3 && count('iron_sand') >= 3) {
     await say('Blacksmith', "Is that... satetsu? Three portions of sacred iron sand, still in shrine paper. Where in the— no. Don't tell me. I'd only have to lie about it.");
@@ -628,6 +630,7 @@ async function yukiScene() {
   await say('Yuki', 'Her name is Akane. She knew Father, niisan — long before Mother. Everything I had been stealing from watching you and Father train, she sharpened in three nights. Then she gave me a mask.');
   if (comp) await say('Ren', "You walked beside me for days. You sat across the fire while I talked about you. Why didn't you SAY something?");
   if (comp && F('read_yuki')) { await say('Yuki', 'I did. I signed it.'); await say('Ren', 'I read it. I thought someone was using your name to break me.'); await say('Yuki', '...You always did do your homework at the wrong moment, niisan.'); }
+  else if (comp && has('camellia')) { await say('Yuki', 'I did. Two marks, at the foot of the strip.'); await say('Ren', 'That was a name?'); await say('Yuki', "Father's alphabet. You never did do your homework, niisan."); }
   else await say('Ren', "Why didn't you come to me? I buried you, Yuki. I said goodbye to an empty hole in the ground.");
   await say('Yuki', "Because if I failed — if Gensai took me too — you would have lost me twice. I couldn't do that to you. Not again.");
   await say('Yuki', 'And the crows were watching you. If they knew I lived, they would have used me to bait you, or you to bait me.');
@@ -800,7 +803,7 @@ async function epilogue() {
   await credits([['Kagenuma', 'Ashes of the Shinobi'], ['Made for this game', 'Story, code, music, sound', 'Houses, trees, armour, ink portraits'], ['Given freely (CC0)', 'Surfaces and plants: Poly Haven', 'Movement: Quaternius', 'Bodies: MakeHuman', 'Animals: OpenGameArt'], ['Letters (SIL OFL)', 'Spectral', 'Shippori Mincho', 'Yuji Boku'], ['Thank you for playing.', 'A camellia falls whole.']]);
   await fadeOut(2.5);
   try { localStorage.setItem('kagenuma_cleared', '1'); } catch (e) {}
-  location.reload();
+  leaveGame();
 }
 
 /* ---------------- New game / prologue ---------------- */
@@ -821,7 +824,7 @@ async function prologue() {
   shot();
   await say('Ren', '...No.');
   await think('Four nights. I was gone four nights.');
-  await say('Stand straight behind a stone and keep walking to push it. You move in eight clean directions, so it is easy to line up.');
+  await say(onTouch() ? 'Your left thumb walks. Push it all the way out to run.' : Input.padOn ? 'The stick walks, and the right trigger runs.' : 'The arrow keys walk, and Shift runs.');
 }
 
 /* ---------------- MOON SHRINE GROVE ---------------- */

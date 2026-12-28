@@ -13,7 +13,7 @@ const INV_GRID = [
   ['skill', 'stitch'], ['skill', 'camellia'], ['tool', 'horoku'], ['tool', 'makibishi'], ['tool', 'smokeball'], ['shuriken', 'shuriken'],
   ['use', 'onigiri'], ['use', 'salve'], ['use', 'hyorogan'], ['use', 'tonic'], ['use', 'gedoku'], ['use', 'eyewash'],
 ];
-const INV_KEYS = ['hairpin', 'letter', 'box', 'camellia', 'alphabet', 'papers', 'war_fan', 'permit', 'crow_sandals', 'orders', 'iron_sand', 'lost_charm'];
+const INV_KEYS = ['hairpin', 'letter', 'box', 'camellia', 'alphabet', 'papers', 'war_fan', 'permit', 'crow_sandals', 'orders', 'iron_sand', 'lost_charm', 'girl_blade'];
 const SKILL_HUE = { breath: '#3f7a50', smoke: '#5c5f6c', blind: '#96702a', iai: '#30588e', needle: '#664488', mist: '#2f7884', stitch: '#4a3a52', camellia: '#b0282a', shuriken: '#3a3f50' };
 const UIC = { gold: '#c9ae74', gold2: '#ecd19a', dim: '#857a67', sub: '#c2b69c', txt: '#efe6d0', red: '#a3322a', ki: '#8fbccd', good: '#a4c68e', bad: '#e08a78' };
 
@@ -58,7 +58,7 @@ function consumeItem(id, p) {
   else if (it.cure === 'blind') { if (!(p && p.blindT > 0)) return [false, 'Your eyes are clear']; p.blindT = 0; }
   else {
     if ((!it.heal || P.hp >= maxHP()) && (!it.ki || P.ki >= maxKi())) return [false, 'No need right now'];
-    if (it.heal) P.hp = Math.min(maxHP(), P.hp + it.heal);
+    if (it.heal) { P.hp = Math.min(maxHP(), P.hp + it.heal); if (G.inFight || inDanger()) G.flags.heals = (G.flags.heals || 0) + 1; }
     if (it.ki) P.ki = Math.min(maxKi(), P.ki + it.ki);
   }
   takeItem(id); Snd.sfx('heal');
@@ -291,7 +291,7 @@ class PauseScreen extends Widget {
 
   /* ----- treasures ----- */
   u_treasure() {
-    this.c.treasure = this.gridNav(this.c.treasure, 6, INV_KEYS.length);
+    this.c.treasure = this.gridNav(this.c.treasure, 7, INV_KEYS.length);
     if (Input.take('ok')) this.readAt(this.c.treasure);
     else if (Input.take('cancel')) this.close();
   }
@@ -301,12 +301,12 @@ class PauseScreen extends Widget {
     if (it.read) { Snd.sfx('ok'); readDoc(it.read); } else { Snd.sfx('cursor'); this.say(it.name); }
   }
   d_treasure() {
-    const x0 = 10, y0 = 37, S = 40, GAP = 5, pw = 6 * S + 5 * GAP + 20, ph = 2 * S + GAP + 28;
+    const x0 = 10, y0 = 37, S = 37, GAP = 4, pw = 7 * S + 6 * GAP + 20, ph = 2 * S + GAP + 28;
     uiPanel(x0, y0, pw, ph, 'Treasures', '宝物');
     INV_KEYS.forEach((id, i) => {
-      const c = i % 6, r = Math.floor(i / 6), x = x0 + 10 + c * (S + GAP), y = y0 + 15 + r * (S + GAP), h = has(id);
+      const c = i % 7, r = Math.floor(i / 7), x = x0 + 10 + c * (S + GAP), y = y0 + 15 + r * (S + GAP), h = has(id);
       uiSlot(x, y, S, h, i === this.c.treasure);
-      if (h) { uiIcon(id, x + S / 2, y + S / 2, 2); if (ITEMS[id].read) { ctx.fillStyle = '#2c5a4a'; rrect(x + S - 21, y + S - 11.5, 20, 10.5, 1.5); ctx.fill(); text('read', x + S - 11, y + S - 11.4, { size: 8.5, bold: true, align: 'center', color: '#fff4dc', raw: 1, shadow: false }); } if (Fresh.is(id)) { if (i === this.c.treasure && this.tt > .9 && (this.ft = (this.ft || 0) + 1) > 40) { this.ft = 0; Fresh.clear(id); } Fresh.dot(x + S - 3, y + 3, 3); } if (id === 'iron_sand') text(count(id) + '/3', x + S - 3, y + S - 10, { size: 8.5, bold: true, align: 'right', color: '#5a2a18', raw: 1, shadow: false }); }
+      if (h) { uiIcon(id, x + S / 2, y + S / 2, 1.9); if (ITEMS[id].read) { ctx.fillStyle = '#2c5a4a'; rrect(x + S - 21, y + S - 11.5, 20, 10.5, 1.5); ctx.fill(); text('read', x + S - 11, y + S - 11.4, { size: 8.5, bold: true, align: 'center', color: '#fff4dc', raw: 1, shadow: false }); } if (Fresh.is(id)) { if (i === this.c.treasure && this.tt > .9 && (this.ft = (this.ft || 0) + 1) > 40) { this.ft = 0; Fresh.clear(id); } Fresh.dot(x + S - 3, y + 3, 3); } if (id === 'iron_sand') text(count(id) + '/3', x + S - 3, y + S - 10, { size: 8.5, bold: true, align: 'right', color: '#5a2a18', raw: 1, shadow: false }); }
       else { ctx.fillStyle = 'rgba(58,40,26,.13)'; ctx.beginPath(); ctx.arc(x + S / 2, y + S / 2, 6, 0, Math.PI * 2); ctx.fill(); }
       this.hit(x, y, S, S, second => { if (this.c.treasure === i && second) this.readAt(i); else { this.c.treasure = i; Snd.sfx('cursor'); } });
       if (i === this.c.treasure) this.target(x, y, S, S);
@@ -484,7 +484,7 @@ class PauseScreen extends Widget {
   /* ----- system ----- */
   sysRows() {
     const r = [
-      { id: 'save', label: 'Record journey', val: G.map && G.map.noSave ? 'not here' : '' },
+      { id: 'save', label: 'Record journey', val: inDanger() ? 'not now' : '' },
       { id: 'master', label: 'Master volume', slider: Snd.vol.master },
       { id: 'music', label: 'Music', slider: Snd.vol.music },
       { id: 'sfx', label: 'Effects & ambience', slider: Snd.vol.sfx },
@@ -526,7 +526,7 @@ class PauseScreen extends Widget {
   sysAct(row) {
     switch (row.id) {
       case 'save':
-        if (G.map.noSave) { Snd.sfx('buzz'); this.say('Not here — the enemy is too close. Find a Jizō or an inn.'); }
+        if (inDanger()) { Snd.sfx('buzz'); this.say('Not here — the enemy is too close. Find a Jizō or an inn.'); }
         else { saveGame(); Snd.sfx('save'); this.say('Your journey has been recorded.'); }
         break;
       case 'master': case 'music': case 'sfx': this.sysAdj(row, row.slider >= 1 ? -10 : 1); break;
@@ -546,11 +546,11 @@ class PauseScreen extends Widget {
     }
   }
   async quit() {
-    const c = await ask(null, 'Return to the title screen? Anything since your last record will be lost.', G.inFight || G.map.noSave ? ['Quit without saving', 'Cancel'] : ['Save and quit', 'Quit without saving', 'Cancel'], G.inFight || G.map.noSave ? { two: 1 } : {});
-    const noSave = G.inFight || G.map.noSave, quit = noSave ? c === 0 : (c === 0 || c === 1);
+    const c = await ask(null, inDanger() ? 'Return to the title screen? The road was last recorded before this fight.' : 'Return to the title screen?', inDanger() ? ['Quit without saving', 'Cancel'] : ['Save and quit', 'Quit without saving', 'Cancel'], inDanger() ? { two: 1 } : {});
+    const noSave = inDanger(), quit = noSave ? c === 0 : (c === 0 || c === 1);
     if (!quit) return;
     if (!noSave && c === 0) saveGame();
-    await fadeOut(0.6); Music.stop(); location.reload(); await new Promise(() => {});
+    await fadeOut(0.6); Music.stop(); leaveGame(); await new Promise(() => {});
   }
   // on a phone: the first tap marks a row, a second one (or its arrows) changes it, and a drag scrolls
   d_system() {

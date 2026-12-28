@@ -37,7 +37,7 @@ function useTech(p) {
   P.ki -= sk.ki;
   const [dx, dy] = fv(p);
   switch (id) {
-    case 'breath': p.state = 'cast'; p.t = 0; break;
+    case 'breath': p.state = 'cast'; p.t = 0; G.flags.heals = (G.flags.heals || 0) + 1; break;
     case 'smoke':
       Snd.sfx('smoke'); fxAdd('cloud', { x: p.x, y: p.y, life: .3 }); p.smokeT = 4.5;
       for (const e of G.ents) if (!e.dead && e.state !== 'idle' && e.state !== 'broken') { e.state = 'search'; e.t = 0; e.aware = 0.4; e.token = false; e.lastSeen = { x: p.x + R.f(-40, 40), y: p.y + R.f(-40, 40) }; e.move = null; }
@@ -136,7 +136,7 @@ function updateCombat(dt) {
   if (Math.hypot(p.x - (G.trailLast ? G.trailLast.x : 0), p.y - (G.trailLast ? G.trailLast.y : 0)) > 2) { G.trailLast = { x: p.x, y: p.y }; G.trail.push(G.trailLast); if (G.trail.length > 40) G.trail.shift(); }
   updateFlow();
   const vis = visibility();
-  for (const e of G.ents) updateEnemy(e, dt, vis);
+  for (const e of G.ents) updateEnemy(e, dt, vis); if (G.inFight) takeAway();
   G.noises = [];
   if (G.swing) { G.swing.t += dt; if (G.swing.t > 0.3) G.swing = null; }
   G.ents = G.ents.filter(e => !(e.dead && e.alpha <= 0));
@@ -198,7 +198,12 @@ function spawnSpot(i, n) {
   }
   return [p.x + R.f(-20, 20), p.y + R.f(-20, 20)];
 }
+/* a scripted fight belongs to the people in it: whoever else is about slips off, and is back at their post afterwards */
+function clearStage() { G.away = G.away || []; for (const e of G.ents) if (!e.dead && !e.fight) { e.token = false; e.move = null; e.aim = null; e.aware = 0; if (onView(e, 10)) { e.leaving = 1; e.state = 'leave'; e.t = 0; } else e.gone = 1; } takeAway(); }
+function takeAway() { const g = G.ents.filter(e => e.gone); if (!g.length) return; G.ents = G.ents.filter(e => !e.gone); G.away.push(...g); }
+function bringBack() { for (const e of G.ents) if (e.leaving) { e.leaving = 0; e.state = 'search'; e.t = 3; } for (const e of G.away || []) { e.gone = e.leaving = 0; const h = { x: e.home[0], y: e.home[1] }; if (onView(h, 24)) continue; e.x = h.x; e.y = h.y; e._ox = null; e.vx = e.vy = 0; e.state = 'idle'; e.t = 0; e.aware = 0; G.ents.push(e); } G.away = []; }
 async function battle(ids, o = {}) {
+  Auto.fight(); clearStage();
   const spots = [];
   (o.replace || []).forEach(id => { const n = npcById(id); if (n) { spots.push([n.px, n.py, n.dir]); n.hidden = true; } });
   const list = ids.map((id, i) => {
@@ -215,7 +220,7 @@ async function battle(ids, o = {}) {
   const res = await new Promise(r => { G.fightRes = { r, o, list }; G.fightDone = 0; });
   G.inFight = false; G.bossBar = null; G.busy = prevBusy; bannerMsgs.length = 0;
   if (res === 'special') { for (const e of list) { const i = G.ents.indexOf(e); if (i >= 0) G.ents.splice(i, 1); } }
-  G.proj = G.proj.filter(p => p.owner !== 'enemy');
+  G.proj = G.proj.filter(p => p.owner !== 'enemy'); bringBack();
   if (o.restore) (o.replace || []).forEach(id => { const n = npcById(id); if (n) n.hidden = false; });
   if (G.pl.state === 'dead') await new Promise(() => {});
   G.pl.state = 'normal'; G.pl.charge = 0;
@@ -283,7 +288,7 @@ function useTool(p, id) {
   if (count(id) < 1) { Snd.sfx('buzz'); num(p.x, p.y - 30, 'None left', '#e0b080'); return; }
   const [dx, dy] = fv(p);
   if (id === 'horoku') { takeItem(id); G.bombs.push({ x: p.x + dx * 12, y: p.y + dy * 10 + 2, t: 0 }); Snd.sfx('throw'); }
-  else if (id === 'makibishi') { takeItem(id); G.hazards.push({ x: p.x + dx * 20, y: p.y + dy * 18, t: 0, life: 10, hits: 0, hit: new Set() }); Snd.sfx('throw'); }
+  else if (id === 'makibishi') { takeItem(id); setF('hideMet'); G.hazards.push({ x: p.x + dx * 20, y: p.y + dy * 18, t: 0, life: 10, hits: 0, hit: new Set() }); Snd.sfx('throw'); }
   else if (id === 'smokeball') { takeItem(id); P.ki += SKILLS.smoke.ki; P.active = 'smoke'; useTech(p); P.active = 'smokeball'; }
 }
 function explode(x, y) {
