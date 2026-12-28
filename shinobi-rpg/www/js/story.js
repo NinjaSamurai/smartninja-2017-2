@@ -15,6 +15,8 @@ function objective() {
   // from here on the order is yours: look from the end backwards, and give a lead, not an order
   if (F('end')) return 'Go home.';
   if (F('yukiJoined')) return 'Climb the Crow Castle. Bring Sota home.';
+  if (curing()) return 'Sota is up at Karasu-jō, and the poppy has him. The apothecary of Ueno may know how to bring him back from it.';
+  if (F('cure')) return 'Forty papers in your sleeve. Take them up the rear road of Kuroiwa, to Karasu-jō.';
   if (F('hanzaki')) return "Take Kuroiwa's rear road up to Karasu-jō, the Crow Castle.";
   if (F('heads')) return 'Get inside Kuroiwa. Its commander holds the key to the rear gate.';
   if (F('falls')) return 'Reach Kuroiwa at the top of the gorge. See the gate with your own eyes.';
@@ -47,6 +49,8 @@ function journalNotes() {
   if (F('heads')) n.push("The boy on Kuroiwa's gate has two whole ears. It is not Sota.");
   if (F('prisFreed')) n.push('A prisoner saw an old man with a limp bargain with the crows a month before the fire: "Swear to me the children will be spared."');
   if (F('hanzaki')) n.push("Gensai's orders: Sota was moved to Karasu-jō. \"Find the girl.\" Hanzaki's last words: \"Ask who had the key.\"");
+  if (F('cure')) n.push('The apothecary of Ueno made forty papers, each a little weaker than the one before. One every evening, in order, and Sota comes back from the poppy.');
+  else if (F('cureAsked')) n.push('They gave Sota black poppy every night for a month. Tsubaki has seen what happens when it stops at once. The apothecary of Ueno may know a slower way.');
   if (F('kuroJoined')) n.push("Kuro, Father's dog, came out of the fire and follows me now.");
   if (F('yukiRevealed')) n.push('Tsubaki was Yuki. A Kōka woman named Akane pulled her from the river — a woman who knew Father long before Mother.');
   if (F('end')) n.push('Gensai was Father\'s first son. Gonbei lifted the bar on the gate. Both things are true, and I still have to live with them.');
@@ -422,7 +426,7 @@ async function smithTalk() {
     await say('Blacksmith', 'Priests hid portions of it in shrines and secret places so the craft would outlive the wars. Bring me three, and I will forge you a blade worth a song.');
     questStart('moon');
   } else await say('Blacksmith', q === 1 ? 'Any luck with the iron sand? Old shrines, hidden caves, a lord\'s strongroom — that is where the priests hid it. (' + count('iron_sand') + '/3)' : 'Tsukikage treating you well? Good. Now — anything else?');
-  await shop(smithStock(), 'Blacksmith');
+  await smithWork();
 }
 async function priestTalk() {
   if (!F('omamori')) {
@@ -576,6 +580,7 @@ async function hanzakiScene() {
   await say('Ren', '"Find the girl."');
   await think('A woman the crows are afraid of. Who knew about the ear. Who leaves camellias, and knows how Mother grew them.');
   await think("Don't. Don't hope. Hope is how they get you.");
+  if (await cupScene()) return;
   await say("Kuroiwa's rear gate stands open. Beyond it, the road climbs toward Karasu-jō.");
 }
 
@@ -639,6 +644,7 @@ async function yukiScene() {
   await say('You hold out the scorched hairpin. Her hands are shaking as she slides it back into her hair.');
   takeItem('hairpin');
   await say('Yuki', 'Sota is above us. Gensai has been feeding him poppy and stories — that Father sold him, that we abandoned him. He may not know our faces.');
+  if (F('cure')) await say('Ren', 'I have forty papers here that say he will.');
   await say('Yuki', 'And Akane made me promise something before I left her. I still don\'t know if I can keep it.');
   await say('Ren', 'What promise?');
   await say('Yuki', "Upstairs. You'll understand when you see him.");
@@ -728,6 +734,10 @@ async function finalScene() {
   await say("Kuroda Gensai — Isshin's first son — is dead.");
   if (F('gensaiHand')) { rise(1.2); await wait(1.0); }
   setF('end');
+  await say("Sota's hands have begun to shake. He looks at them as if they belonged to somebody else.");
+  await say('Yuki', 'It is the hour when they used to bring him the cup.');
+  if (F('cure')) { takeItem('twists'); await say('You unfold the first of forty papers. He swallows it, and makes the face he made when he was seven.'); await say('Sota', 'That is disgusting, niisan.'); await say('Nobody has said anything better to you in a month.'); }
+  else { await say('Ren', 'Then we hold them.'); await say('Yuki takes the left one. You take the right.'); }
   await say('Ren', "It's over. Let's go home.");
   await epilogue();
 }
@@ -748,6 +758,7 @@ async function epilogue() {
   await narrate([F('boxOpen') ? 'They bury Kuroda Gensai at Karasu-jō. Ren cuts the stone himself. It says "Kagenuma Gensai", and under it, small, the number of a year when it snowed early.' : 'They bury Kuroda Gensai under a nameless stone at Karasu-jō. Without him, the Yatagarasu scatter like crows before a storm.',
     F('motherTold') ? 'The boy from Kuroiwa\'s gate has a name on his marker: Tarokichi. His mother walks up every month, fast, because he was afraid of the dark.' : "They bury the boy from Kuroiwa's gate too, with prayers. No one ever learns his name, so Sota gives him one.",
     'On the way home nobody mentions Gonbei until the last ridge. "He taught me to whistle," Yuki says. "Me too." After a while she says, "I keep trying to hear if it was a different whistle."',
+    F('cure') ? 'Every evening Yuki unfolds a paper, and every evening Sota says the same word about it. The fortieth is only licorice. He eats that one slowly, and asks whether there were ever any more.' + (F('cureDebt') ? ' The first money he earns in his life goes to an apothecary in Ueno.' : '') : 'There is nothing to give him when it gets dark. The fourth night is the worst one, and none of them will ever speak of it. They hold on to him until it is light. On the twelfth morning he asks if there is rice.',
     ...(paperFate() === 'burned' ? ['No one in Ueno ever learns whose names the crows were carrying. When the armies come, three of those men bar their own doors from the inside, and hold them.'] : paperFate() === 'kept' ? ['Ren lays the crow papers before the council of Ueno, one beside the other. The council is silent for a long time. Two of the ten get up and leave.'] : []),
     ...(homeFolk().length > 1 ? ['When they come down into the valley there is smoke over four roofs, and somebody has mended the gate. Nobody asks them who they are. A child asks whether they fish.'] : []),
     'Spring comes late to the valley of Kagenuma that year.']);
@@ -783,6 +794,7 @@ async function epilogue() {
     setF('exiled');
     if (F('kuroJoined')) await say('Kuro watches him go. He does not bark.');
   }
+  if (F('toy')) await say('A red and yellow top is still spinning on the veranda. There is nobody near it, and Sota is looking very hard at the pond.');
   await say('Yuki', "We should take my marker down, niisan. It's bad luck, keeping a grave for the living.");
   await say('Ren', 'Leave it a while. I want to remember what it felt like to lose you. So I never let it happen again.');
   await say('Sota', 'Niisan... will the soldiers come back?');

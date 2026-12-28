@@ -284,7 +284,7 @@ function tryInteract() { const q = interactTarget(); if (q) q.go(); return !!q; 
 function interactAt(p, [dx, dy]) {
   const qx = p.x + dx * 13, qy = p.y - 4 + dy * 12, tx = Math.floor(qx / 16), ty = Math.floor(qy / 16), R = (label, h, go) => ({ label, x: tx * 16 + 8, y: ty * 16 + 10, h, go });
   const dig = (G.map.digs || []).find(d => d[0] === tx && d[1] === ty && !G.flags['dig_' + G.mapId + '_' + tx + '_' + ty]);
-  if (dig && G.digFound && G.digFound === dig) return R('Dig', .3, () => run(() => digUp(dig)));
+  if (dig && (G.digFound === dig || Whisper.on.some(q => q.dig === dig))) return R('Dig', .3, () => run(() => digUp(dig)));
   const door = eventsAt(tx, ty, 'door')[0], ev = eventsAt(tx, ty, 'touch')[0] || door;
   if (ev) return R(ev.label || (ev === door ? 'Enter' : 'Examine'), ev === door ? 1.5 : 1, () => run(ev.run));
   const ch = tileAt(tx, ty), chest = G.map.chests[tx + ',' + ty];

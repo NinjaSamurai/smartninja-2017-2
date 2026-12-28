@@ -278,4 +278,18 @@ for i in (3, 7, 11):      # paper that did not burn, and one that nearly did
     for k in range(L): g.box((x + (.030 if k % 2 else -.030), y - .075 - k * .088, z + .03 + .004 * k), (.082, .098, .004), 'linen', .001, tint=np.array(c) * (1 - .05 * k), rough=.95)
 [g.stone((g.r.normal(0, .8), .02, g.r.uniform(.5, .85)), g.r.uniform(.03, .07), np.array((.11, .10, .10)) * g.r.uniform(.7, 1.3), 'flat', .8, 6, 4) for _ in range(22)]
 g.lathe([(.05, 0), (.062, .02), (.06, .055), (.05, .055), (.045, .02), (0, .018)], (-.30, .19, .40), 14, 'flat', tint=(.55, .56, .52), rough=.35); out('altar', g)
+g = G(251); r = g.r; wd = np.array((.85, .72, .60))     # an ox cart standing on its trestle, empty but for a heap of sacking
+[g.box((0, .66, -.42 + k * .17), (1.9, .035, .155), 'boards', .005, tint=wd * r.uniform(.8, 1.1), grain=0) for k in range(6)]
+for m in (-1, 1):
+    g.beam((-1.1, .61, m * .46), (2.1, .52, m * .40), .080, .080, 'cedar', tint=wd); g.box((0, .78, m * .52), (1.9, .20, .035), 'boards', tint=wd * .9, grain=0); g.beam((1.90, 0, m * .38), (1.90, .55, m * .38), .05, .05, 'cedar', tint=wd)
+    for q in (-.85, 0, .85): g.beam((q, .60, m * .545), (q, .92, m * .545), .05, .035, 'cedar', tint=wd * .75)
+g.beam((2.02, .56, -.50), (2.02, .56, .50), .07, .06, 'cedar', tint=wd * .8); g.box((-.95, .76, 0), (.035, .17, 1.0), 'boards', tint=wd * .8, grain=2)
+for m in (-.66, .66):
+    R_, n = .52, 20
+    for k in range(n): a0, a1 = k / n * math.tau, (k + 1.06) / n * math.tau; g.beam((R_ * math.cos(a0), R_ + R_ * math.sin(a0) * .985, m), (R_ * math.cos(a1), R_ + R_ * math.sin(a1) * .985, m), .08, .070, 'cedar', tint=wd * .72)
+    for k in range(9): a0 = k / 9 * math.tau + .2; g.beam((.06 * math.cos(a0), R_ + .06 * math.sin(a0), m), ((R_ - .02) * math.cos(a0), R_ + (R_ - .02) * math.sin(a0), m), .040, .038, 'cedar', tint=wd * .85)
+    g.cyl((0, R_, m - .10), (0, R_, m + .10), .095, n=10, lay='cedar', tint=wd * .6)
+g.cyl((0, .52, -.6), (0, .52, .6), .04, n=8, lay='cedar', tint=wd * .6)
+sk = lambda u, v: np.stack([-.45 + (u - .5) * .92, .69 + .20 * np.sin(u * math.pi) ** .6 * np.sin(v * math.pi) ** .6 * (1 + .18 * np.sin(u * 11) * np.cos(v * 9)), (.5 - v) * .80], -1)
+g.grid(sk, 18, 14, 'linen', tint=(.40, .33, .22), uv=lambda u, v: (u * 1.6, v * 1.4)); out('cart', g)
 pk.write(f'{O}/props.kgp'); print('\n', os.path.getsize(f'{O}/props.kgp') // 1024, 'KB')

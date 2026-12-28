@@ -13,7 +13,7 @@ const INV_GRID = [
   ['skill', 'stitch'], ['skill', 'camellia'], ['tool', 'horoku'], ['tool', 'makibishi'], ['tool', 'smokeball'], ['shuriken', 'shuriken'],
   ['use', 'onigiri'], ['use', 'salve'], ['use', 'hyorogan'], ['use', 'tonic'],
 ];
-const INV_KEYS = ['hairpin', 'letter', 'box', 'camellia', 'alphabet', 'papers', 'war_fan', 'permit', 'crow_sandals', 'orders', 'iron_sand', 'lost_charm', 'girl_blade'];
+const INV_KEYS = ['hairpin', 'letter', 'box', 'camellia', 'alphabet', 'papers', 'war_fan', 'permit', 'crow_sandals', 'orders', 'iron_sand', 'lost_charm', 'girl_blade', 'twists'];
 const SKILL_HUE = { breath: '#3f7a50', smoke: '#5c5f6c', blind: '#96702a', iai: '#30588e', needle: '#664488', mist: '#2f7884', stitch: '#4a3a52', camellia: '#b0282a', shuriken: '#3a3f50' };
 const UIC = { gold: '#c9ae74', gold2: '#ecd19a', dim: '#857a67', sub: '#c2b69c', txt: '#efe6d0', red: '#a3322a', ki: '#8fbccd', good: '#a4c68e', bad: '#e08a78' };
 
@@ -420,6 +420,12 @@ class PauseScreen extends Widget {
         ls.forEach((l, i) => { const lim = i ? l : l; ink(lim, tx + 12, y + (i ? 0 : 0) + 10, { size: 10, italic: !dn, color: dn ? UIC.dim : UIC.txt }); if (dn) { const ww = (ctx.font = font(10), ctx.measureText(l).width), yy = y + 16.2; if (yy > y0 + 12 && yy < y1 - 8) { ctx.fillStyle = 'rgba(58,40,26,.55)'; ctx.fillRect(tx + 12, yy, ww, .7); } } y += 11.5; });
         if (dn) for (const l of wrap(typeof r.end === 'function' ? r.end() : r.end, tw - 12, 10.5, false, true)) { ink(l, tx + 12, y + 10, { size: 10.5, italic: true, color: '#e06a6a' }); y += 12; } y += 15;
       }
+      y += 2;
+    }
+    const un = unfinished();
+    if (un.length) {
+      ink('Left undone', tx, y, { size: 9.2, bold: true, color: '#e06a6a' }); y += 12;
+      for (const [pl, l] of un) { ctx.font = font(10, 1); const pw = ctx.measureText(pl).width + 8, ls = wrap(l, tw - 12, 10, false, true); ink(pl, tx + 12, y, { size: 10, bold: true, color: UIC.txt }); y += 12; for (const q of ls) { ink(q, tx + 12, y, { size: 10, italic: true, color: UIC.sub }); y += 11.5; } y += 4; }
       y += 2;
     }
     const notes = journalNotes();

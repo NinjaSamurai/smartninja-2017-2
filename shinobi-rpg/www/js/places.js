@@ -129,7 +129,7 @@ MAPS.town.npcs.push({ id: 'patrol2', x: 24, y: 7, spr: 'crow', dir: 'left', wand
   { id: 'seller', as: 'Seller', x: 10, y: 11, spr: 'seller', dir: 'down', job: 'chat', turn: 0, at: { dusk: null, night: null }, talk: async () => { await say('Seller', once('t_sell') ? 'Radishes! Pulled this morning! ...Yesterday morning. They have had a rest.' : 'She will come down to four coins. She always comes down to four. I grow them for five.'); } },
   { id: 'buyer', as: 'Townswoman', x: 11, y: 13, spr: 'buyer', dir: 'up', job: 'chat', turn: 1, at: { dusk: null, night: null }, talk: () => say('Townswoman', 'Do these look like this morning\'s radishes to you? Say no. Say it so she can hear.') },
   { id: 'sleeper', as: 'Porter', x: 27, y: 5, spr: 'porter', dir: 'down', pose: 'sit', at: { dusk: null, night: null }, talk: async () => { await say('Porter', '...the left bucket...'); await think('Asleep. His hands are still holding the pole.'); } },
-  { id: 'rooflady', x: 8, y: 3, roof: 5.1, spr: 'yuki_mask', dir: 'right', pose: 'sit', cond: () => !!G.roofLady });
+  { id: 'rooflady', x: 8, y: 2.66, roof: 4.40, spr: 'yuki_mask', dir: 'down', pose: 'sit', seat: 0, cond: () => !!G.roofLady });
 mark('town', 'bench', 31.5, 5.35); for (const y of [7, 12, 19]) for (const x of [18.6, 23.4]) mark('town', 'lamp', x + (x < 20 ? .2625 : -.2625), y + .4); mark('town', 'cat', 35.15, 17.18, { cond: () => !G.meet }); mark('forest', 'biwa', 0, 0, { cond: () => meetIs('lute'), pos: () => [G.meet.x - .1, G.meet.y + .45] }); mark('pass', 'desk', 0, 0, { cond: () => meetIs('survey'), pos: () => [G.meet.x + .5, G.meet.y + 1.05] }); mark('town', 'slip', 29.5, 11.5, { cond: () => !F('slip') && !F('pp_mizuno') }); mark('town', 'offer', 6.5, 23.42); mark('town', 'shrine', 6.5, 24); wall('town', [8, 12], [6, 23], [10, 12], [11, 12], [14, 12], [15, 12], [26, 19], [27, 19], [16, 10], [17, 10], [11, 8], [12, 8], [24, 5], [24, 21], [24, 22], [9, 15], [10, 15]); Object.assign(who('town', 'priest'), { x: 4, y: 22, dir: 'right' }); mark('town', 'jizo', 8.1, 23.2);
 evt('town',
   { type: 'touch', x: 6, y: 23, label: 'Offer', run: () => offering() }, { type: 'touch', x: 3, y: 24, w: 7, label: 'Pray', run: () => shrine() },
@@ -145,7 +145,7 @@ async function offering_() {
   if (has('alphabet')) { await say('The drawer stands open. There was one thing in it, and you have it.'); return; }
   if (G.gold < 4) { await think('Four roads, four mon. I do not even have that.'); return; }
   if (!await UI.push(new CoinPuzzle())) return; G.gold -= 4; await say('Somewhere inside the box a latch lets go. A drawer slides out, as smoothly as if it had been waiting.');
-  await itemGet('alphabet', 1); await think('Father\'s hand. His grid: seven parts, seven colours. He made us write in it until our hands knew it. Mine never did. Yuki\'s did.'); await think('He must have left it here for whoever could count.'); if (!F('poem')) { await say('The squares are empty. All forty-nine of them.'); await think('"If you know the song, you know the squares." What song?'); }
+  await itemGet('alphabet', 1); setF('alphabet'); await think('Father\'s hand. His grid: seven parts, seven colours. He made us write in it until our hands knew it. Mine never did. Yuki\'s did.'); await think('He must have left it here for whoever could count.'); if (!F('poem')) { await say('The squares are empty. All forty-nine of them.'); await think('"If you know the song, you know the squares." What song?'); }
 }
 async function catTouch() {
   const h = hour(); shot(35.3, 17.3, { d: 4.6, p: 15, y: -24, fy: .42, cut: 1 }); await say('A cat sits on the step with the confidence of the only resident who is not afraid. It looks at you.'); await UI.push(new CatEyes(h)); shot(null); if (typeof R3 !== 'undefined') R3.snap = true;
@@ -344,6 +344,7 @@ async function akaneDoor() {
 
 /* ---------------------------------------------------------------- hooks from world.js */
 function placeEnter(m, part) {
+  if (has('alphabet')) setF('alphabet'); Whisper.enter(m.id);
   if (m.id === 'forest' && F('tozo') && !F('campKiln') && G.flags.tozoDay !== (G.flags.day || 5) * 12 + hour()) { if (G.flags.tozoDay != null || !clockOn()) setF('campKiln'); }
   if (F('tozo') && G.flags.tozoDay == null) G.flags.tozoDay = (G.flags.day || 5) * 12 + hour();
   if (!G.sameMap && (m.id === 'forest' || m.id === 'pass') && clockOn()) roadMeet(m); else if (!G.sameMap) G.meet = null; G.flags.clerkOn = 0; G.roofLady = 0; Lead.brd = Lead.brdN = 0; Lead.d = Lead.kd = null; Lead.t = 0; Lead.cd = 2;
@@ -352,3 +353,140 @@ function placeEnter(m, part) {
 }
 Object.assign(ENC, { fortressQ: [['guard'], ['guard', 'shinobi'], ['sniper', 'guard'], ['shinobi', 'shinobi']], passQ: [['ashigaru'], ['ashigaru', 'ashigaru'], ['boar'], ['gunner', 'ashigaru']], forestQ: [['bandit'], ['bandit', 'bandit'], ['ronin']] });
 function placeTile(id, tx, ty) { if (id === 'castle') boardSong(tx, ty); if (id === 'village' && !F('homeSeen') && homeFolk().length && !F('end') && ty < 20) { setF('homeSeen'); run(async () => { await say('Smoke, over the storehouse. Your hand is on the sword before you understand that it is the wrong kind of smoke.'); await say('Somebody is cooking.'); }); } if (id === 'village' && F('gonbei') && ty < 5 && tx > 6 && tx < 10) setF('markerRead'); if (id === 'village' && F('blade') && !F('boxOpen') && !has('box') && !G.busy && !F('end') && ty < 9 && tx > 11 && tx < 20) run(async () => { await say('Something catches the light in the ash of the house. You were kneeling right beside it, the last time.'); await itemGet('box', 1); }); }
+
+/* ---------------------------------------------------------------- THE WAY BACK TO UENO: what a month of poppy costs, and who knows the price */
+Object.assign(PORTRAIT, { Apothecary: 'villager2', 'Ox Driver': 'villager' }); Object.assign(NAMECOL, { Apothecary: '#c4d2b0', 'Ox Driver': '#d8c4a0' });
+const drugBack = () => F('hanzaki') && !F('end');
+const curing = () => F('cureAsked') && !F('cure') && !F('cureSkip') && !F('yukiJoined') && !F('end');
+const cartDown = () => F('cartTown');
+const CART = { fortress: { man: [19, 23], x: 21.0, y: 23.85, ry: Math.PI + .10, solid: [[20, 23], [21, 23], [22, 23]] }, town: { man: [23, 3], x: 24.75, y: 2.6, ry: -Math.PI / 2 - .06, solid: [[24, 2], [24, 3], [24, 4]] } };
+const cartHere = id => F('cureAsked') && !F('end') && (id === 'town') === !!cartDown();
+for (const id in CART) { const c = CART[id]; mark(id, 'cart', c.x, c.y, { ry: c.ry, cond: () => cartHere(id) }); MAPS[id].npcs.push({ id: 'oxman', x: c.man[0], y: c.man[1], spr: 'oxman', as: 'Ox Driver', dir: 'down', cond: () => cartHere(id), talk: () => oxTalk() }); }
+/* what stands on the ground only for a while has to be walked around only for that while */
+function placeSolid(m) { const c = CART[m.id]; if (c && cartHere(m.id)) for (const [x, y] of c.solid) m.dyn[x + ',' + y] = '%'; }
+
+async function cupScene() {
+  if (F('cureAsked')) return false; const T = F('tsubakiJoined');
+  await say("On the low table behind him stand two cups. One is Hanzaki's. The other is small, and there is a black ring dried at the bottom of it.");
+  if (T) {
+    await say('Tsubaki lifts it to the slit of her mask, and puts it down as if it were hot.');
+    await say('Tsubaki', 'Poppy. ' + (F('prisFreed') ? 'Every night, the prisoners said.' : 'Look how deep the ring is. This was every night.') + ' Nobody mixes it like this so that a boy will sleep.');
+    await say('Ren', 'Then we get him out, and it ends.');
+    await say('Tsubaki', 'I have seen it end. An old soldier, in Kōka, stronger than you. It was not the poppy that killed him. It was the fourth night without it.');
+    await say('She is looking at the cup, not at you.');
+    await say('Tsubaki', 'It has to be taken back slowly, a little less each time. I know that much. I do not know how much, or of what.');
+    await say('Ren', F('ledgerSeen') ? 'There is a man in Ueno who does. They stood at his counter and asked for it by the jar.' : 'Ueno has an apothecary.');
+    await say('Tsubaki', 'His door is shut.'); await say('Ren', 'So was this one.');
+  } else { await think('Poppy. Every night, for a month. Father had an uncle who tried to stop all at once. We were not allowed in the room.'); await think('Ueno has an apothecary. He would know how it is taken back.'); }
+  setF('cureAsked'); const ox = who('fortress', 'oxman'); if (ox && G.mapId === 'fortress') { const q = G.pl, s = [[0, 54], [-44, 34], [44, 34], [-54, 0], [54, 0]].map(([a, b]) => [q.x + a, q.y + b]).find(([a, b]) => boxFreeCircle(a, b, 6) && losClear(q, { x: a, y: b })) || [q.x, q.y + 30]; ox.px = s[0]; ox.py = s[1]; ox.dir = 'up'; }
+  Snd.sfx('step'); await wait(.3); await say('Ox Driver', "Begging your pardon. Is he dead? ...Ah. He owed me for three loads.");
+  await say('A man with a goad in his hand is standing in the doorway, looking politely at the ceiling.');
+  await say('Ox Driver', "I drove the powder. Not from choice. The cart is empty now, and the ox would like to go home to Ueno. There is room on it, for people who don't talk.");
+  if (T) { await say('Ren', 'He is up there now. Every hour that we—'); await say('Tsubaki', 'He has been up there a month. One more day will not take him from you. Bringing him home might.'); }
+  const c = await ask(null, 'The rear road climbs to Karasu-jō. The cart goes down to Ueno, and it is going there anyway.', ['Ride down to Ueno', 'Go up to Karasu-jō now']);
+  if (c === 0) { await rideCart(1); return true; }
+  setF('cureSkip'); await say(T ? 'Tsubaki' : 'Ren', T ? 'Then we will hold him down ourselves, and count the nights.' : 'Then I will hold him down myself, and count the nights.');
+  await say('The driver shrugs. He will be at the front gate until the ox has eaten, he says, and the ox eats slowly.'); if (ox) { await fadeOut(.4); ox.px = ox.x0 * 16 + 8; ox.py = ox.y0 * 16 + 13; ox.dir = 'down'; await wait(.2); await fadeIn(.5); } return false;
+}
+async function rideCart(down) {
+  await fadeOut(.8); Snd.sfx('bellSmall'); await narrate(down ? [F('oxRode') ? 'The ox knows the way by now. He looks round once, to see who is sitting on it.' : 'Nobody on the cart says a word until the first roofs of Ueno. The ox knows the way. Then the driver says, "Mind the step."'] : ['He takes the powder road, round behind the rock, where the wall of Kuroiwa has a door that nobody ever painted. High above it, one after the other, somebody is lighting the lamps of Karasu-jō.']);
+  setF('oxRode'); if (down) { setF('cartTown'); G.flags.cureSkip = 0; if (partOf((hour() + 3) % 12) === 'day') advance(3); else advance(hoursTo(2)); P.hp = maxHP(); P.ki = maxKi(); await loadMap('town', 22, 5, 'down'); } else { advance(3); await loadMap('fortress', 16, 2, 'up'); G.flags.cartTown = 0; }
+  G.busy = true; await fadeIn(.9); if (G.map.onEnter) await G.map.onEnter();
+}
+async function oxTalk() {
+  const d = cartDown(); await say('Ox Driver', d ? (F('cure') ? 'You found your medicine man? Good. The ox does not mind the hill. He minds waiting for it.' : once('ox1') ? 'He is round the back, where there is grass. Take your time. He does.' : 'Still chewing.') : once('ox2') ? 'He has gone down to the ditch to drink. He comes when I click my tongue. Mostly.' : 'We can go when you can go.');
+  const c = await ask(null, d ? 'The cart will go round by the powder road, to the rear gate of Kuroiwa.' : 'The cart goes down to Ueno.', [d ? 'Ride up to Kuroiwa' : 'Ride down to Ueno', 'Not yet']); if (c === 0) await rideCart(!d);
+}
+{ const e = MAPS.town.onEnter; MAPS.town.onEnter = async () => { await e(); if (!F('hanzaki') || F('uenoBack') || F('end')) return; setF('uenoBack');
+  await vista(20, 10, { d: 30, p: 8, y: 13, fy: 2.6, mv: { y: -9, d: -4 } }, isNight() ? 'Ueno has heard. Nobody says so. But for the first time since you know it, people have left a lamp burning in front of the door.' : 'Ueno has heard. Nobody says so. But the shutters on the main street stand open, somebody has hung out washing, and at the crossroads a man is selling mirrors again.');
+  await say('Gate Guard', "I didn't see you come in. ...None of us saw what you did up there, either. We are all very much obliged to you for it."); }; }
+
+/* the man under the floor */
+async function drugTalk() {
+  if (F('cure')) { await say('Apothecary', once('i_dg3') ? 'One every evening. In order. If he shouts at you, it is working. If he does not shout, sit with him.' : 'You are still here. The papers do nothing in Ueno.'); await shop(['salve', 'hyorogan', 'tonic'], 'Apothecary'); return; }
+  if (once('i_dg1')) {
+    await say(F('drugDrawer') ? 'He looks at your hands before he looks at your face.' : 'He looks at your sandals before he looks at your face.');
+    if (F('drugDrawer')) await say('Apothecary', 'Newt. Forty years I have kept what matters under newt, and nobody ever pulled it. I was lying under this floor at the time. I would have given you more, to go away.');
+    else if (F('ledgerSeen')) await say('Apothecary', 'You have read my day book. I know, because you turned the page back. The others did not.');
+    else await say('Apothecary', 'You took them off at the step. Then you are not from the mountain.');
+    await say('Ren', 'The sign said you were in Nara, with your brother.');
+    await say('Apothecary', 'I have no brother. I have a hole under the floor, and eleven days of rice cakes. Last night somebody ran down the street shouting that the Iron Crow is dead, and I thought: I should like to see the street.');
+    await say('Ren', 'I have one. They have been giving him black poppy every night for a month.');
+    await say('The pestle stops.'); await say('Apothecary', 'How old?'); await say('Ren', 'Fourteen.');
+    await say('Apothecary', 'I told them that nobody in Iga sells it by the jar. ...And then I told them who does. A ship, at Sakai. I did not write that part down.');
+    await say('For a while the only sound is whatever is simmering.');
+    await say('Apothecary', 'You cannot take it away from him. You can only take it back: a little less every evening, for forty evenings.');
+    await say('Apothecary', 'And something has to carry his heart while it goes. Ginseng. Bear gall. Licorice, or he will not swallow it.');
+    await say('Apothecary', 'The gall I have. The ginseng comes over the sea, and the man who sells it has never heard of shame. Six hundred mon. I would not say a number to you if I knew another way.');
+  } else await say('Apothecary', 'Six hundred mon, for the ginseng. I have looked for a smaller number.');
+  const rich = G.gold >= 600, root = count('tonic') >= 2, o = [...(rich ? ['Pay six hundred mon'] : []), ...(root ? ['Give him two ginseng tonics'] : []), ...(rich || root ? [] : ['"I have not got it."']), 'Not yet'], c = o[await ask(null, 'Forty papers, for Sota.', o)];
+  if (c === 'Not yet') return;
+  if (c[0] === 'P') { G.gold -= 600; Snd.sfx('coin'); await say('He counts it twice. Not because he doubts you. Because his hands want something to do.'); }
+  else if (c[0] === 'G') { takeItem('tonic', 2); Snd.sfx('item'); await say('Apothecary', F('drugDrawer') ? 'I know these jars. You are paying me with my own ginseng. ...Good. It was no use to anybody under the newts.' : 'This is better than what I could have bought. Where does a man your age — no. I have stopped asking people that.'); }
+  else { setF('cureDebt'); await say('Apothecary', 'No. ...Then I will write it in the day book. I like the thought of somebody up there who owes me something, and has to come back down.'); }
+  await say('He ties up his sleeves, and does not look up again until it is dark.');
+  if (F('yukiRevealed') || !F('tsubakiJoined')) { await fadeOut(.8); advance(hoursTo(6)); await reload(); await wait(.4); await fadeIn(.8); await say('Apothecary', 'Forty. He must not leave one out, and he must not take two.'); } else await roofTalk();
+  await itemGet('twists', 1); setF('cure'); await say('They are numbered, in an old man\'s hand. The first one is almost black. You can hardly see the ink on it.'); toast('Karasu-jō. The ox cart waits by the mountain gate.', '#d8c890');
+}
+/* she sits where she sat the first night; this time she stays */
+async function roofTalk() {
+  await fadeOut(.9); advance(hoursTo(6)); await loadMap('town', 11, 7, 'up'); G.busy = true; G.banner = null; G.party = (G.party || []).filter(c => c.kind !== 'yuki'); G.roofLady = 1; Music.play('camp');
+  shot(8.6, 3.6, { d: 9.4, p: 9, fy: 4.9, y: 240, dof: 0, cut: 1, vista: 1, mv: { d: -1.2, s: 26 } }); await fadeIn(1.0); await wait(1.4);
+  await say(F('roofLady') ? 'She is on the roof of the inn again. This time no tile clicks.' : 'She is sitting on the roof of the inn, very still, with her knees drawn up.');
+  await say('Ren', F('roofLady') ? 'So that was you.' : 'What is there to see up there?');
+  await say('Tsubaki', 'You can see the road from Kagenuma from here. I came up every evening, before the falls, to see who would come down it.');
+  await say('Ren', 'And who came?');
+  await say('Tsubaki', F('kuroJoined') ? 'You did. With a dog, and no sleep, and your left sandal tied like a child\'s.' : 'You did. With no sleep, and your left sandal tied like a child\'s.');
+  await say('Ren', 'Who had you been hoping for?');
+  await say('She pulls her sleeves down over her hands, the way a person does who is cold and is not going to say so.');
+  await think('I knew somebody who did that. ...I do not finish the thought. I have had a lot of practice.');
+  await say('Tsubaki', 'Anybody.');
+  await fadeOut(.9); advance(hoursTo(8)); await reload(); G.roofLady = 1; G.party = (G.party || []).filter(c => c.kind !== 'yuki'); shot(8.6, 3.6, { d: 9.6, p: 11, fy: 4.7, y: 236, dof: 0, cut: 1, vista: 1, mv: { d: -.8, s: 20 } }); await fadeIn(1.2); await wait(.9);
+  await say('Below her the lamps of Ueno are lit, one after another. For as long as it takes to drink a cup of tea, nobody in the whole town is afraid of anything.');
+  await fadeOut(.6); G.roofLady = 0; shot(null); await loadMap('town', 14, 17, 'up'); G.busy = true; G.banner = null; await fadeIn(.7);
+  await say('The shutters of the apothecary open by the width of a hand. The hand comes out, and there is a packet in it.'); await say('Apothecary', 'Forty. He must not leave one out, and he must not take two.');
+}
+
+/* ---------------------------------------------------------------- the smith: money turned into an edge that knows its owner */
+async function smithWork() {
+  const H = G.flags.hone || 0, L = G.flags.lined || 0, hp = [500, 1100][H], lp = [450, 950][L], o = ['See what he has']; const hk = (H === 0 && (F('tozo') || F('falls'))) || (H === 1 && F('hanzaki')), lk = (L === 0 && (F('tozo') || F('falls'))) || (L === 1 && F('hanzaki'));
+  if (hk) o.push('Have your blade set to your hand (' + hp + ' mon)'); if (lk) o.push('Have your coat lined with mail (' + lp + ' mon)'); if (o.length === 1) { await shop(smithStock(), 'Blacksmith'); return; }
+  if (once('i_set')) await say('Blacksmith', 'What you carry was made for whoever paid. Leave me your arm for an hour: how long it is, where it gives, that bad habit of turning the edge. Then whatever you draw will cut as if it had grown on you.'); else if (H + L >= 2 && once('i_set2')) await say('Blacksmith', 'I hear you met the Iron Crow. Then let me see what he did to my work. ...There is one more step. I have not shown it to anybody in years.');
+  o.push('Leave'); const c = o[await ask('Blacksmith', 'So. What shall it be?', o)]; if (!c || c === 'Leave') return; if (c === o[0]) { await shop(smithStock(), 'Blacksmith'); return; }
+  const blade = c.startsWith('Have your blade'), cost = blade ? hp : lp; if (G.gold < cost) { Snd.sfx('buzz'); await say('Blacksmith', 'Steel I could give you on trust. Charcoal I have to pay for. Come back with ' + cost + '.'); return; }
+  G.gold -= cost; Snd.sfx('coin'); await fadeOut(.7); for (let i = 0; i < 4; i++) { Snd.sfx('block'); await wait(.36); } if (blade) { Snd.sfx('bell'); await wait(.4); } advance(1); await reload(); await fadeIn(.7);
+  if (blade) { G.flags.hone = H + 1; await say(H ? 'You draw. It is in your hand before you have decided to. The smith looks at the wall behind you, and nods.' : 'He gives it back hilt first. It weighs exactly what it weighed before, and it is a different sword.'); banner('Attack +3', '#f0d890'); }
+  else { G.flags.lined = L + 1; await say(L ? 'Small plates now, over the ribs, each one sewn under the next like the scales of a carp.' : 'Rings, sewn flat between two layers of cloth. When you breathe in, it makes a sound like rain a long way off.'); banner('Defence +2', '#f0d890'); }
+}
+
+/* ---------------------------------------------------------------- WHAT IS LEFT UNDONE
+   A line in the journal for every place, and, for whoever stays long enough in one spot after the fighting is over, a glint of light that comes and goes. */
+const HINTS = {
+  village: [['float', 22.4, 17.7, () => F('gonbei'), 'Sota had a place by the water. I have not gone to look at it.', 1], ['wellCache', 20.55, 10.7, () => F('gonbei'), 'Somebody small has scratched two crooked signs where nobody but me would look.'], ['boxOpen', 0, 0, () => F('blade'), "Father's box is still shut. It wants us in the right order, and I only know three of the four."], ['wayRidge', 18.85, 2.0, () => F('gonbei'), 'Somebody climbs over our graves, and ties up a rag to find the way back.']],
+  forest: [['cache', 11.5, 12.5, () => F('gonbei'), 'Dyed rice on the leaves, in five colours. Nobody throws away rice.'], ['wayBurners', 36.72, 7.6, () => F('townSeen'), 'Charcoal comes out of this wood every week, and I have never met a cart on the road.']],
+  town: [['alphabet', 6.35, 22.2, () => 1, 'The box at the crossroads shrine wants an offering, and it is particular about it.'], ['pp_mizuno', 29.4, 11.7, () => !F('hanzaki') || F('slip'), 'The magistrate\'s clerk prays a great deal for a man with so little on his face.']],
+  pass: [['fires', 17.5, 4.5, () => F('falls'), 'The tower keeps asking something with its lights, and nobody on the plateau answers.'], ['medicine', 15.5, 5.6, () => F('falls'), 'A camellia on a flat stone. She meant to come back for it.'], ['wayChimney', 26.9, 5.1, () => 1, 'Somewhere up among the boulders the ground is breathing.']],
+  grove: [['groveLanterns', 17.5, 12.6, () => 1, 'She is born in the east. The lanterns are still waiting for her.'], ['pp_monk', 13.5, 10.8, () => F('groveLanterns'), 'With the lanterns lit, one stone lies less flat than the others.'], ['wayMoss', 7.3, 16.9, () => 1, 'Something goes up from the shrine on two legs, and it is not a deer.']],
+  cave: [['husbandSaved', 21.5, 16.5, () => 1, 'There was a voice in the rock. It said please.'], ['wayChimney', 18.6, 6.9, () => 1, 'I felt daylight on my face in there, for as long as one breath.']],
+  otogi: [['akaneMet', 10.5, 8.4, () => 1, 'Smoke, a door, and behind it somebody who can hear me standing there.'], ['lookout', 23.3, 8.5, () => 1, 'From the edge up there a man could see the whole of Iga at once.']],
+  fortress: [['dogsFed', 4.5, 20.0, () => 1, 'The hounds do not eat when they are hungry. They eat when a bell rings.'], ['muster', 9.5, 24.0, () => musterOn(), 'At night the crows sit in a ring and count each other.'], ['vaultOpen', 20.5, 16.6, () => 1, 'Two plates in the yard, two stones, and a gate that will not say what it is for.'], ['pp_headman', 27.5, 2.7, () => F('hanzaki'), 'Hanzaki was the kind of man who keeps his receipts.']],
+  castle: [['pp_servant', 5.5, 18.05, () => F('chest_castle_5_17'), 'Somebody in that house was ashamed of something, and folded it very small.']],
+};
+const HINT_H = { wayBurners: 1.15, wayRidge: 1.1, alphabet: 1.0, dogsFed: .5, pp_headman: .55 };
+const DIGLINE = ['Somebody buried something here in a hurry, and did not come back for it.', 'There is a patch of earth here that has been turned over once already.'];
+const hintsOf = id => [...(HINTS[id] || []).filter(h => !F(h[0]) && h[3]()), ...(parseMap(id).digs || []).filter(d => !F('dig_' + id + '_' + d[0] + '_' + d[1])).map((d, i) => ['dig_' + id + '_' + d[0] + '_' + d[1], d[0] + .5, d[1] + .6, () => 1, DIGLINE[(d[0] + i) % 2], 0, d])];
+function unfinished() {
+  const o = []; if (!F('blade') || F('end')) return o; for (const id of ['village', 'forest', 'town', 'grove', 'pass', 'cave', 'otogi', 'fortress', 'castle']) { if (!F('seen_' + id) && !(id === G.mapId)) continue; const h = hintsOf(id)[0]; if (h) o.push([IGA[id].n, h[4]]); else if (!complete(id) && Object.keys(parseMap(id).chests).some(k => !F('chest_' + id + '_' + k.replace(',', '_')))) o.push([IGA[id].n, 'There is a chest here that nobody has opened.']); } return o;
+}
+const Whisper = {
+  id: null, on: [], acc: {}, calm: 0, NEED: 60,
+  enter(id) { this.on = []; this.calm = 0; if (MAPS[id].room) return; if (this.id !== id) this.acc = {}; this.id = id; },     // a look into a house does not count as leaving
+  tick(dt) {
+    const p = G.pl; if (!p || G.map.room || !F('blade') || F('end')) { if (this.on.length) this.on = []; return; }
+    if (G.inFight || G.ents.some(e => !e.dead && inCombat(e))) { this.calm = 0; if (this.on.length) this.on = []; return; } if (G.busy || UI.stack.length) return;
+    this.calm += dt; if (this.calm < 9) return; const L = [];
+    for (const h of hintsOf(G.mapId)) { if (!h[1]) continue; const d = Math.hypot(h[1] * 16 - p.x, h[2] * 16 - p.y), k = h[0]; this.acc[k] = clamp((this.acc[k] || 0) + (d < 150 ? dt : -dt * .2), 0, this.NEED + 6); if (this.acc[k] >= this.NEED && d < 190) L.push({ x: h[1], y: h[2], h: HINT_H[k], wet: h[5], dig: h[6], d }); }
+    L.sort((a, b) => a.d - b.d); const cur = this.on[0], same = cur && L.find(q => q.x === cur.x && q.y === cur.y); this.on = same && L[0].d > same.d - 24 ? [same] : L.slice(0, 1);     // one at a time, the nearest
+  },
+};
+function placeTick(dt) { Whisper.tick(dt); }

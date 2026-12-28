@@ -43,6 +43,7 @@ const ITEMS = {
   permit: { name: 'Barrier Pass', type: 'key', desc: 'A kasho, a barrier pass, under Magistrate Mizuno\'s seal. Opens Ueno\'s mountain gate.' },
   camellia: { name: 'Red Camellia', type: 'key', read: 'camellia', desc: 'A fresh red camellia from the masked woman. A strip of paper is knotted around the stem, in a hand that rushes its long strokes.' },
   orders: { name: "Gensai's Orders", type: 'key', read: 'orders', desc: 'A letter sealed with a three-legged crow, taken from Hanzaki\'s body. No name under it, only a brushed cipher.' },
+  twists: { name: 'Forty Papers', type: 'key', desc: 'Forty small twists of paper, numbered in an old man\'s hand. The first is nearly black. The last is only licorice. One every evening, in order, for Sota.' },
   iron_sand: { name: 'Sacred Iron Sand', type: 'key', desc: 'Satetsu — black iron sand, blessed and wrapped in paper. The raw soul of a sword.' },
   lost_charm: { name: "Kota's Charm", type: 'key', desc: 'A small wooden charm carved with a child\'s name: "Kota".' },
 };
@@ -101,8 +102,8 @@ function stat(k) {
 }
 const maxHP = () => 20 + stat('end') * 5 + P.lv * 4;
 const maxKi = () => 4 + stat('foc') * 2 + P.lv;
-const pAtk = () => stat('str') + ((ITEMS[P.eq.weapon] || {}).atk || 0);
-const pDef = () => Math.floor(stat('end') * 0.6) + ((ITEMS[P.eq.armor] || {}).def || 0) + ((ITEMS[P.eq.charm] || {}).def || 0);
+const pAtk = () => stat('str') + ((ITEMS[P.eq.weapon] || {}).atk || 0) + 3 * (G.flags.hone || 0);
+const pDef = () => Math.floor(stat('end') * 0.6) + ((ITEMS[P.eq.armor] || {}).def || 0) + ((ITEMS[P.eq.charm] || {}).def || 0) + 2 * (G.flags.lined || 0);
 const pCrit = () => 5 + Math.floor(stat('agi') * 0.35) + Math.floor(stat('foc') * 0.2);
 const xpNext = l => 5 * l * (l + 1);
 

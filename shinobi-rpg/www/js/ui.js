@@ -63,8 +63,8 @@ const Toasts = {
       return;
     }
     this.list.forEach((t, i) => {
-      const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = 12 + i * 19; ctx.save(); ctx.globalAlpha = a; ctx.font = font(11);
-      const w = ctx.measureText(t.s).width; inkStroke('stroke', VW / 2 - w / 2 - 22, y - 5, w + 64, 24, INK, .82, 0.25 + t.t * 5);
+      const a = Math.min(1, t.t * 5, (2.6 - t.t) * 2), y = VH - 34 - i * 19; ctx.save(); ctx.globalAlpha = a; ctx.font = font(11);
+      const w = ctx.measureText(t.s).width; inkBar(VW / 2 - w / 2 - 14, y - 4, w + 28, 21, INK, .9);
       text(t.s, VW / 2, y + (1 - Math.min(1, t.t * 6)) * 3, { align: 'center', color: t.col || BONE }); ctx.restore();
     });
   },

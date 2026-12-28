@@ -128,7 +128,7 @@ function secretsOf(id) { const m = parseMap(id), o = []; for (const k in m.chest
 const complete = id => { const s = secretsOf(id); return s.length > 0 && s.every(F); };
 /* where the story points now: [map, x, y] */
 function leadTo() {
-  if (F('end')) return ['village']; if (F('yukiJoined')) return ['castle', 14, 4]; if (F('hanzaki')) return ['castle', 14, 20]; if (F('heads')) return ['fortress', 16, 4]; if (F('falls')) return ['fortress', 16, 25];
+  if (F('end')) return ['village']; if (F('yukiJoined')) return ['castle', 14, 4]; if (curing()) return G.mapId === 'fortress' && !cartDown() ? ['fortress', ...CART.fortress.man] : ['town', 14, 16]; if (F('hanzaki')) return F('cure') && G.mapId === 'town' && cartDown() ? ['town', ...CART.town.man] : ['castle', 14, 20]; if (F('heads')) return ['fortress', 16, 4]; if (F('falls')) return ['fortress', 16, 25];
   if (!F('looters')) return ['village', 13, 10]; if (!F('gonbei')) return ['village', 28, 14]; if (!F('blade')) return ['village', 15, 6]; if (!F('townSeen')) return ['town', 28, 5];
   if (!F('sakichi') && !F('tozo')) return ['town', 28, 5]; if (canCross()) return ['pass', 20, 16]; if (has('war_fan')) return ['town', 30, 11]; if (!F('tozo')) return ['forest', 21, 4]; return ['town', 30, 11];
 }

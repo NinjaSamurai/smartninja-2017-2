@@ -28,7 +28,7 @@ async function digUp(dig) {
   const k = 'dig_' + G.mapId + '_' + dig[0] + '_' + dig[1];
   setF(k); G.digFound = null;
   Snd.sfx('push'); puff(dig[0] * 16 + 8, dig[1] * 16 + 12, 10, '#8a6a44'); await wait(0.4);
-  await say('Kuro paws at the earth beside you. Something is buried here...');
+  await say((G.party || []).some(c => c.kind === 'kuro' && !c.down) ? 'Kuro paws at the earth beside you. Something is buried here...' : 'The earth is looser here than it should be. Something is buried in it.');
   if (dig[2] === 'gold') { await say('A clay jar full of old coins!'); addGold(dig[3] || 120); }
   else await itemGet(dig[2], dig[3] || 1);
 }

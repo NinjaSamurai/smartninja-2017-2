@@ -31,13 +31,13 @@ function loadMap(id, tx, ty, dir, px, py) {
   for (const n of m.npcs) { n.px = n.x0 * 16 + 8; n.py = n.y0 * 16 + 13; n.dir = n.dirN || n.dir0; n.mv = null; n.hidden = false; n.wt = R.f(1, 4); n.af = 0; if (n.route) { n.ri = 0; n.rd = 1; if (n.load) n.hold = n.load; } }
   G.fx = []; G.trail = []; G.trailLast = null; G.hitstop = 0; G.bombs = []; G.hazards = []; G.slides = []; G.gateAnims = []; G.decals = []; G.noises = []; G.swing = null; G.slowmo = 1; G.slowmoT = 0;
   buildLightSources(m);
-  m.dyn = {}; m.lit = {}; m.litSeq = 0; applyPersistent(m);
+  m.dyn = {}; m.lit = {}; m.litSeq = 0; applyPersistent(m); if (typeof placeSolid === 'function') placeSolid(m);
   bannerMsgs.length = 0;
   populateMap(m); G.away = []; G.stepFrom = null; if (G.mode !== 'title' && !G.sameMap) Auto.due = .6;
   buildParty();
   Music.play(m.music); Parts.set(m.weather === 'rain' && !G.flags.noRain ? 'rain' : m.parts); Amb.set(id);
   G.mode = 'map';
-  G.banner = { s: (clockOn() && m.sky ? 'Hour of the ' + HOUR_BEAST[hour()] + ' — ' : '') + m.name, t: 0 };
+  G.banner = { s: (clockOn() && m.sky ? 'Hour of the ' + HOUR_BEAST[hour()] + ' — ' : '') + (id === 'r_drug' && drugBack() ? 'The Apothecary' : m.name), t: 0 };
   G.lastTileKey = Math.floor(G.pl.x / 16) + ',' + Math.floor((G.pl.y - 2) / 16);
   snapCamera();
   return R3.prepare(id);   // builds the 3D scene; await it while the screen is black
